@@ -37,7 +37,8 @@ more for each call; who takes it as a statement about all computations assumes t
 is not computed on the machine in fewer than `callPrice` steps.
 
 **The record of a run** (`P.recordedRun callPrice f time input`): the same run with each call
-recorded, its query and the permutation's answer, the latest first. The adversary's output
+recorded, its query and the permutation's answer, the latest first. A recorded run asks that every
+query be written as the encoding of a state, each lane a number below `2^64`. The adversary's output
 (`OracleProgram.outputFor`, `RecursionStatement/Salted/Event.lean`) is read off a recorded run.
 
 These definitions are for a general salted guest `G`, an argument of each. The end statement's
@@ -130,8 +131,10 @@ def seedUnder (G : SaltedGuest) (f : Permutation) (salt : Salt) : Digest :=
   Id.run (keccak256With (fun state ↦ pure (f state)) (digestBytes salt ++ ivInput G.program))
 
 /-- **The rest of an oracle program's run with its calls recorded** against the permutation `f`,
-from the value a round ends with, the steps so far and the record so far: as `continueRun`, and
-each call put in front of the record with the permutation's answer to it. -/
+from the value a round ends with, the steps so far and the record so far: as `continueRun`, each
+call put in front of the record with the permutation's answer to it. The record holds each query as
+a state; a call whose query is not the encoding of its state (a lane written as a number of `64` bits
+or more, which the query's decoding reads modulo `2^64`) ends the run without a result. -/
 noncomputable def OracleProgram.continueRecorded (P : OracleProgram) (callPrice : ℕ)
     (f : Permutation) (fuel : ℕ) :
     ℕ → MachineValue × ℕ × PermutationTranscript → Option (MachineValue × ℕ × PermutationTranscript)
@@ -139,8 +142,9 @@ noncomputable def OracleProgram.continueRecorded (P : OracleProgram) (callPrice 
   | rounds + 1, (value, steps, calls) =>
     match value with
     | .constructor 0 [result] => some (result, steps, calls)
-    | .constructor 1 [query, .closure function captured] => do
-      let query : PermutationQuery KeccakState ← decodeValue query
+    | .constructor 1 [queryValue, .closure function captured] => do
+      let query : PermutationQuery KeccakState ← decodeValue queryValue
+      guard (@decide (encodeValue query = queryValue) (Classical.propDecidable _))
       let answer := permutationAnswer f query
       let (value, price) ← evaluateFunctionBody P (fuel + 1) function
         (captured ++ [encodeValue answer])
