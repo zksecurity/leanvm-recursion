@@ -55,7 +55,7 @@ The proof bounds each game against a uniformly random permutation, for an advers
 
 An adversary against a random permutation (`IdealAdversary G queries storedBits`) stores bits computed from the whole permutation before the salt is drawn. After the salt, on those bits, the salt and its seed, it asks queries forwards and backwards and outputs records. On every run, its queries and the evaluations of checking its records are together at most `queries` (`QueryCostThenAtMost`, `RecursionStatement/QueryCost.lean`): a bound on each run's sum, not two bounds over all runs. `localGame.idealAdvantage G queries storedBits` is the best probability over the permutation and the salt that it wins.
 
-For $e = $ `queries` $\ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
+Write $e$ for `queries`. For $e \ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
 
 | Game | Bound on `idealAdvantage` | Theorem |
 |---|---|---|
