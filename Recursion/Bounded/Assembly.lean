@@ -396,7 +396,8 @@ theorem aggregationWork_mul_le (G : SaltedGuest) {c time proofs size : ℕ} (hc 
   · unfold recordsBound preparationCallsBound
     omega
   · nlinarith
-  · nlinarith
+  · ring_nf
+    omega
   · nlinarith
 
 /-- **The work's range** under the end statement's range hypotheses. -/
