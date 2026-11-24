@@ -10,6 +10,8 @@ module
 public import RecursionStatement.Salted.Program
 public import RecursionStatement.Salted.Event
 public import RecursionStatement.Salted.BatchingRound
+public import LeanVM.Protocol.Extraction.Fast.Lookup
+public import LeanVM.Cost.FastLib
 
 /-!
 # The tree's records, the reduction and the bounds
@@ -20,25 +22,29 @@ decoded, its decoded statement and the DA claim its matrix opens; for the proof 
 every node's statement and proof; for the batching game every decoded node's children and hints; for
 the membership game every decoded node's DA root and matrix.
 
-**The prepared output** (`preparedOutput seed o`) is what the tree extractor reads of an output `o`
-under the seed: the root statement and proof, the key's state of the keyed hash, the listed inputs of
-the lengths a Merkle inversion reads with their keyed digests, and the root statement's digest. Its
-hashing grows with the output's size; the oracle reduction computes it with calls for the
-permutation (the preparation, `Recursion/Prepare/`).
+**An index of a list** (`IsListIndex H L D idx`) is a sorted map of one level of at most `2^D − 2`
+entries that answers as the list's index under the answers `H` at the lengths a Merkle inversion
+reads. **The prepared output** (`preparedOutput seed o idx`) is what the tree extractor reads of a
+tree output `o` under the seed: the root statement and proof, the key's state of the keyed hash, an
+index of the list, and the root statement's digest. The oracle reduction computes the key's state
+and the root statement's digest with calls for the permutation (the preparation,
+`Recursion/Prepare/`), and the list and its index from the record of the adversary's calls (the
+record reader, `Recursion/Record/`).
 
 **A tree extractor** (`TreeExtractor`) is a program of the cost machine with its budget, a function
-of the depth, of a number of nodes and of the size of the adversary's output; under its
-specification (`T.Extracts G`) it outputs, on the seed, the depth and the prepared output of an
-output whose tree has at most `nodes` distinct nodes, a list of the distinct nodes of the tree
-extracted with the erasure-decoding extractor (`saltedTree`), within its budget.
+of the depth, of a number of nodes, of the levels of the index and of the size of the root statement
+and proof; under its specification (`T.Extracts G`) it outputs, on the seed, the depth and a
+prepared output whose tree has at most `nodes` distinct nodes, a list of the distinct nodes of the
+tree extracted with the erasure-decoding extractor (`saltedTree`), within its budget.
 
-**The oracle reduction** (`oracleReductionProgram A E T depth bound part`) runs the adversary
-`A`, passing each of its calls for the permutation on to its own caller, then the preparation `E`
-on the adversary's output, whose calls for the permutation are the reduction's own, then the tree
-extractor `T` on the prepared output, writes the records of the extracted nodes with
-`recordsWriter`, and, if their weight is at most the bound (`recordsChecker`), outputs the part of
-the records for one game (field `part` of `Records`). `oracleReductionBits E T` is the bits it adds
-to the adversary's program.
+**The oracle reduction** (`oracleReductionProgram A E Q T depth part`) runs the adversary `A`,
+passing each of its calls for the permutation on to its own caller and recording it with its
+answer; then the preparation `E` on the adversary's output, whose calls for the permutation are the
+reduction's own; then the record reader `Q` on the prepared root and the record, which reads the
+list off the record and builds its index; then the tree extractor `T` on the prepared output; and
+it outputs the part for one game (field `part` of `Records`) of the records of the extracted nodes,
+written by `recordsWriter`. `oracleReductionBits E Q T` is the bits it adds to the adversary's
+program.
 
 **The bounds.** `birthday e` and `storedData S e` are the terms of the four games' ideal bounds at
 `e` evaluations and `S` stored bits; `adviceBound`, `collisionBound` and `zeroTestBound` are the
@@ -58,6 +64,8 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Cost
 open scoped ENNReal
 
 @[expose] public section
+
+attribute [local instance] lexOrd
 
 variable (G : SaltedGuest)
 
@@ -116,148 +124,170 @@ def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
 
 /-! ## The tree extractor as a program -/
 
+/-- **An index of the list `L` under the answers `H`** of at most `2^D − 2` entries: a sorted map of
+one level, keyed by a digest's four words and a length below `2^64`, that answers as the list's
+index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384`
+or `512`. -/
+def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
+    (idx : Extraction.Fast.SortedMap (List UInt64 × ℕ) Extraction.Fast.Hits) : Prop :=
+  idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧
+    (∀ l ∈ idx.levels, ∀ e ∈ l.entries, e.1.1.length = 4 ∧ e.1.2 < 2 ^ 64) ∧
+    ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
+      Extraction.Fast.preimageIn idx d len = listIndex H L d len
+
 /-- **A tree extractor**: a program of leanVM's cost machine and its budget, a function of the
-depth, of a number of nodes and of the size of the adversary's output (`MachineValue.size`: one for
-each constructor, array and closure, and a number's limbs of `64` bits), growing with the number of
-nodes. The depth is an argument because the machine prices an operation on a number by its limbs,
-so a program that reads the depth pays at least its limbs. -/
+depth, of a number of nodes, of the levels `D` of an index of at most `2^D` entries and of the size
+of the root statement and proof (`MachineValue.size` of their encodings: one for each constructor,
+array and closure, and a number's limbs of `64` bits), growing with the number of nodes. The depth
+is an argument because the machine prices an operation on a number by its limbs, so a program that
+reads the depth pays at least its limbs. -/
 structure TreeExtractor where
   /-- The program. -/
   program : MachineProgram
-  /-- Its budget at a depth, for a tree of at most a number of distinct nodes, on an output of a
-  size. -/
-  budget : ℕ → ℕ → ℕ → ℕ
+  /-- Its budget at a depth, for a tree of at most a number of distinct nodes, at an index of at
+  most `2^D` entries and a root statement and proof of a size. -/
+  budget : ℕ → ℕ → ℕ → ℕ → ℕ
   /-- The budget grows with the number of nodes. -/
-  budget_mono : ∀ depth size, Monotone fun nodes ↦ budget depth nodes size
+  budget_mono : ∀ depth D size, Monotone fun nodes ↦ budget depth nodes D size
 
 /-! ## The prepared output -/
 
-/-- **The key's state under `seed`**: the keyed hash's two key blocks, the seed's `32` bytes and
-`104` zeros, then `136` zeros, each absorbed by Keccak-f[1600] from the zero state. Every keyed
-digest continues from it. -/
-def keyStateUnder (seed : Digest) : KeccakState :=
-  let permute : KeccakState → Id KeccakState := fun s ↦ pure (keccakF1600 s)
-  Id.run (absorbBlockWith permute (Id.run (absorbBlockWith permute (Vector.replicate 25 0)
-    (digestBytes seed ++ List.replicate 104 0))) (List.replicate 136 0))
+/-- **A prepared root**: the root statement and proof, the key's state and the root statement's
+digest. -/
+abbrev PreparedRoot : Type := NodeStatement × Proof × KeccakState × Digest
 
-/-- **A prepared output**: the root statement and proof, the key's state, the listed inputs of the
-lengths a Merkle inversion reads with their keyed digests, and the root statement's digest. -/
+/-- **The prepared root of `o` under `seed`**: the root statement and proof, the key's state and
+the root statement's digest under `seed`. -/
+def preparedRoot (seed : Digest) (o : RootOutput) : PreparedRoot :=
+  (o.statement, o.proof, keyStateUnder seed, saltedStatementDigest seed o.statement)
+
+/-- **A prepared output**: the root statement and proof, the key's state, an index of the list and
+the root statement's digest. -/
 abbrev PreparedOutput : Type :=
-  NodeStatement × Proof × KeccakState × List (Bytes × Digest) × Digest
+  NodeStatement × Proof × KeccakState ×
+    Extraction.Fast.SortedMap (List UInt64 × ℕ) Extraction.Fast.Hits × Digest
 
-/-- **The prepared output of `o` under `seed`**: the root statement and proof; the key's state; the
-listed inputs of `64`, `384` or `512` bytes, in the list's order, each with its keyed digest under
-`seed`; and the root statement's digest under `seed`. -/
-def preparedOutput (seed : Digest) (o : TreeOutput) : PreparedOutput :=
-  (o.statement, o.proof, keyStateUnder seed,
-    (o.list.filter fun x ↦ x.length = 64 ∨ x.length = 384 ∨ x.length = 512).map
-      fun x ↦ (x, keyedHash seed x),
-    saltedStatementDigest seed o.statement)
+/-- **The prepared output of `o` under `seed` with the index `idx`**: the root statement and proof;
+the key's state; the index; and the root statement's digest under `seed`. -/
+def preparedOutput (seed : Digest) (o : TreeOutput)
+    (idx : Extraction.Fast.SortedMap (List UInt64 × ℕ) Extraction.Fast.Hits) : PreparedOutput :=
+  (o.statement, o.proof, keyStateUnder seed, idx, saltedStatementDigest seed o.statement)
 
 /-- **The tree extractor's input**: the seed, the depth and the prepared output. -/
 def treeExtractorInput (seed : Digest) (depth : ℕ) (prepared : PreparedOutput) : MachineValue :=
   .constructor 0 [encodeValue seed, encodeValue depth, encodeValue prepared]
 
 /-- **The tree extractor extracts the salted tree's distinct nodes**: for every seed, depth, number
-of nodes and output that parses as a tree output `o` whose tree under the seed (`saltedTree`, every
-node extracted with the erasure-decoding extractor `extractE`) has at most that many distinct
-nodes, the program run on the seed, the depth and the prepared output of `o`, within its budget at
-the depth, the number of nodes and the output's size, outputs a list of the tree's distinct
-nodes. -/
+of nodes, levels `D` and size, and tree output `o` whose root statement and proof have at most that
+size and whose tree under the seed (`saltedTree`, every node extracted with the erasure-decoding
+extractor `extractE`) has at most that many distinct nodes, and every index of `o`'s list of at most
+`2^D` entries, the program run on the seed, the depth and the prepared output of `o` with the index,
+within its budget, outputs a list of the tree's distinct nodes. -/
 def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
-  ∀ (seed : Digest) (depth nodes : ℕ) (output : MachineValue) (o : TreeOutput),
-    decodeValue output = some o →
+  ∀ (seed : Digest) (depth nodes D size : ℕ) (o : TreeOutput)
+    (idx : Extraction.Fast.SortedMap (List UInt64 × ℕ) Extraction.Fast.Hits),
+    IsListIndex (keyedAnswers G.program seed) o.list D idx →
+    (encodeValue o.statement).size + (encodeValue o.proof).size ≤ size →
     let tree := saltedTree G seed depth o
     AtMostDistinctNodes nodes tree →
-    let run := T.program.outputWithinBudget (T.budget depth nodes output.size)
-      (treeExtractorInput seed depth (preparedOutput seed o))
+    let run := T.program.outputWithinBudget (T.budget depth nodes D size)
+      (treeExtractorInput seed depth (preparedOutput seed o idx))
     ∃ distinct, run.bind decodeTree = some distinct ∧ DistinctNodes tree distinct
 
 /-! ## The oracle reduction -/
 
 /-- **The oracle reduction's entry**, on a salt and its seed (position `0`), with the adversary's
 program at `adversaryIndex`, the resumption at `resumeIndex` and the finish at `finishIndex`: the
-adversary's first round; on its result, the finish on the result and the input, whose value ends
-the round; on a call, the same query with the resumption as its continuation, capturing the
-adversary's continuation and the input. -/
+adversary's first round; on its result, the finish on the result, the input and the empty record,
+whose value ends the round; on a call, the same query with the resumption as its continuation,
+capturing the adversary's continuation, the input, the query and the empty record. -/
 def forwardEntry (finishIndex resumeIndex adversaryIndex : ℕ) : Term :=
   .case (.call adversaryIndex [.position 0])
-    [.call finishIndex [.position 0, .position 1],
-     .constructor 1 [.position 0, .closure resumeIndex [.position 1, .position 2]]]
+    [.call finishIndex [.position 0, .position 1, nilTerm],
+     .constructor 1 [.position 0,
+       .closure resumeIndex [.position 1, .position 2, .position 0, nilTerm]]]
 
 /-- **The oracle reduction's resumption**, on the adversary's continuation (position `0`), the
-input (position `1`) and the permutation's answer (position `2`): the adversary's continuation
-applied to the answer; on its result, the finish on the result and the input, whose value ends the
-round; on a call, the same query with the resumption as its continuation, capturing the
-adversary's new continuation and the input. -/
+input (position `1`), the query (position `2`), the record (position `3`) and the permutation's
+answer (position `4`): the query and the answer put in front of the record; the adversary's
+continuation applied to the answer; on its result, the finish on the result, the input and the
+record, whose value ends the round; on a call, the same query with the resumption as its
+continuation, capturing the adversary's new continuation, the input, the new query and the
+record. -/
 def forwardResume (finishIndex resumeIndex : ℕ) : Term :=
-  .case (.applyClosure (.position 0) [.position 2])
-    [.call finishIndex [.position 0, .position 2],
-     .constructor 1 [.position 0, .closure resumeIndex [.position 1, .position 3]]]
+  .letIn (consTerm (.constructor 0 [.position 2, .position 4]) (.position 3))
+    (.case (.applyClosure (.position 1) [.position 5])
+      [.call finishIndex [.position 0, .position 3, .position 1],
+       .constructor 1 [.position 0,
+         .closure resumeIndex [.position 1, .position 4, .position 0, .position 2]]])
 
-/-- **The oracle reduction's finish**, on the adversary's output (position `0`) and the input, a
-salt and its seed (position `1`), with the preparation's function `0` at `preparationIndex` and the
-rest of the finish at `restIndex`: the preparation on a continuation, the rest of the finish
-capturing the output and the input, the seed (field `1` of the input) and the output. The
-preparation's rounds end with its calls for the permutation, and its last round applies the
-continuation to the prepared output. -/
+/-- **The oracle reduction's finish**, on the adversary's output (position `0`), the input, a salt
+and its seed (position `1`), and the record of the adversary's calls (position `2`), with the
+preparation's function `0` at `preparationIndex` and the rest of the finish at `restIndex`: the
+preparation on a continuation, the rest of the finish capturing the output, the input and the
+record, the seed (field `1` of the input) and the output. The preparation's rounds end with its
+calls for the permutation, and its last round applies the continuation to the prepared root. -/
 def reductionFinish (preparationIndex restIndex : ℕ) : Term :=
   .call preparationIndex
-    [.closure restIndex [.position 0, .position 1], .field 1 (.position 1), .position 0]
+    [.closure restIndex [.position 0, .position 1, .position 2], .field 1 (.position 1),
+      .position 0]
 
 /-- **The rest of the oracle reduction's finish**, on the adversary's output (position `0`), the
-input (position `1`) and the prepared output (position `2`), with the records writer at
-`writerIndex`, the records checker at `checkerIndex` and the extractor's program at
-`extractorIndex`: the extractor's output on the seed, the depth and the prepared output, then the
-writer's on the adversary's output and the extractor's, then the checker's on the records and the
-bound, and of the checked records the field `part`, as the reduction's result. -/
-def reductionRest (depth bound part writerIndex checkerIndex extractorIndex : ℕ) : Term :=
-  .letIn (.call extractorIndex
-      [.constructor 0 [.field 1 (.position 1), .literal (.nat depth), .position 2]])
-    (.letIn (.call writerIndex [.position 1, .position 0])
-      (.constructor 0 [.field part (.call checkerIndex [.position 0, .literal (.nat bound)])]))
+input (position `1`), the record (position `2`) and the prepared root (position `3`), with the
+records writer at `writerIndex`, the record reader at `readerIndex` and the extractor's program at
+`extractorIndex`: the reader's output on the prepared root and the record, the prepared output and
+the list; the extractor's output on the seed, the depth and the prepared output; then the writer's
+on the tree output of the adversary's root statement, root proof and DA root with the list, and the
+extractor's output; and of the records the field `part`, as the reduction's result. -/
+def reductionRest (depth part writerIndex readerIndex extractorIndex : ℕ) : Term :=
+  .letIn (.call readerIndex [.position 3, .position 2])
+    (.letIn (.call extractorIndex
+        [.constructor 0 [.field 1 (.position 2), .literal (.nat depth), .field 0 (.position 0)]])
+      (.constructor 0 [.field part (.call writerIndex
+        [.constructor 0 [.field 0 (.position 2), .field 1 (.position 2), .field 1 (.position 1),
+          .field 2 (.position 2)], .position 0])]))
 
-/-- **The oracle reduction** for an adversary `A`, a preparation program, a tree extractor program,
-a depth, a bound on the records' weight and a part of the records: an oracle program that runs `A`
-on the salt and its seed, passing each of `A`'s calls for the permutation on to its own caller;
-runs the preparation (its function `0`) on the seed and `A`'s output, its calls for the permutation
-the reduction's own, with a continuation that runs the extractor on the seed, the depth and the
-prepared output, writes the records of the extractor's list of nodes, and, if their weight
-(`Records.weight`) is at most the bound, outputs their field `part`: the collision records at `0`,
-the proof records at `1`, the batching records at `2`, the matrix records at `3`. Its functions:
-the entry (`forwardEntry`) at `0`, the resumption (`forwardResume`) at `1`, the finish
-(`reductionFinish`) at `2`, the rest of the finish (`reductionRest`) at `3`, then the records
-writer, the records checker, the preparation, the extractor and `A`, each shifted to its place. -/
-def oracleReductionProgram (A preparation extractor : MachineProgram) (depth bound part : ℕ) :
+/-- **The oracle reduction** for an adversary `A`, a preparation program, a record reader program,
+a tree extractor program, a depth and a part of the records: an oracle program that runs `A` on the
+salt and its seed, passing each of `A`'s calls for the permutation on to its own caller and
+recording each with its answer; runs the preparation (its function `0`) on the seed and `A`'s
+output, its calls for the permutation the reduction's own, with a continuation that runs the record
+reader on the prepared root and the record, then the extractor on the seed, the depth and the
+prepared output, writes the records of the extractor's list of nodes, and outputs their field
+`part`: the collision records at `0`, the proof records at `1`, the batching records at `2`, the
+matrix records at `3`. Its functions: the entry (`forwardEntry`) at `0`, the resumption
+(`forwardResume`) at `1`, the finish (`reductionFinish`) at `2`, the rest of the finish
+(`reductionRest`) at `3`, then the records writer, the preparation, the record reader, the
+extractor and `A`, each shifted to its place. -/
+def oracleReductionProgram (A preparation reader extractor : MachineProgram) (depth part : ℕ) :
     MachineProgram :=
   let writerIndex := 4
-  let checkerIndex := writerIndex + recordsWriter.toList.length
-  let preparationIndex := checkerIndex + recordsChecker.toList.length
-  let extractorIndex := preparationIndex + preparation.toList.length
+  let preparationIndex := writerIndex + recordsWriter.toList.length
+  let readerIndex := preparationIndex + preparation.toList.length
+  let extractorIndex := readerIndex + reader.toList.length
   let adversaryIndex := extractorIndex + extractor.toList.length
   #[forwardEntry 2 1 adversaryIndex, forwardResume 2 1,
       reductionFinish preparationIndex 3,
-      reductionRest depth bound part writerIndex checkerIndex extractorIndex] ++
-    recordsWriter.shift writerIndex ++ recordsChecker.shift checkerIndex ++
-    preparation.shift preparationIndex ++ extractor.shift extractorIndex ++
-    A.shift adversaryIndex
+      reductionRest depth part writerIndex readerIndex extractorIndex] ++
+    recordsWriter.shift writerIndex ++ preparation.shift preparationIndex ++
+    reader.shift readerIndex ++ extractor.shift extractorIndex ++ A.shift adversaryIndex
 
-/-- **The bits the oracle reduction adds to the adversary's program**, besides its depth and its
-bound: the preparation's, the extractor's, the records writer's and the records checker's bit
-lengths, the code of the entry, the resumption, the finish, and its rest at depth and bound `0` and
-at the part `3`, whose code is the longest of the four parts, and twice the binary digits of the
-index at which the adversary's program is placed, by which the code of the count of functions
-grows. The depth and the bound add twice their binary digits. -/
-def oracleReductionBits (preparation extractor : MachineProgram) : ℕ :=
+/-- **The bits the oracle reduction adds to the adversary's program**, besides its depth: the
+preparation's, the record reader's, the extractor's and the records writer's bit lengths, the code
+of the entry, the resumption, the finish, and its rest at depth `0` and at the part `3`, whose code
+is the longest of the four parts, and twice the binary digits of the index at which the adversary's
+program is placed, by which the code of the count of functions grows. The depth adds twice its
+binary digits. -/
+def oracleReductionBits (preparation reader extractor : MachineProgram) : ℕ :=
   let writerIndex := 4
-  let checkerIndex := writerIndex + recordsWriter.toList.length
-  let preparationIndex := checkerIndex + recordsChecker.toList.length
-  let extractorIndex := preparationIndex + preparation.toList.length
+  let preparationIndex := writerIndex + recordsWriter.toList.length
+  let readerIndex := preparationIndex + preparation.toList.length
+  let extractorIndex := readerIndex + reader.toList.length
   let adversaryIndex := extractorIndex + extractor.toList.length
-  preparation.bits + extractor.bits + recordsWriter.bits + recordsChecker.bits +
+  preparation.bits + reader.bits + extractor.bits + recordsWriter.bits +
     (termCode 0 (forwardEntry 2 1 adversaryIndex)).length + (termCode 1 (forwardResume 2 1)).length +
     (termCode 2 (reductionFinish preparationIndex 3)).length +
-    (termCode 3 (reductionRest 0 0 3 writerIndex checkerIndex extractorIndex)).length +
+    (termCode 3 (reductionRest 0 3 writerIndex readerIndex extractorIndex)).length +
     2 * adversaryIndex.bits.length
 
 /-! ## The bounds -/

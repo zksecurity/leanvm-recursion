@@ -21,8 +21,8 @@ guest: leanVM's aggregation program with the salted hashing, the second public d
 definition for a general salted guest, whose name ends in `For` and takes the guest as an argument,
 at `saltedGuest`:
 
-* `P.output c f salt time`: a program's output against the permutation `f`, a call at `c` steps
-  (`OracleProgram.outputFor`);
+* `P.output c f salt time`: a program's output against the permutation `f`, a call at `c` steps,
+  with the record of its calls (`OracleProgram.outputFor`);
 * `collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame`: the four games
   (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`);
 * `P.checkedOutput game c f salt time`: a program's output in a game with its check counted
@@ -43,12 +43,13 @@ open scoped ENNReal
 @[expose] public section
 
 /-- **A program's output** on a salt against the permutation `f` within `time` steps, a call at
-`callPrice` steps: the program run on the salt and its seed under `f`, its result if the run takes
-at most `time` steps, parsed. The steps that count toward `time` are the run's: its rounds' prices
-on leanVM's cost machine and its calls for the permutation at `callPrice` steps each. It is
-`OracleProgram.outputFor` at the salted guest. -/
-noncomputable def OracleProgram.output {α : Type} [MachineDecoding α] (P : OracleProgram)
-    (callPrice : ℕ) (f : Permutation) (salt : Salt) (time : ℕ) : Option α :=
+`callPrice` steps: the program run on the salt and its seed under `f`, its calls recorded; if the
+run takes at most `time` steps, its result parsed as a root statement, a root proof and a DA root,
+with the result's size and the record of its calls. The steps that count toward `time` are the
+run's: its rounds' prices on leanVM's cost machine and its calls for the permutation at `callPrice`
+steps each. It is `OracleProgram.outputFor` at the salted guest. -/
+noncomputable def OracleProgram.output (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
+    (salt : Salt) (time : ℕ) : Option AdversaryOutput :=
   P.outputFor saltedGuest callPrice f salt time
 
 /-- **The collision game**: two different salted hash inputs with one digest. It is
@@ -99,9 +100,10 @@ def RootAccepted (salt : Salt) (output : AdversaryOutput) : Prop :=
   RootAcceptedFor saltedGuest salt output
 
 /-- **The adversary is aware** for a salt: at every node of the tree extracted under the salt's
-seed, the list explains every run of the verifier with a second public digest that accepts the
-node's proof, and holds completely the committed word of every level at which an unsupported member
-or residual passes its query group. It is `AwareFor` at the salted guest. -/
+seed, the list read off the record of its calls explains every run of the verifier with a second
+public digest that accepts the node's proof, and holds completely the committed word of every level
+at which an unsupported member or residual passes its query group. It is `AwareFor` at the salted
+guest. -/
 def Aware (salt : Salt) (output : AdversaryOutput) : Prop :=
   AwareFor saltedGuest salt output
 

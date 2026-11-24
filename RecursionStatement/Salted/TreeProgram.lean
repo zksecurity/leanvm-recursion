@@ -14,11 +14,10 @@ public import LeanVM.Protocol.Extraction.Fast.Lookup
 /-!
 # The salted tree extractor as one program
 
-The tree extractor program of `Recursion/ErasureTree/` computes, for a seed, a depth and the
-prepared output of an adversary's output (`preparedOutput`: the root statement and proof, the key's
-state, the listed pairs and the root statement's digest), the distinct nodes of the salted tree
-(`saltedTree`). Once for the tree it builds the index of the listed pairs; then it walks the tree
-with a table of the nodes met so far. At a node it computes the statement's digest under the seed
+The tree extractor program of `Recursion/ErasureTree/` computes, for a seed, a depth and a
+prepared output (`preparedOutput`: the root statement and proof, the key's state, an index of the
+list and the root statement's digest), the distinct nodes of the salted tree (`saltedTree`). It
+walks the tree with a table of the nodes met so far. At a node it computes the statement's digest under the seed
 (at the root, the prepared output holds it), runs a **node extractor** on the seed, the digest, the
 index and the proof, and, on the execution it returns, the guest's decoder.
 
@@ -45,10 +44,9 @@ every valid execution its decoded statements and decoded children of at most `2^
 claims, its batching hints of at most `log₂ |bytecode|` rounds, and its decoder program of at most
 `2^64` bits.
 
-**The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
-distinct nodes, the depth `depth` and an output of size `size`: once for the tree the index of the
-listed pairs (`listIndexPrice`, at the index's levels `indexLevels size`); then the walk, which
-keeps the keys of the nodes met in a sorted set. The root is decoded first and is not looked up,
+**The budget** (`saltedTreeBudget G X B C depth nodes D size`), for a tree of at most `nodes`
+distinct nodes, the depth `depth`, an index of at most `2^D` entries and a root statement and proof
+of size `size`: the walk, which keeps the keys of the nodes met in a sorted set. The root is decoded first and is not looked up,
 so the set holds only nodes below the root, of statements and proofs of size at most a child's
 (`childKeySize`). A visit costs the node's key, its lookup and its insertion and the bookkeeping
 (`visitPrice`); the root's decoding (`rootDecodingPrice`: the node extractor at the output's size,
@@ -81,16 +79,6 @@ def nodeExtractionAt (seed d : Digest) (L : List Bytes) (π : Proof) : Option (E
   extractE (SecondDigest.seededSecondDigest G.program
       ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) answers (listIndex answers L)
     keccakPermAnswers π
-
-/-- **An index of the list `L` under the answers `H`** of at most `2^D − 2` entries: a sorted map of
-one level, keyed by a digest's four words and a length below `2^64`, that answers as the list's
-index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384`
-or `512`. -/
-def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
-    (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
-  idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧
-    (∀ l ∈ idx.levels, ∀ e ∈ l.entries, e.1.1.length = 4 ∧ e.1.2 < 2 ^ 64) ∧
-    ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) → preimageIn idx d len = listIndex H L d len
 
 /-- **The node extractor's input**: the seed, the statement digest, the index and the proof. -/
 def nodeExtractorInput (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits) (π : Proof) :
@@ -190,9 +178,9 @@ structure SaltedGuest.Correct : Prop where
 
 /-! ## The budget -/
 
-/-- **The index's `D`** for the list of an output of size `size`: `⌊log₂(size + 2)⌋ + 1`, so that
-the list's at most `size` inputs and two more fit in `2^D`. -/
-def indexLevels (size : ℕ) : ℕ := Nat.log2 (size + 2) + 1
+/-- **The index's `D`** for a list of at most `N` inputs: `⌊log₂(N + 2)⌋ + 1`, so that the
+list's inputs and two more fit in `2^D`. -/
+def indexLevels (N : ℕ) : ℕ := Nat.log2 (N + 2) + 1
 
 /-- **The limbs of a position** in a sorted map of at most `2^D` entries: `⌊(D + 1)/64⌋ + 1`. -/
 def indexLimbs (D : ℕ) : ℕ := (D + 1) / 64 + 1
@@ -204,28 +192,27 @@ def childKeySize (X : NodeExtractor) (C : ℕ) : ℕ :=
   11 * C + 5 * Nat.log2 G.bytecode.length + 15 + X.acceptedSize
 
 /-- **The root's decoding** at the root statement's digest the prepared output holds: the node
-extractor at the output's size, the guest decoder's bound `B`, and `43`. -/
-def rootDecodingPrice (X : NodeExtractor) (B size : ℕ) : ℕ :=
-  X.price (indexLevels size) size + B + 43
+extractor at an index of at most `2^D` entries and the root proof's size, the guest decoder's bound
+`B`, and `43`. -/
+def rootDecodingPrice (X : NodeExtractor) (B D size : ℕ) : ℕ :=
+  X.price D size + B + 43
 
 /-- **A child's decoding**: the statement's digest under the seed (at most `C` claims and
-`log₂ |bytecode| + 1` cells), the node extractor on an accepted proof, the guest decoder's bound
-`B`, and `43`. -/
-def childDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
-  statementDigestBudget C (Nat.log2 G.bytecode.length + 1) + X.acceptedPrice (indexLevels size) +
-    B + 43
+`log₂ |bytecode| + 1` cells), the node extractor on an accepted proof at an index of at most `2^D`
+entries, the guest decoder's bound `B`, and `43`. -/
+def childDecodingPrice (X : NodeExtractor) (B C D : ℕ) : ℕ :=
+  statementDigestBudget C (Nat.log2 G.bytecode.length + 1) + X.acceptedPrice D + B + 43
 
 /-- **The salted tree extractor's budget** at the depth `depth`, for a tree of at most `nodes`
-distinct nodes, on an output of size `size`: the index of the listed pairs once; the walk: the
-root's decoding, the visits of the root's children (`visitPrice`, a sorted set of at most `nodes`
-keys of children's statements and proofs, levels of at most the depth's limbs) `17` times and, for
-each of at most `nodes − 1` other nodes entered, its decoding and `16` visits; and `108` for the
-entry and the walk's own steps. -/
-def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
-  listIndexPrice size (indexLevels size) +
-    rootDecodingPrice X B size + 17 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
+distinct nodes, an index of at most `2^D` entries and a root statement and proof of size `size`: the
+walk: the root's decoding, the visits of the root's children (`visitPrice`, a sorted set of at most
+`nodes` keys of children's statements and proofs, levels of at most the depth's limbs) `17` times
+and, for each of at most `nodes − 1` other nodes entered, its decoding and `16` visits; and `108`
+for the entry and the walk's own steps. -/
+def saltedTreeBudget (X : NodeExtractor) (B C depth nodes D size : ℕ) : ℕ :=
+  rootDecodingPrice X B D size + 17 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
     (16 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
-      childDecodingPrice G X B C size) * (nodes - 1) + 108
+      childDecodingPrice G X B C D) * (nodes - 1) + 108
 
 end
 end Recursion.Salted
