@@ -19,6 +19,11 @@ public import Recursion.Salted.Reduction
 * `Continues.shift`: the rest of a run from more steps.
 * `BodyContinues P callPrice f i args out c`: function `i` on `args` ends a round with a value
   whose rest, a call at `callPrice` steps, reaches `out`, at `c` steps from the body's start.
+* `RecContinues P c f s out`: the rest of a run with its calls recorded
+  (`OracleProgram.continueRecorded`), each query written as the encoding of its state;
+  `recContinues_of_recordedRun` reads it off a recorded run; along it every recorded answer is the
+  permutation's (`RecContinues.answers`), and each recorded call takes at least `c + 1` steps
+  (`RecContinues.calls_le`).
 -/
 
 namespace Recursion.Salted
@@ -251,6 +256,88 @@ theorem run_of_bodyContinues {P : OracleProgram} {callPrice : ℕ} {f : Permutat
     (ht : c ≤ time) : P.run callPrice f time x = some (out, c) := by
   obtain ⟨v, p, hv, hc⟩ := h
   exact run_of_continues hv hc ht
+
+/-! ## Runs with their calls recorded -/
+
+/-- **The rest of an oracle program's run with its calls recorded**, a call at `callPrice` steps,
+without fuel: from the value a round ends with, the steps and the record so far, to the result,
+the steps and the record. Each query is written as the encoding of its state. -/
+inductive RecContinues (P : OracleProgram) (callPrice : ℕ) (f : Permutation) :
+    MachineValue × ℕ × PermutationTranscript → MachineValue × ℕ × PermutationTranscript → Prop
+  | done (result : MachineValue) (steps : ℕ) (calls : PermutationTranscript) :
+      RecContinues P callPrice f (.constructor 0 [result], steps, calls) (result, steps, calls)
+  | call {query : MachineValue} {function : ℕ} {captured : List MachineValue}
+      {q : PermutationQuery KeccakState} {value : MachineValue} {price steps : ℕ}
+      {calls : PermutationTranscript} {out : MachineValue × ℕ × PermutationTranscript}
+      (hq : decodeValue query = some q) (hc : encodeValue q = query)
+      (hb : RunsBody P function (captured ++ [encodeValue (permutationAnswer f q)]) value price)
+      (h : RecContinues P callPrice f
+        (value, steps + price + captured.length + callPrice, (q, permutationAnswer f q) :: calls) out) :
+      RecContinues P callPrice f (.constructor 1 [query, .closure function captured], steps, calls) out
+
+theorem recContinues_of_continueRecorded (P : OracleProgram) (c : ℕ) (f : Permutation)
+    (fuel : ℕ) : ∀ (rounds : ℕ) (s out : MachineValue × ℕ × PermutationTranscript),
+      P.continueRecorded c f fuel rounds s = some out → RecContinues P c f s out
+  | 0, _, _, h => by simp [OracleProgram.continueRecorded] at h
+  | rounds + 1, (value, steps, calls), out, h => by
+    unfold OracleProgram.continueRecorded at h
+    split at h
+    · cases h; exact .done _ _ _
+    · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨q, hq, u, hg, ⟨v, p⟩, hb, h⟩ := h
+      refine .call hq ?_ ⟨_, hb⟩ (recContinues_of_continueRecorded P c f fuel rounds _ _ h)
+      simp only [guard, Option.pure_def] at hg
+      split at hg
+      · next hd => exact @of_decide_eq_true _ (Classical.propDecidable _) hd
+      · cases hg
+    · cases h
+
+/-- **A recorded run, without fuel**: its first round and the rest. -/
+theorem recContinues_of_recordedRun {P : OracleProgram} {c : ℕ} {f : Permutation} {time : ℕ}
+    {x : MachineValue} {out : MachineValue × ℕ × PermutationTranscript}
+    (h : P.recordedRun c f time x = some out) :
+    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ RecContinues P c f (v₀, p₀, []) out := by
+  unfold OracleProgram.recordedRun runMachineProgram at h
+  obtain ⟨⟨v₀, p₀⟩, h0, h⟩ := Option.bind_eq_some_iff.mp h
+  exact ⟨v₀, p₀, ⟨_, h0⟩, recContinues_of_continueRecorded P c f time _ _ _ h⟩
+
+/-- **The recorded answers are the permutation's.** -/
+theorem RecContinues.answers {P : OracleProgram} {c : ℕ} {f : Permutation}
+    {s out : MachineValue × ℕ × PermutationTranscript} (h : RecContinues P c f s out)
+    (hs : ∀ e ∈ s.2.2, e.2 = permutationAnswer f e.1) :
+    ∀ e ∈ out.2.2, e.2 = permutationAnswer f e.1 := by
+  induction h with
+  | done => exact hs
+  | call _ _ _ _ ih =>
+    refine ih fun e he ↦ ?_
+    rcases List.mem_cons.mp he with rfl | he
+    · rfl
+    · exact hs e he
+
+/-- **Each recorded call takes at least `c + 1` steps.** -/
+theorem RecContinues.calls_le {P : OracleProgram} {c : ℕ} {f : Permutation}
+    {s out : MachineValue × ℕ × PermutationTranscript} (h : RecContinues P c f s out) :
+    s.2.1 + (c + 1) * (out.2.2.length - s.2.2.length) ≤ out.2.1 ∧
+      s.2.2.length ≤ out.2.2.length := by
+  induction h with
+  | done => simp
+  | @call query function captured q value price steps calls out hq hc hb h ih =>
+    have hp := runsBody_price_pos hb
+    simp only [List.length_cons] at ih ⊢
+    obtain ⟨h1, h2⟩ := ih
+    refine ⟨?_, by omega⟩
+    have : out.2.2.length - calls.length = out.2.2.length - (calls.length + 1) + 1 := by omega
+    rw [this, Nat.mul_add, Nat.mul_one]
+    omega
+
+/-- **A recorded run is a run.** -/
+theorem RecContinues.continues {P : OracleProgram} {c : ℕ} {f : Permutation}
+    {s out : MachineValue × ℕ × PermutationTranscript} (h : RecContinues P c f s out) :
+    Continues P c f (s.1, s.2.1) (out.1, out.2.1) := by
+  induction h with
+  | done => exact .done _ _
+  | call hq _ hb _ ih => exact .call hq hb ih
+
 
 end
 end Recursion.Salted
