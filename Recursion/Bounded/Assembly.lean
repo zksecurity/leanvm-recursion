@@ -35,6 +35,10 @@ come from `work_mul_le_of`, whose three inequalities, of the adversary's time, o
 `proofs` and of the terms in `size`, `aggregationWork_mul_le` checks at these numbers: a unit of the
 size costs at most `5156` steps of the extraction (`sizeUnitPrice_le`) and `3` evaluations of the
 records and a `12`th of the preparation's call, at `c` steps each.
+
+**The figures** (`figures_work_le`): at `c = 2^12` and `time = 2^12 · 2^60`, with at most `1300`
+proofs and a size of at most `2^50`, `(2^12 + 1) · work ≤ 2^74`, so the exact bound is at most
+`2^-64` (`exact_le_figures`).
 -/
 
 namespace Recursion.Bounded
@@ -464,6 +468,39 @@ theorem exact_le_line (G : SaltedGuest) {c time proofs size S : ℕ} (hc : 16 �
     _ = (((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) *
           (2 ^ 14 * 2⁻¹ ^ (124 + 14)) := by ring
     _ = _ := by rw [← two_inv_pow_eq_mul 124 14]
+
+/-! ## The figures -/
+
+/-- **The work at the figures**: at `c = 2^12` and `time = 2^12 · 2^60`, with at most `1300`
+proofs, a size of at most `2^50` and at most `2^21` evaluations of the seed,
+`(2^12 + 1) · work ≤ 2^74`. -/
+theorem figures_work_le (G : SaltedGuest) (hSeed : seedEvaluations G ≤ 2 ^ 21) {proofs size : ℕ}
+    (hp : proofs ≤ 1300) (hs : size ≤ 2 ^ 50) :
+    (2 ^ 12 + 1) * aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 2 ^ 74 := by
+  have hu := Nat.mul_le_mul (sizeUnitPrice_le (hs.trans (by norm_num))) hs
+  unfold aggregationWorkFor reductionTime extractionTime
+  generalize sizeUnitPrice (indexLevels size) * size = U at hu ⊢
+  generalize seedEvaluations G = s at hSeed ⊢
+  unfold recordsBound preparationCallsBound decoderBound
+  simp only [Nat.reducePow, Nat.reduceMul, Nat.reduceAdd, Nat.reduceDiv] at hu ⊢
+  omega
+
+/-- **The exact bound at the figures**: at `c = 2^12` and `time = 2^12 · 2^60`, with at most
+`1300` proofs, a size of at most `2^50`, at most `2^21` evaluations of the seed and at most
+`2^101 - 512` bits, the exact bound is at most `2^-64`. -/
+theorem exact_le_figures (G : SaltedGuest) (hSeed : seedEvaluations G ≤ 2 ^ 21) {proofs size S : ℕ}
+    (hp : proofs ≤ 1300) (hs : size ≤ 2 ^ 50) (hS : S + 512 ≤ 2 ^ 101) :
+    4 * (aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size : ℝ≥0∞) *
+        (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
+        88 * birthday (aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size) +
+        8 * storedData S (aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size) ≤
+      2⁻¹ ^ 64 := by
+  have h := figures_work_le G hSeed hp hs
+  set W := aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size
+  refine (exact_le_work (by omega) hS).trans ?_
+  have h' : (2 ^ 12 + 1) * (W : ℝ≥0∞) ≤ 2 ^ 74 := by exact_mod_cast h
+  calc (2 ^ 12 + 1) * (W : ℝ≥0∞) * 2⁻¹ ^ 138 ≤ 2 ^ 74 * 2⁻¹ ^ 138 := by gcongr
+    _ = 2⁻¹ ^ 64 := by rw [two_inv_pow_eq_mul 64 74]
 
 /-- **The event is empty at no proofs**: the root is a node of the extracted tree. -/
 theorem event_empty_of_zero (G : SaltedGuest) (A : OracleProgram) (c time size : ℕ) :

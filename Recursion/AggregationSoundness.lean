@@ -48,8 +48,9 @@ with `work = aggregationWork c time proofs size`, the reduction's time divided b
 `c`. The end theorem is its rounding.
 
 **The figures** (`aggregationFigures`): at `c = 2^12`, an adversary of at most `2^100` bits that
-affords `2^60` calls, `2^12 · 2^60` steps, passes the event with at most `2^-63` for `40` proofs
-and outputs of size at most `2^45`, for `273` and `2^48`, and for `1,300` and `2^50`.
+affords `2^60` calls, `2^12 · 2^60` steps, passes the event with at most `2^-64` for `40` proofs
+and outputs of size at most `2^45`, for `273` and `2^48`, and for `1,300` and `2^50`. They are
+evaluations of the exact bound.
 
 These are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the
 salted guest.
@@ -150,7 +151,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
 
 /-- **The figures**: under the hypotheses on Keccak at the call price `2^12`, an adversary of at
 most `2^100` bits that affords `2^60` calls, running `2^12 · 2^60` steps, passes the event with at
-most `40` proofs and an output of size at most `2^45` with probability at most `2^-63`, and
+most `40` proofs and an output of size at most `2^45` with probability at most `2^-64`, and
 likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures
     (hCollision : KeccakAsHardAsRandom (2 ^ 12) collisionGame)
@@ -161,15 +162,15 @@ theorem aggregationFigures
     Pr[salt | ∃ output ∈ A.output (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
-        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 63 ∧
+        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 64 ∧
     Pr[salt | ∃ output ∈ A.output (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
-        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 63 ∧
+        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 64 ∧
     Pr[salt | ∃ output ∈ A.output (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
-        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 63 :=
+        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 64 :=
   aggregationFigures_of_correct saltedGuest saltedGuest_correct seedEvaluations_saltedGuest
     hCollision hProof hBatching hMembership A hBits
 
