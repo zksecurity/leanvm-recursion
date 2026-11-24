@@ -97,7 +97,7 @@ structure Game where
   evaluations : Output → ℕ
 ```
 
-`Wins f salt output` is the check with `f` in the place of Keccak-f, and `evaluations output` is the number of times the check evaluates `f`. No game mentions a tree of proofs, an extractor or recursion. Each is about one hash collision, one proof, one batching step or one data matrix.
+`Wins f salt output` is the check with `f` in the place of Keccak-f, and `evaluations output` is the number of times the check evaluates `f`.
 
 ### The four games
 
