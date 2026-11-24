@@ -30,8 +30,8 @@
 Its authors proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
 We prove, in Lean~4 and on top of their formalization, a soundness bound for a Lean model of leanVM's aggregation with Keccak-f a fixed function and one change to the protocol: a uniformly random salt is published, and the seed derived from it keys every hash on data the adversary chooses.
-Programs may ask for Keccak-f at a price of $c$ steps a call, for any $c\ge 16$.
-For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $((t + 2^{50} n + 2^{11} s)/c + 2^{24} n + s)\cdot 2^{-124}$, within stated ranges of the parameters.
+Programs may ask for Keccak-f at a price of $c$ steps a call, for any $c\ge 32$.
+For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $((t + 2^{51} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-125}$, within stated ranges of the parameters.
 The bound rests on four hypotheses, one for each of four small games about the salted hash: Keccak-f is at most twice as easy as the average permutation, for programs of the same running time and length at the same price of a call.
 The shares of bad challenges, the bounds against a random permutation with stored data, the extractor's running time and the correctness of the salted aggregation program are proved.
 \end{abstract}
@@ -103,9 +103,9 @@ The event is the conjunction of:
 \end{itemize}
 
 \smallskip\noindent\textbf{Theorem} (\texttt{aggregationSoundness}).
-\emph{Let $c\ge 16$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ and all $t,n,s$ with $V=(t+2^{50}n+2^{11}s)/c+2^{24}n+s\le 2^{100}$ and $|\A|\le 2^{100}$,}
+\emph{Let $c\ge 32$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ and all $t,n,s$ with $V=(t+2^{51}n+2^{12}s)/c+2^{25}n+2s\le 2^{100}$ and $|\A|\le 2^{100}$,}
 \[
-\Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{50}n+2^{11}s}{c}+2^{24}n+s\Big)\cdot 2^{-124}.
+\Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{51}n+2^{12}s}{c}+2^{25}n+2s\Big)\cdot 2^{-125}.
 \]
 
 \smallskip
@@ -119,9 +119,9 @@ The first term is the share of bad challenges; $2^{-177}$ covers the batching an
 The second is the birthday term, the third the price of data stored before the salt.
 
 \textbf{Where the bits go.} The line to compare with is $(t/c)\cdot 2^{-128}$, what $t/c$ evaluations achieve as attempts with random challenges against one proof.
-In the exact bound, $t/c$ has the coefficient $4\cdot\tfrac{c+18}{c+1}$, at most $2^3$ for $c\ge 16$ ($8$ at $c=16$, $4.02$ at $c=2^{12}$): one bit for the factor 2 of $\mathsf{H}_g$, one for stored data, and at most one for forwarding each of the adversary's calls at 17 steps, $0.006$ at $c=2^{12}$.
+In the exact bound, $t/c$ has the coefficient $4\cdot\tfrac{c+18}{c+1}$, $8$ at $c=16$, about $6.1$ at $c=32$ and $4.02$ at $c=2^{12}$: one bit for the factor 2 of $\mathsf{H}_g$, one for stored data, and at most one for forwarding each of the adversary's calls at 17 steps, $0.006$ at $c=2^{12}$.
 The last is slack of the proof.
-At $c=16$ the three bits are whole and the bound's other terms add to them, so the line, which holds at every $c\ge 16$, has $2^{-124}$.
+At $c=16$ the three bits are whole and the bound's other terms add to them, so the line, which has $2^{-125}$, is stated for $c\ge 32$.
 The extractor's steps are divided by $c$ like the adversary's; the evaluations of checking count in full.
 
 \textbf{Figures} (\texttt{aggregationFigures}), from the exact bound at $c=2^{12}$ and $t=c\cdot 2^{60}$, an adversary that can afford $2^{60}$ evaluations, and $|\A|\le 2^{100}$; the single-proof line is $2^{-68}$:

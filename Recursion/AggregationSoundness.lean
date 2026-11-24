@@ -28,12 +28,12 @@ every running time and every number of bits, the advantage against Keccak-f[1600
 time, its output's check included) is at most twice the average advantage against a uniformly
 random permutation.
 
-Then at every call price `c ≥ 16`, for every adversary `A`, running time, number of proofs and size,
+Then at every call price `c ≥ 32`, for every adversary `A`, running time, number of proofs and size,
 under two range hypotheses on them, the probability over the salt that `A`'s output
 (`AdversaryOutput`) has an accepted root (`RootAccepted`), that `A` is aware (`Aware`), that the
 tree extracted from it has at most `proofs` proofs (`proofCount`), that the output has size at most
 `size`, and that the extracted witnesses are not valid (`WitnessesExtracted`) is at most
-`((time + 2^50 · proofs + 2^11 · size) / c + 2^24 · proofs + size) · 2^-124`: the adversary's
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full.
 The range hypotheses bound that expression and the adversary's bits by `2^100`. The salted guest's
@@ -123,14 +123,14 @@ theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
   aggregationSoundnessExact_of_correct saltedGuest saltedGuest_correct c hc hCollision hProof
     hBatching hMembership A time proofs size hWork hBits
 
-/-- **Soundness of aggregation.** At a call price `c ≥ 16`: if in each of the four games, for every
+/-- **Soundness of aggregation.** At a call price `c ≥ 32`: if in each of the four games, for every
 running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
 permutation, then for every adversary `A`, running time, number of proofs and size within the range
 hypotheses, the root of `A`'s output is accepted, `A` is aware, the extracted tree has at most
 `proofs` proofs, the output has size at most `size` and the extracted witnesses are not valid with
-probability at most `((time + 2^50 · proofs + 2^11 · size) / c + 2^24 · proofs + size) ·
-2^-124`. -/
-theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
+probability at most `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) ·
+2^-125`. -/
+theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- Keccak-f is at most twice as easy as the average permutation in each of the four games,
     -- for programs of the same running time and length, at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -138,13 +138,13 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 50 * proofs + 2 ^ 11 * size) / c + 2 ^ 24 * proofs + size ≤ 2 ^ 100)
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
     (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 50 * proofs + 2 ^ 11 * size) / c + 2 ^ 24 * proofs + size) * 2⁻¹ ^ 124 :=
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125 :=
   aggregationSoundness_of_correct saltedGuest saltedGuest_correct seedEvaluations_saltedGuest c hc
     hCollision hProof hBatching hMembership A time proofs size hWork hBits
 

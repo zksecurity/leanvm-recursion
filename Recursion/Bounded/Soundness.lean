@@ -18,9 +18,9 @@ hypotheses on Keccak at `G` for its four games (`KeccakAsHardAsRandomFor G c`):
   `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
   8 · storedData (A.bits + extractorBitsFor G) work`, with
   `work = aggregationWorkFor G c time proofs size`;
-* `aggregationSoundness_of_correct`: at `c ≥ 16`, for a guest whose seed takes at most `2^21`
+* `aggregationSoundness_of_correct`: at `c ≥ 32`, for a guest whose seed takes at most `2^21`
   evaluations, under the range hypotheses, at most
-  `((time + 2^50 · proofs + 2^11 · size) / c + 2^24 · proofs + size) · 2^-124`;
+  `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`;
 * `aggregationFigures_of_correct`: an adversary of `2^12 · 2^60` steps at `c = 2^12`, for `40`,
   `273` and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`: at most `2^-65`
   in each of the three, from the exact bound (`exact_le_figures`).
@@ -81,27 +81,27 @@ theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) 
   event_le_exact G hG c hc hCollision hProof hBatching hMembership A time proofs size hWork hBits
 
 /-- **Soundness of aggregation for a correct guest.** For a correct salted guest `G` whose seed
-takes at most `2^21` evaluations, at a call price `c ≥ 16`: if in each of the four games at `G`, for
+takes at most `2^21` evaluations, at a call price `c ≥ 32`: if in each of the four games at `G`, for
 every running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
 permutation, then for every adversary `A`, running time, number of proofs and size within the
 range hypotheses, the event has probability at most
-`((time + 2^50 · proofs + 2^11 · size) / c + 2^24 · proofs + size) · 2^-124`: the adversary's
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full. -/
 theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
-    (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 16 ≤ c)
+    (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
     (hProof : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 50 * proofs + 2 ^ 11 * size) / c + 2 ^ 24 * proofs + size ≤ 2 ^ 100)
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
     (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
-      ((time + 2 ^ 50 * proofs + 2 ^ 11 * size) / c + 2 ^ 24 * proofs + size) * 2⁻¹ ^ 124 := by
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125 := by
   rcases Nat.eq_zero_or_pos proofs with rfl | hp1
   · rw [event_empty_of_zero]
     exact bot_le
