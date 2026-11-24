@@ -25,9 +25,9 @@ The reduction for an adversary `A`, a number of proofs and a part of the records
 and the aggregation tree extractor (the salted tree extractor at the node extractor of the guest,
 the guest decoder's bound `decoderBound` and `2^20` claims), at depth `proofs` and the part.
 
-**`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time <
-2^124` steps against Keccak-f[1600] has an accepted root, is aware, its tree has at most `proofs <
-2^92` distinct nodes, its size is at most `size` and the extracted witnesses are not valid, one of
+**`event_wins`**: at a call price `c` and a time with `time / (c + 1) < 2^124`, on a salt where
+the adversary's output within `time` steps against Keccak-f[1600] has an accepted root, is aware,
+its tree has at most `proofs < 2^92` distinct nodes, its size is at most `size` and the extracted witnesses are not valid, one of
 the four games is won against Keccak-f[1600] by the checked output, within
 `reductionTime G c time proofs size` steps, of the reduction at that game's part of the records.
 The adversary's run records at most `time / (c + 1)` calls, each answered with the permutation's
@@ -210,7 +210,8 @@ theorem one_le_proofCount (G : SaltedGuest) (salt : Salt) (output : AdversaryOut
 /-- **On the event, one of the four games is won** against Keccak-f[1600] by the checked output of
 the reduction at that game's part of the records, within the reduction's time. -/
 theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
-    {c time proofs size : ℕ} (hp : proofs < 2 ^ 92) (ht : time < 2 ^ 124) (salt : Salt)
+    {c time proofs size : ℕ} (hp : proofs < 2 ^ 92) (ht : time / (c + 1) < 2 ^ 124)
+    (salt : Salt)
     (hevent : ∃ output ∈ (A.outputFor G c keccakF salt time : Option AdversaryOutput),
       RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧

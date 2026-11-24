@@ -16,11 +16,6 @@ Prices are steps of leanVM's cost machine (`Cost.machineCost`), as in
 (`Recursion/ErasureTree/`, pinned in `Recursion/Theorems.lean`); its docstring says what each term
 pays for.
 
-## The index of the listed pairs
-
-* per listed input of a length the inversions read, its share of the index built in one go, per
-  size of the output (`listIndexPrice`).
-
 ## The walk with the sorted set of the nodes met
 
 * a visit of a node without its decoding, the sorted set holding at most `N` keys of nodes whose
@@ -31,13 +26,6 @@ pays for.
 namespace Recursion.ErasureCost
 
 @[expose] public section
-
-/-- **The index of the listed pairs, built once** (`buildIndex`), for an output of size `S` and an
-index of at most `2^D` pairs: per `128` of the size, a pair's share of the index built in one go
-(`buildIndexPrice`: its key, the merge sort's `210` a level of `D` levels and the merge of equal
-keys' hits; one pair per `130` of the size, a node of `64` bytes, of size `130`, the smallest input
-the index enters), and `60`. -/
-def listIndexPrice (S D : ℕ) : ℕ := S * (210 * D + 11858) / 128 + 60
 
 /-- **The levels of the sorted set of the walk** holding at most `N` keys: `⌊log₂ N⌋ + 1`, so
 that `N < 2^D`. -/

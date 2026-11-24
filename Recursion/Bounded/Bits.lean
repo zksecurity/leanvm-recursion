@@ -12,6 +12,7 @@ public import Recursion.ErasureTree.Bytecode
 public import Recursion.NodeExtractor.Extractor
 public import Recursion.Salted.BitLength
 public import Recursion.Prepare.Program
+public import Recursion.Record.Program
 
 /-!
 # The bits of the oracle reduction
@@ -22,15 +23,15 @@ A program's code length (`MachineProgram.bits`) is computed here as a number, wi
 `bodiesCode` term by term (`bits_eq`). The kernel evaluates these lengths on the compiled programs.
 
 * **`bits_oracleReductionProgram_le`**: the oracle reduction's bits are at most the adversary's,
-  `oracleReductionBits` of its preparation and extractor, and twice the binary digits of the depth
-  and of the bound.
-* **`oracleReductionBits_le`**: at the preparation's program and the aggregation extractor (the
-  salted tree extractor at the node extractor of the guest), `oracleReductionBits` is at most the
-  guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the preparation's),
-  `24749` (the tree extractor's), `282019` (the node extractor's), `908` (the records writer's) and
-  `1889` (the records checker's) besides their literals; the guest program's encoding, a literal of
-  both extractors, takes at most `2^42` bits, and the encoding of its IV input, a literal of the
-  node extractor, at most `2^43`.
+  `oracleReductionBits` of its preparation, record reader and extractor, and twice the binary
+  digits of the depth.
+* **`oracleReductionBits_le`**: at the preparation's program, the record reader and the aggregation
+  extractor (the salted tree extractor at the node extractor of the guest), `oracleReductionBits`
+  is at most the guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the
+  preparation's), `15987` (the record reader's), `23102` (the tree extractor's), `282019` (the node
+  extractor's) and `908` (the records writer's) besides their literals; the guest program's
+  encoding, a literal of both extractors, takes at most `2^42` bits, and the encoding of its IV
+  input, a literal of the node extractor, at most `2^43`.
 * **`bits_le_size`**: a general bound, `P.bits ≤ (4w + 130)(P.size + 1)`, where every tag, position,
   field index, function index's distance, operation index and count of a list in `P`, and the count
   of its functions, have at most `w` binary digits. `MachineProgram.size` counts a tag or an index
@@ -310,7 +311,7 @@ theorem treeParts_indices :
 theorem nodeParts_indices : (nodeExtractNC.costDeps.all fun p ↦ p.1 != 0) = true := by
   decide +kernel
 
-theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList = 24749 := by decide +kernel
+theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList = 23102 := by decide +kernel
 
 theorem treeFixed_size : treeFixed.size = 1221 := by decide +kernel
 
@@ -329,13 +330,13 @@ theorem recordsWriter_bits : recordsWriter.bits ≤ 2 ^ 10 := by
   rw [bits_eq]
   decide +kernel
 
-theorem recordsChecker_bits : recordsChecker.bits ≤ 2 ^ 11 := by
+theorem recordsWriter_length : recordsWriter.toList.length < 2 ^ 5 := by decide +kernel
+
+theorem reader_bits : Record.readerProgram.bits ≤ 2 ^ 14 := by
   rw [bits_eq]
   decide +kernel
 
-theorem recordsWriter_length : recordsWriter.toList.length < 2 ^ 5 := by decide +kernel
-
-theorem recordsChecker_length : recordsChecker.toList.length < 2 ^ 5 := by decide +kernel
+theorem reader_length : Record.readerProgram.toList.length < 2 ^ 11 := by decide +kernel
 
 /-! ## The two literals -/
 
@@ -529,12 +530,11 @@ theorem termCodeLength_forwardEntry (a : ℕ) :
   simp only [forwardEntry, termCodeLength, termsCodeLength]
   omega
 
-/-- The finish's rest's code at a depth, a bound and a part of at most `3`: at most its code at
-`0`, `0` and the part `3`, and twice the binary digits of the depth and of the bound. -/
-theorem termCode_reductionRest (depth bound part w c e : ℕ) (hp : part ≤ 3) :
-    (termCode 3 (reductionRest depth bound part w c e)).length ≤
-      (termCode 3 (reductionRest 0 0 3 w c e)).length + 2 * depth.bits.length +
-        2 * bound.bits.length := by
+/-- The finish's rest's code at a depth and a part of at most `3`: at most its code at `0` and the
+part `3`, and twice the binary digits of the depth. -/
+theorem termCode_reductionRest (depth part w q t : ℕ) (hp : part ≤ 3) :
+    (termCode 3 (reductionRest depth part w q t)).length ≤
+      (termCode 3 (reductionRest 0 3 w q t)).length + 2 * depth.bits.length := by
   have h : (natCode part).length ≤ (natCode 3).length := by
     rw [natCode_length_eq, natCode_length_eq]
     interval_cases part <;> simp only [natCodeLength_small] <;> omega
@@ -543,51 +543,51 @@ theorem termCode_reductionRest (depth bound part w c e : ℕ) (hp : part ≤ 3) 
   omega
 
 /-- **The oracle reduction's bits** are at most the adversary's, the bits the reduction adds
-(`oracleReductionBits`), and twice the binary digits of the depth and of the bound. -/
-theorem bits_oracleReductionProgram_le (A E T : MachineProgram) (depth bound part : ℕ)
+(`oracleReductionBits`), and twice the binary digits of the depth. -/
+theorem bits_oracleReductionProgram_le (A E Q T : MachineProgram) (depth part : ℕ)
     (hp : part ≤ 3) :
-    (oracleReductionProgram A E T depth bound part).bits ≤
-      A.bits + oracleReductionBits E T + 2 * depth.bits.length + 2 * bound.bits.length := by
-  let c := 4 + recordsWriter.toList.length
-  let p := c + recordsChecker.toList.length
-  let e := p + E.toList.length
-  let a := e + T.toList.length
-  have hB : (oracleReductionProgram A E T depth bound part).toList =
-      [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish p 3,
-        reductionRest depth bound part 4 c e] ++
-        recordsWriter.toList.map (Term.shift 4) ++ recordsChecker.toList.map (Term.shift c) ++
-        E.toList.map (Term.shift p) ++ T.toList.map (Term.shift e) ++
+    (oracleReductionProgram A E Q T depth part).bits ≤
+      A.bits + oracleReductionBits E Q T + 2 * depth.bits.length := by
+  let e := 4 + recordsWriter.toList.length
+  let q := e + E.toList.length
+  let t := q + Q.toList.length
+  let a := t + T.toList.length
+  have hB : (oracleReductionProgram A E Q T depth part).toList =
+      [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish e 3,
+        reductionRest depth part 4 q t] ++
+        recordsWriter.toList.map (Term.shift 4) ++ E.toList.map (Term.shift e) ++
+        Q.toList.map (Term.shift q) ++ T.toList.map (Term.shift t) ++
         A.toList.map (Term.shift a) := by
     simp only [oracleReductionProgram, Array.toList_append, toList_shift, List.cons_append,
       List.nil_append]
     rfl
-  have hlen : (oracleReductionProgram A E T depth bound part).toList.length =
+  have hlen : (oracleReductionProgram A E Q T depth part).toList.length =
       a + A.toList.length := by
     rw [hB]
-    simp only [List.length_append, List.length_map, List.length_cons, List.length_nil, a, e, p, c]
+    simp only [List.length_append, List.length_map, List.length_cons, List.length_nil, a, t, q, e]
   rw [bits_eq, hlen, hB, bodiesCodeLength_append, bodiesCodeLength_append,
     bodiesCodeLength_append, bodiesCodeLength_append, bodiesCodeLength_append]
   simp only [List.length_append, List.length_map, List.length_cons, List.length_nil]
   rw [show (0 + (0 + 1 + 1 + 1 + 1) : ℕ) = 0 + 4 from rfl, bodiesCodeLength_shift,
-    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length) = 0 + c by rfl,
+    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length) = 0 + e by rfl,
     bodiesCodeLength_shift,
-    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length) =
-      0 + p by rfl, bodiesCodeLength_shift,
-    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length +
-      E.toList.length) = 0 + e by rfl, bodiesCodeLength_shift,
-    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length +
-      E.toList.length + T.toList.length) = 0 + a by rfl, bodiesCodeLength_shift]
-  have hf := termCode_reductionRest depth bound part 4 c e hp
+    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + E.toList.length) =
+      0 + q by rfl, bodiesCodeLength_shift,
+    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + E.toList.length +
+      Q.toList.length) = 0 + t by rfl, bodiesCodeLength_shift,
+    show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + E.toList.length +
+      Q.toList.length + T.toList.length) = 0 + a by rfl, bodiesCodeLength_shift]
+  have hf := termCode_reductionRest depth part 4 q t hp
   rw [termCode_length_eq, termCode_length_eq] at hf
   have hsum := bits_length_add_le a A.toList.length
   have hA := bits_eq A
   have hE := bits_eq E
+  have hQ := bits_eq Q
   have hT := bits_eq T
   have hW := bits_eq recordsWriter
-  have hC := bits_eq recordsChecker
   unfold oracleReductionBits
-  simp only [bodiesCodeLength, termCode_length_eq, natCodeLength_eq_bits] at hA hE hT hW hC hf ⊢
-  dsimp only [a, e, p, c] at hf hsum ⊢
+  simp only [bodiesCodeLength, termCode_length_eq, natCodeLength_eq_bits] at hA hE hQ hT hW hf ⊢
+  dsimp only [a, t, q, e] at hf hsum ⊢
   simp only [Nat.zero_add, Nat.reduceAdd] at hf ⊢
   omega
 
@@ -666,17 +666,16 @@ theorem forwardResume_bits : termCodeLength 1 (forwardResume 2 1) ≤ 2 ^ 10 := 
 theorem forwardEntry_blank : termCodeLength 0 (forwardEntry 2 1 0) ≤ 2 ^ 10 := by decide +kernel
 
 theorem reductionFinish_bits :
-    termCodeLength 2 (reductionFinish (4 + recordsWriter.toList.length +
-      recordsChecker.toList.length) 3) ≤ 2 ^ 10 := by
+    termCodeLength 2 (reductionFinish (4 + recordsWriter.toList.length) 3) ≤ 2 ^ 10 := by
   decide +kernel
 
-theorem reductionRest_bits (e : ℕ) (he : e < 2 ^ 20) :
-    termCodeLength 3 (reductionRest 0 0 3 4 (4 + recordsWriter.toList.length) e) ≤ 2 ^ 10 := by
-  have hc := recordsWriter_length
-  have h1 := natCodeLength_le (show e - 3 < 2 ^ 20 by omega)
-  have h2 := natCodeLength_le (show 3 - e < 2 ^ 2 by omega)
-  have h3 := natCodeLength_le (show 4 + recordsWriter.toList.length - 3 < 2 ^ 6 by omega)
-  have h4 := natCodeLength_le (show 4 - 3 < 2 ^ 1 by omega)
+theorem reductionRest_bits (q t : ℕ) (hq : q < 2 ^ 20) (ht : t < 2 ^ 20) :
+    termCodeLength 3 (reductionRest 0 3 4 q t) ≤ 2 ^ 10 := by
+  have h1 := natCodeLength_le (show t - 3 < 2 ^ 20 by omega)
+  have h2 := natCodeLength_le (show 3 - t < 2 ^ 2 by omega)
+  have h3 := natCodeLength_le (show q - 3 < 2 ^ 20 by omega)
+  have h4 := natCodeLength_le (show 3 - q < 2 ^ 2 by omega)
+  have h5 := natCodeLength_le (show 4 - 3 < 2 ^ 1 by omega)
   simp only [reductionRest, termCodeLength, termsCodeLength, valueCodeLength, indexCodeLength,
     natCodeLength_small, List.length_cons, List.length_nil, Nat.reduceAdd]
   split_ifs <;> omega
@@ -715,7 +714,7 @@ theorem bits_treeProgramOf_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits �
   have hl := natCodeLength_le hlen'
   -- The tree extractor's bodies.
   have h1 : bodiesCodeLength 0 (MachineProgram.ofList (treeBodies G X)).toList ≤
-      24749 + termCodeLength 0 ErasureTree.entryBody +
+      23102 + termCodeLength 0 ErasureTree.entryBody +
         termCodeLength decodeIdx (decodeBody decodeAtIdx) +
         termCodeLength decodeAtIdx
           (decodeAtBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) := by
@@ -751,32 +750,33 @@ theorem bits_treeProgramOf_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits �
   have v3 := valueCodeLength_program 0 G.program
   omega
 
-/-- **The bits the oracle reduction adds** at the preparation's program and the aggregation
-extractor are at most the guest decoder's bits and `2^46`. -/
+/-- **The bits the oracle reduction adds** at the preparation's program, the record reader and the
+aggregation extractor are at most the guest decoder's bits and `2^46`. -/
 theorem oracleReductionBits_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits ≤ 2 ^ 64) :
-    oracleReductionBits Prepare.preparationProgram (treeProgramOf G (nodeExtractorOf G S)) ≤
-      G.decoder.bits + 2 ^ 46 := by
+    oracleReductionBits Prepare.preparationProgram Record.readerProgram
+      (treeProgramOf G (nodeExtractorOf G S)) ≤ G.decoder.bits + 2 ^ 46 := by
   obtain ⟨hT, hlen⟩ := bits_treeProgramOf_le G S hD
   have hW := recordsWriter_bits
-  have hC := recordsChecker_bits
+  have hQ := reader_bits
   have hWl := recordsWriter_length
-  have hCl := recordsChecker_length
+  have hQl := reader_length
   have hE := preparation_bits
   have hEl := preparation_length
-  have ha : 4 + recordsWriter.toList.length + recordsChecker.toList.length +
-      Prepare.preparationProgram.toList.length +
+  have ha : 4 + recordsWriter.toList.length + Prepare.preparationProgram.toList.length +
+      Record.readerProgram.toList.length +
       (treeProgramOf G (nodeExtractorOf G S)).toList.length < 2 ^ 66 := by omega
   have hab := bits_length_le ha
   have he := termCodeLength_forwardEntry
-    (4 + recordsWriter.toList.length + recordsChecker.toList.length +
-      Prepare.preparationProgram.toList.length +
-      (treeProgramOf G (nodeExtractorOf G S)).toList.length)
+    (4 + recordsWriter.toList.length + Prepare.preparationProgram.toList.length +
+      Record.readerProgram.toList.length + (treeProgramOf G (nodeExtractorOf G S)).toList.length)
   have hi := natCodeLength_le ha
   have b1 := forwardEntry_blank
   have b2 := forwardResume_bits
   have b3 := reductionFinish_bits
-  have b4 := reductionRest_bits (4 + recordsWriter.toList.length + recordsChecker.toList.length +
-    Prepare.preparationProgram.toList.length) (by omega)
+  have b4 := reductionRest_bits (4 + recordsWriter.toList.length +
+    Prepare.preparationProgram.toList.length) (4 + recordsWriter.toList.length +
+    Prepare.preparationProgram.toList.length + Record.readerProgram.toList.length)
+    (by omega) (by omega)
   unfold oracleReductionBits
   simp only [termCode_length_eq]
   simp only [indexCodeLength, Nat.zero_le, ↓reduceIte, Nat.sub_zero, natCodeLength_small] at he
