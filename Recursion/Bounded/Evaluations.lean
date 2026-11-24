@@ -20,6 +20,8 @@ blocks for `n` bytes, `272` bytes of key before each keyed input, `64` bytes a c
 
 * **`evaluations_le_weight`**: `r.evaluations G ≤ r.weight + seedEvaluations G`, the second being
   the seed's hash twice and the IV input's keyed hash (`seedEvaluations`).
+* **`listEvaluations_le`**: the keyed hashes of a list of inputs of at most `512` bytes take at most
+  `6` evaluations an input (`listEvaluations`).
 -/
 
 namespace Recursion.Salted
@@ -285,6 +287,22 @@ theorem evaluations_le_weight (G : SaltedGuest) (r : Records) :
   have h5 := sum_map_le (l := r.matrices) fun m _ ↦ matrixRecord_evaluations_le m
   simp only [Records.evaluations, Records.weight, seedEvaluations, List.map_cons, List.sum_cons]
   omega
+
+/-- **The evaluations of a list's keyed hashes**: `keccakBlocks (272 + n)` an input of `n` bytes. -/
+def listEvaluations (L : List Bytes) : ℕ := (L.map fun x ↦ keccakBlocks (272 + x.length)).sum
+
+/-- **A list of inputs of at most `512` bytes takes at most `6` evaluations an input.** -/
+theorem listEvaluations_le {L : List Bytes} (h : ∀ x ∈ L, x.length ≤ 512) :
+    listEvaluations L ≤ 6 * L.length := by
+  unfold listEvaluations
+  induction L with
+  | nil => simp
+  | cons x L ih =>
+    have hx := h x List.mem_cons_self
+    have := ih fun y hy ↦ h y (List.mem_cons_of_mem x hy)
+    have hb : keccakBlocks (272 + x.length) ≤ 6 := by unfold keccakBlocks; omega
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    omega
 
 end
 end Recursion.Salted

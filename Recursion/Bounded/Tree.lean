@@ -95,13 +95,13 @@ theorem level_lt_of_encard {seed : Digest} {o : TreeOutput} {proofs : ℕ}
 theorem event_at_depth (salt : Salt) (output : AdversaryOutput) (proofs : ℕ)
     (hacc : RootAcceptedFor G salt output) (hnot : ¬ WitnessesExtractedFor G salt output)
     (haware : AwareFor G salt output) (hcount : proofCountFor G salt output ≤ proofs) :
-    SaltedRootAccepted G salt output.toTreeOutput ∧
-      ¬ ClaimsHeldAt G salt proofs output.toTreeOutput ∧
-      ¬ BreaksAwarenessAt G salt proofs output.toTreeOutput ∧
-      AtMostDistinctNodes proofs
-        (saltedTree G (seedOfSalt G.program salt) proofs output.toTreeOutput) := by
+    let o := output.treeOutput (seedOfSalt G.program salt)
+    SaltedRootAccepted G salt o ∧ ¬ ClaimsHeldAt G salt proofs o ∧
+      ¬ BreaksAwarenessAt G salt proofs o ∧
+      AtMostDistinctNodes proofs (saltedTree G (seedOfSalt G.program salt) proofs o) := by
+  intro o
   set seed := seedOfSalt G.program salt
-  set tree := saltedTree G seed proofs output.toTreeOutput
+  set tree := saltedTree G seed proofs o
   have hlev : ∀ n ∈ tree, n.level < proofs := fun n hn ↦
     level_lt_of_encard G (seed := seed) hcount (mem_extractedTree G hn)
   refine ⟨hacc, ?_, ?_, ?_⟩
@@ -125,7 +125,7 @@ theorem event_at_depth (salt : Salt) (output : AdversaryOutput) (proofs : ℕ)
     · exact hc (hq i hp)
   · classical
     refine ⟨tree.dedup, ⟨List.nodup_dedup tree, fun n ↦ List.mem_dedup⟩, ?_⟩
-    have hsub : (↑tree.toFinset : Set TreeNode) ⊆ extractedTree G seed output.toTreeOutput := by
+    have hsub : (↑tree.toFinset : Set TreeNode) ⊆ extractedTree G seed o := by
       intro n hn
       exact mem_extractedTree G (List.mem_toFinset.mp hn)
     have h1 := (Set.encard_le_encard hsub).trans hcount

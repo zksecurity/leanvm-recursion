@@ -19,10 +19,10 @@ public import Recursion.ErasureTree.DecodeRun
 
 The records of a tree output `o` and of a list of distinct nodes of its tree (`treeRecords`) name
 the output's list twice, the root's statement and proof, and for every node its statement, its
-proof and its decoding's statement, children, batching hints and matrix. Each weight is at most a
+proof and its decoding's statement, children, batching hints and matrix. The list is counted by the
+games apart, so here it is the records with an empty list that are weighed. Each weight is at most a
 size (`sz`, the size of the encoding):
 
-* the list's: `2 · inputsWeight + 2 ≤ 3 · sz`;
 * a statement's and a proof's, the statement named twice: `2 · statementWeight + proofWeight` at most
   their sizes and `12694`;
 * a decoding's records: at most `2^24 + 2^23` within the bounds a correct guest gives
@@ -33,8 +33,8 @@ size (`sz`, the size of the encoding):
 
 A node's statement and proof are the root's, at level `0`, or a child's of a decoding in the tree,
 of at most `2^20` claims and a proof of size at most `acceptedProofSize`. So on a tree of at most
-`proofs` distinct nodes the weight is at most three times the output's size, `12` and `2^25` a node
-(**`treeRecords_weight_le`**).
+`proofs` distinct nodes the records with an empty list weigh at most the root statement's and
+proof's sizes, `12` and `2^25` a node (**`treeRecords_weight_le`**).
 -/
 
 namespace Recursion.Salted
@@ -107,15 +107,6 @@ theorem sz_decoding (d : SeedStatementAndWitness) :
 
 /-! ## Weights against sizes -/
 
-theorem inputsWeight_le_sz (l : List Bytes) : 2 * inputsWeight l + 2 ≤ 3 * sz l := by
-  induction l with
-  | nil => simp [inputsWeight, sz]; decide
-  | cons x l ih =>
-    have hx := sz_list_ge' 1 (fun b : UInt8 ↦ (sz_UInt8 b).ge) x
-    simp only [inputsWeight, List.map_cons, List.sum_cons] at ih ⊢
-    rw [sz_cons]
-    omega
-
 theorem statementWeight_le_sz (s : NodeStatement) : 2 * statementWeight s ≤ sz s + 20 := by
   have := claims_mul_le_sz s
   unfold statementWeight
@@ -179,29 +170,6 @@ theorem messages_le_sz (h : BatchingHints) : 2 * h.sumcheckMessages.length ≤ s
   have := sz_list_ge' 8 (fun p : E × E ↦ by rw [sz_pair, sz_E, sz_E]; omega) h.sumcheckMessages
   rw [sz_hints]
   omega
-
-/-! ## The output's parts -/
-
-theorem shrink_UInt8 (v : MachineValue) (b : UInt8) (_h : decodeValue v = some b) :
-    sz b ≤ v.size := by
-  rw [sz_UInt8]; exact one_le_size v
-
-/-- **The list, the root statement and the root proof are together smaller than the output.** -/
-theorem sz_output_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some o) :
-    sz o.list + sz o.statement + sz o.proof ≤ v.size := by
-  unfold decodeValue instMachineDecodingTreeOutput at h
-  dsimp only at h
-  split at h
-  · next s p l d =>
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-      Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
-    have h1 := shrink_statement s st hst
-    have h2 := shrink_proof p π hπ
-    have h3 := shrink_list (shrink_list shrink_UInt8) l L hL
-    simp only [MachineValue.size, MachineValue.sizeList]
-    omega
-  · cases h
 
 /-! ## The nodes of a tree -/
 
@@ -379,13 +347,14 @@ theorem sum_map_le_one {α : Type} (P : α → Prop) [DecidablePred P] (X : ℕ)
       exact sum_map_le_one P X l hl fun x hx y hy ↦ hu x (List.mem_cons_of_mem a hx) y
         (List.mem_cons_of_mem a hy)
 
-/-- **The records of a tree's distinct nodes weigh at most three times the output's size, `12`
-and `2^25` a node**, for a correct guest. -/
-theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} {o : TreeOutput}
-    (hv : decodeValue v = some o) (proofs : ℕ) {distinct : List TreeNode}
+/-- **The records of a tree's distinct nodes with an empty list weigh at most the root statement's
+and proof's sizes, `12` and `2^25` a node**, for a correct guest. -/
+theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {o : TreeOutput} (proofs : ℕ)
+    {distinct : List TreeNode}
     (hdist : DistinctNodes (saltedTree G (seedOfSalt G.program salt) proofs o) distinct)
     (hlen : distinct.length ≤ proofs) :
-    (treeRecords o distinct).weight ≤ 3 * v.size + 12 + proofs * 2 ^ 25 := by
+    (treeRecords { o with list := [] } distinct).weight ≤
+      sz o.statement + sz o.proof + 12 + proofs * 2 ^ 25 := by
   classical
   set seed := seedOfSalt G.program salt
   set tree := saltedTree G seed proofs o
@@ -440,7 +409,7 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
           (distinct.map fun n ↦ if n.level = 0 then sz o.statement + sz o.proof else 0).sum := by
       rw [List.sum_map_add, List.map_const', List.sum_replicate, smul_eq_mul]
     omega
-  have hweight : (treeRecords o distinct).weight ≤ 2 * inputsWeight o.list + 12 +
+  have hweight : (treeRecords { o with list := [] } distinct).weight ≤ 12 +
       (distinct.map nodeWeight).sum := by
     have hflat : ∀ (f : TreeNode → List CollisionRecord),
         ((distinct.flatMap f).map CollisionRecord.weight).sum =
@@ -461,17 +430,15 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
         fun p ↦ statementWeight p.1 + proofWeight p.2).sum =
         (distinct.map fun n ↦ statementWeight n.statement + proofWeight n.proof).sum := by
       rw [List.map_map]; rfl
-    rcases hr : o.daRoot with _ | root
-    · simp only [Records.weight, treeRecords, hr, List.map_cons, List.sum_cons, List.map_append,
-        List.sum_append, List.map_nil, List.sum_nil, CollisionRecord.weight,
+    rcases o.daRoot with _ | root
+    · simp only [Records.weight, treeRecords, List.map_cons, List.sum_cons, List.map_append,
+        List.sum_append, List.map_nil, List.sum_nil, CollisionRecord.weight, inputsWeight,
         hflat, hb, hm, hpairs]
       omega
-    · simp only [Records.weight, treeRecords, hr, List.map_cons, List.sum_cons, List.map_append,
+    · simp only [Records.weight, treeRecords, List.map_cons, List.sum_cons, List.map_append,
         List.sum_append, List.map_nil, List.sum_nil, List.cons_append, CollisionRecord.weight,
-        hflat, hb, hm, hpairs]
+        inputsWeight, hflat, hb, hm, hpairs]
       omega
-  have hout := sz_output_le v o hv
-  have hin := inputsWeight_le_sz o.list
   have hl : distinct.length * 2 ^ 25 ≤ proofs * 2 ^ 25 := Nat.mul_le_mul_right _ hlen
   omega
 
