@@ -6,6 +6,7 @@
 -/
 
 import Recursion.Rpm.WithLog
+import Recursion.Rpm.Joint
 import Recursion.Rom.Membership
 import Recursion.Salted.Evaluations
 import Recursion.Salted.Ideal.Answers
@@ -14,15 +15,18 @@ import Common.CostCombinators
 /-!
 # From the permutation to two random functions
 
-`saltedExperiment_le`: for a check that follows the duplex discipline and weighs at most the
-records' evaluations less the seed's hash, an event of the check's answers that more answers keep
-(`Extends`) has, in the salted experiment, at most the probability of the same event of the
-ordered log of a two-oracle run of at most `Q + w` queries, plus leanVM's transfer term
-`rpmError (Q + w)`. The steps are leanVM's: coins do not help (`rpmRun_le_det`), the transfer
-(`detRun_le_rom`), and the ordered log (`romStep_le_logged`), where the check's answers are the
-log's (`recorded_lookH`, `recorded_lookF`). The adversary computes the seed in
-`seedBlocks G` calls of `π` (`cost_seededAdversary`), and `Records.evaluations` counts that hash
-twice, so the adversary and the check call `π` at most `Q + w` times.
+`saltedExperiment_le`: for an adversary whose calls of `π` and `π⁻¹` and the evaluations of
+checking its records are together at most `e` on every run, and a check that follows the duplex
+discipline and weighs at most the records' evaluations less the seed's hash, an event of the
+check's answers that more answers keep (`Extends`) has, in the salted experiment, at most the
+probability of the same event of the ordered log of a two-oracle run of at most `e` queries, plus
+leanVM's transfer term `rpmError e`. The steps are leanVM's, with one bound on every run
+(`Recursion/Rpm/Joint.lean`): coins do not help (`rpmRun_le_det_then`), the transfer
+(`detRun_le_rom_then`), and the ordered log (`romStep_le_logged`), where the check's answers are
+the log's (`recorded_lookH`, `recorded_lookF`). The adversary computes the seed in `seedBlocks G`
+calls of `π`, and `Records.evaluations` counts that hash twice, so the adversary on the salt and
+the check within `w` evaluations call `π` at most `e` times on every run
+(`then_seededAdversary`).
 
 The checks keep the discipline (`duplexVm_collisionCheck`, `duplexVm_batchingCheck`,
 `duplexVm_matrixCheck`, and `duplexVm_proofCheck`, `Recursion/Salted/Ideal/Proof.lean`) and weigh at most the records' evaluations less
@@ -64,6 +68,43 @@ theorem cost_seededAdversary (G : SaltedGuest)
   rw [List.length_append, digestBytes_length] at h
   exact h.bind fun seed ↦ hB (salt, seed)
 
+/-- Every query of the permutation's model has an answer. -/
+theorem nonempty_answer (t : Common.RandomPermutationOracles.Domain) :
+    Nonempty (Common.RandomPermutationOracles t) := by
+  rcases t with n | q
+  · exact ⟨(0 : Fin (n + 1))⟩
+  · rcases q with x | y
+    · exact ⟨x⟩
+    · exact ⟨y⟩
+
+/-- **The calls of checking records within `w` evaluations**: the records' evaluations less the
+seed's hash, if they are at most `w`; none otherwise. -/
+def checkCalls (G : SaltedGuest) (w : ℕ) (r : Records) : ℕ :=
+  if r.evaluations G ≤ w then r.evaluations G - seedBlocks G else 0
+
+/-- **The adversary on a salt, then the check within `w` evaluations, call `π` at most `e` times
+on every run**, for an adversary whose calls and the evaluations of checking its records are
+together at most `e` on every run. -/
+theorem then_seededAdversary (G : SaltedGuest)
+    {B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records} {e : ℕ}
+    (hB : ∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e)
+    (w : ℕ) (salt : Salt) :
+    QueryCostThenAtMost (seededAdversary G B salt) Common.permutationCallCost (checkCalls G w)
+      e := by
+  have hk : ∀ r : Records, seedBlocks G ≤ r.evaluations G := fun r ↦ by
+    have := seedBlocks_le_evaluations G r
+    omega
+  have hB' := fun x ↦ QueryCostThenAtMost.sub_final nonempty_answer (hB x) hk
+  have hle : seedBlocks G ≤ e := QueryCostThenAtMost.le_budget nonempty_answer
+    (hB (salt, default)) hk
+  unfold seededAdversary
+  have h := Common.keccak256With_cost (digestBytes salt ++ ivInput G.program)
+  rw [List.length_append, digestBytes_length] at h
+  refine ((QueryCostThenAtMost.bind_left h fun seed ↦ hB' (salt, seed)).mono_final
+    fun r ↦ ?_).mono (by unfold seedBlocks keccakBlocks at hle ⊢; omega)
+  unfold checkCalls
+  split <;> omega
+
 /-! ## The check's calls -/
 
 theorem isTotalQueryBound_of_hashBlocks {α : Type} {X : OracleComp KeccakCalls α} {n : ℕ}
@@ -75,27 +116,22 @@ theorem isTotalQueryBound_of_hashBlocks {α : Type} {X : OracleComp KeccakCalls 
 
 /-- **The salted experiment, on the ordered log of two random functions.** -/
 theorem saltedExperiment_le (G : SaltedGuest)
-    (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (Q : ℕ)
-    (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) (w : ℕ) (salt : Salt)
-    (check : Records → OracleComp KeccakCalls Unit)
+    (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (e : ℕ)
+    (hB : ∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e)
+    (w : ℕ) (salt : Salt) (check : Records → OracleComp KeccakCalls Unit)
     (hcost : ∀ r, Common.QueryCostAtMost (check r) Recursion.Salted.hashBlocks
       (r.evaluations G - seedBlocks G))
     (hduplex : ∀ r, DuplexVm (check r) []) (ev : Records → Log → Prop)
     (hmono : ∀ r ℓ ℓ', Extends (lookH ℓ) (lookH ℓ') → Extends (lookF ℓ) (lookF ℓ') → ev r ℓ →
       ev r ℓ')
     (bound : ℝ≥0∞)
-    (hrom : ∀ (A : OracleComp KeccakCalls Records) (QA : ℕ), IsTotalQueryBound A QA →
-      ∀ (V : Records → OracleComp KeccakCalls (Unit × Log)) (QV : ℕ),
-        (∀ r, IsTotalQueryBound (V r) QV) → QA + QV ≤ Q + w →
+    (hrom : ∀ (A : OracleComp KeccakCalls Records)
+      (V : Records → OracleComp KeccakCalls (Unit × Log)),
+      IsTotalQueryBound (A >>= fun a ↦ (fun b ↦ (a, b)) <$> V a) e →
         Pr{let y ← (simulateQ loggedRO (A >>= fun a ↦ (fun b ↦ (a, b)) <$> V a)).run []}[
           ev y.1.1 y.2] ≤ bound) :
     Pr{let z ← saltedExperiment G B salt w check}[z.1.1.evaluations G ≤ w ∧ ev z.1.1 z.1.2.2] ≤
-      bound + rpmError (Q + w) := by
-  by_cases hw : seedBlocks G ≤ w
-  swap
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ ⟨hz, _⟩ ↦ ?_) bot_le
-    have := seedBlocks_le_evaluations G z.1.1
-    omega
+      bound + rpmError e := by
   set V := checkWithin G w check
   set E := fun z : Records × (Unit × Log) ↦ z.1.evaluations G ≤ w ∧ ev z.1 z.2.2
   have hVd : ∀ r, DuplexVm (V r) [] := fun r ↦ by
@@ -103,21 +139,20 @@ theorem saltedExperiment_le (G : SaltedGuest)
     split
     · exact duplexVm_withLog (hduplex r)
     · trivial
-  have hVc : ∀ r, Common.QueryCostAtMost (V r) Recursion.Salted.hashBlocks (w - seedBlocks G) :=
+  have hVc : ∀ r, Common.QueryCostAtMost (V r) Recursion.Salted.hashBlocks (checkCalls G w r) :=
     fun r ↦ by
-      simp only [V, checkWithin]
+      simp only [V, checkWithin, checkCalls]
       split
-      · exact cost_withLog _ ((hcost r).mono (by omega))
+      · exact cost_withLog _ (hcost r)
       · trivial
-  obtain ⟨A, hA, h1⟩ := rpmRun_le_det (cost_seededAdversary G hB salt) V E
-  obtain ⟨A', hA', h2⟩ := detRun_le_rom A V hVd hA (fun r ↦ hashBlocks_eq ▸ hVc r) E
+  obtain ⟨A, hA, h1⟩ := rpmRun_le_det_then (checkCalls G w) (then_seededAdversary G hB w salt) V E
+  obtain ⟨A', hA', h2⟩ := detRun_le_rom_then A V hVd (checkCalls G w) hA
+    (fun r ↦ hashBlocks_eq ▸ hVc r) E
   have h3 := romStep_le_logged A' V E (fun a ℓ ↦ ev a ℓ) (fun a b ℓ hb ⟨hle, hev⟩ ↦ by
     simp only [V, checkWithin, hle, ↓reduceIte] at hb
     exact hmono a b.2 ℓ (fun x d h ↦ recorded_lookH hb h) (fun s u h ↦ recorded_lookF hb h) hev)
-  have h4 := hrom A' _ hA' V (w - seedBlocks G) (fun r ↦ isTotalQueryBound_of_hashBlocks (hVc r))
-    (by omega)
-  have e : seedBlocks G + Q + (w - seedBlocks G) = Q + w := by omega
-  rw [e] at h2
+  have h4 := hrom A' V (isTotalQueryBound_of_cost (hA'.bind fun r ↦ Common.isWeightBound_map _
+    (isWeightBound_one_of_total (isTotalQueryBound_of_hashBlocks (hVc r)))))
   exact h1.trans (h2.trans (add_le_add (h3.trans h4) le_rfl))
 
 /-! ## The checks -/

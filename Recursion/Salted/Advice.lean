@@ -24,10 +24,11 @@ against a uniform permutation with advice it is the experiment with advice
 (`adviceRun_saltedGame`).
 
 **The bounds** (`saltedLocalGamesAdvice`): the transfer (`adviceTransfer`) at `γ = 2^-256`,
-`P = 6(S + 512)e` and `q = e = Q + w`, from the four bounds from preset edges
+`P = 6(S + 512)e` and `q = e`, from the four bounds from preset edges
 (`saltedLocalGamesPreset`), gives twice each bound plus `2·2^-256`, which the comparison
-(`presetBoundsWithinHypothesis`) puts within the hypothesis's bound. For `w < seedBlocks G` no
-records are checked, since `Records.evaluations` counts the seed's hash twice.
+(`presetBoundsWithinHypothesis`) puts within the hypothesis's bound. The game as one computation
+calls `π` and `π⁻¹` at most `e` times (`cost_saltedGame`): the second stage and the check together,
+on every run.
 -/
 
 namespace Recursion.Salted
@@ -77,30 +78,30 @@ theorem cost_liftComp {α : Type} (X : ProbComp α) :
     (fun t ↦ Common.isWeightBound_query (spec := RandomPermutationOracles)
       Common.permutationCallCost (.inl t)) (cost_zero X)
 
-/-- **The game's calls**: at most `Q + w` calls of `π` and `π⁻¹` for a second stage of at most
-`Q` calls on every salt and seed, a check of the four games' shape, and `seedBlocks G ≤ w`. -/
+/-- **The game's calls**: at most `e` calls of `π` and `π⁻¹`, for a second stage whose calls and
+the evaluations of checking its records are together at most `e` on every run, on every salt and
+seed, and a check of the four games' shape. -/
 theorem cost_saltedGame {G : SaltedGuest} {check : Salt → Records → OracleComp KeccakCalls Unit}
-    (hshape : CheckShape G check) {w : ℕ} (hw : seedBlocks G ≤ w)
-    {B : Salt × Digest → OracleComp RandomPermutationOracles Records} {Q : ℕ}
-    (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) :
-    Common.QueryCostAtMost (saltedGame G w check B) Common.permutationCallCost (Q + w) := by
+    (hshape : CheckShape G check) (w : ℕ)
+    {B : Salt × Digest → OracleComp RandomPermutationOracles Records} {e : ℕ}
+    (hB : ∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e) :
+    Common.QueryCostAtMost (saltedGame G w check B) Common.permutationCallCost e := by
   have hV : ∀ salt r, Common.QueryCostAtMost
       (simulateQ keccakCallsOverQueryPermutation (checkWithin G w (check salt) r))
-      Common.permutationCallCost (w - seedBlocks G) := fun salt r ↦ by
+      Common.permutationCallCost (checkCalls G w r) := fun salt r ↦ by
     refine Common.isWeightBound_simulateQ _ _ _ cost_keccakCallsOverQueryPermutation ?_
-    unfold checkWithin
+    unfold checkWithin checkCalls
     split
-    · exact Recursion.Rpm.cost_withLog _ ((hshape.cost salt r).mono (by omega))
+    · exact Recursion.Rpm.cost_withLog _ (hshape.cost salt r)
     · trivial
   have h : Common.QueryCostAtMost (saltedGame G w check B) Common.permutationCallCost
-      (0 + ((seedBlocks G + Q + (w - seedBlocks G)) + 0)) := by
+      (0 + (e + 0)) := by
     refine (cost_liftComp _).bind fun salt ↦ ?_
     refine Common.QueryCostAtMost.bind ?_ fun _ ↦ trivial
     unfold saltedProgram
-    refine (cost_seededAdversary G hB salt).bind fun r ↦ ?_
-    exact (isQueryBound_map_iff _ _ _ _ _).mpr (hV salt r)
-  exact h.mono (by omega)
-
+    exact (then_seededAdversary G hB w salt).bind fun r ↦
+      (isQueryBound_map_iff _ _ _ _ _).mpr (hV salt r)
+  simpa using h
 
 /-! ## Its two runs -/
 
@@ -191,36 +192,30 @@ theorem ofReal_two_inv_pow : ENNReal.ofReal ((2 : ℝ)⁻¹ ^ 256) = (2 : ℝ≥
   rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_inv_of_pos (by norm_num),
     ENNReal.ofReal_ofNat]
 
-/-- **A game with advice from its bound from preset edges**: for a check of the four games' shape,
-an event that asks the records to have at most `w` evaluations, and a bound `ε'` of the event in
-the preset experiment from every consistent list of at most `6(S + 512)(Q + w)` edges and every
-second stage of at most `Q` calls, the event has probability at most `2ε' + 2·2^-256` in the
+/-- **A game with advice from its bound from preset edges**: for a check of the four games' shape
+and a bound `ε'` of an event in the preset experiment from every consistent list of at most
+`6(S + 512)e` edges and every second stage whose calls and the evaluations of checking its records
+are together at most `e` on every run, the event has probability at most `2ε' + 2·2^-256` in the
 experiment with `S` bits of advice. -/
 theorem prEvent_adviceExperiment_le {G : SaltedGuest}
     {check : Salt → Records → OracleComp KeccakCalls Unit} (hshape : CheckShape G check) {S : ℕ}
     (f : Equiv.Perm KeccakState → BitVec S)
-    (A : BitVec S → Salt × Digest → OracleComp RandomPermutationOracles Records) {Q : ℕ}
-    (hA : ∀ a x, Common.QueryCostAtMost (A a x) Common.permutationCallCost Q) (w : ℕ)
-    (E : Salt × Records × Unit × Log → Prop) (hE : ∀ z, E z → z.2.1.evaluations G ≤ w)
-    (ε' : ℝ≥0∞)
+    (A : BitVec S → Salt × Digest → OracleComp RandomPermutationOracles Records) {e : ℕ}
+    (hA : ∀ a x, QueryCostThenAtMost (A a x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) (w : ℕ)
+    (E : Salt × Records × Unit × Log → Prop) (ε' : ℝ≥0∞)
     (hpre : ∀ E₀ : PermutationEdges KeccakState, Common.IsPartialPerm E₀ →
-      E₀.length ≤ 6 * (S + 512) * (Q + w) →
+      E₀.length ≤ 6 * (S + 512) * e →
       ∀ B : Salt × Digest → OracleComp RandomPermutationOracles Records,
-        (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+        (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e) →
         Pr{let z ← presetExperiment G E₀ B w check}[E z] ≤ ε') :
     Pr{let z ← adviceExperiment G f A w check}[E z] ≤ 2 * ε' + 2 * 2⁻¹ ^ 256 := by
-  by_cases hw : seedBlocks G ≤ w
-  swap
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ hz ↦ ?_) bot_le
-    have := seedBlocks_le_evaluations G z.2.1
-    have := hE z hz
-    omega
   let Adv := {B : Salt × Digest → OracleComp RandomPermutationOracles Records //
-    ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q}
+    ∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e}
   have h := Advice.adviceTransfer KeccakState Adv (Salt × Records × Unit × Log)
-    (fun B ↦ saltedGame G w check B.1) E (Q + w) (6 * (S + 512) * (Q + w)) S ε'
+    (fun B ↦ saltedGame G w check B.1) E e (6 * (S + 512) * e) S ε'
     ((2 : ℝ)⁻¹ ^ 256)
-    (fun B ↦ by rw [permutationCost_keccak]; exact cost_saltedGame hshape hw B.2)
+    (fun B ↦ by rw [permutationCost_keccak]; exact cost_saltedGame hshape w B.2)
     (fun E₀ hE₀ hlen B ↦
       (prEvent_presetRun_saltedGame G w check B.1 hE₀ E).trans_le (hpre E₀ hE₀ hlen B.1 B.2))
     (by positivity) (by rw [logb_two_inv_pow]; push_cast; ring_nf; rfl) f
@@ -229,24 +224,24 @@ theorem prEvent_adviceExperiment_le {G : SaltedGuest}
 
 /-- **Four local games with advice.** -/
 theorem saltedLocalGamesAdvice : SaltedLocalGamesAdvice := by
-  intro G S f A Q hA w hcond e
-  have hSe : (S + 512) * (Q + w) ≤ 2 ^ 990 := by
-    have h6 : (S + 512) * (Q + w) ≤ 6 * (S + 512) * (Q + w) := by
+  intro G S f A e hA w hcond
+  have hSe : (S + 512) * e ≤ 2 ^ 990 := by
+    have h6 : (S + 512) * e ≤ 6 * (S + 512) * e := by
       rw [mul_assoc]
       exact Nat.le_mul_of_pos_left _ (by norm_num)
     exact h6.trans ((Nat.le_add_right _ _).trans
       (hcond.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))))
-  have hcmp := presetBoundsWithinHypothesis S (Q + w) hSe
+  have hcmp := presetBoundsWithinHypothesis S e hSe
   have hpre := fun E₀ hE₀ hlen B hB ↦
-    saltedLocalGamesPreset G E₀ (6 * (S + 512) * (Q + w)) hE₀ hlen B Q hB w hcond
+    saltedLocalGamesPreset G E₀ (6 * (S + 512) * e) hE₀ hlen B e hB w hcond
   refine ⟨?_, ?_, ?_, ?_⟩
-  · exact (prEvent_adviceExperiment_le (checkShape_collision G) f A hA w _ (fun _ hz ↦ hz.1) _
+  · exact (prEvent_adviceExperiment_le (checkShape_collision G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).1).trans hcmp.1
-  · exact (prEvent_adviceExperiment_le (checkShape_batching G) f A hA w _ (fun _ hz ↦ hz.1) _
+  · exact (prEvent_adviceExperiment_le (checkShape_batching G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.1).trans (hcmp.2 _)
-  · exact (prEvent_adviceExperiment_le (checkShape_matrix G) f A hA w _ (fun _ hz ↦ hz.1) _
+  · exact (prEvent_adviceExperiment_le (checkShape_matrix G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.2.1).trans (hcmp.2 _)
-  · exact (prEvent_adviceExperiment_le (checkShape_proof G) f A hA w _ (fun _ hz ↦ hz.1) _
+  · exact (prEvent_adviceExperiment_le (checkShape_proof G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.2.2).trans (hcmp.2 _)
 
 end Recursion.Salted

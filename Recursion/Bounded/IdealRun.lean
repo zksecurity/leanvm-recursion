@@ -9,6 +9,7 @@ module
 
 public import Recursion.Bounded.Simulation
 public import RecursionStatement.Salted.Comparison
+public import Recursion.QueryCost
 
 /-!
 # An oracle program's run with oracle queries
@@ -17,8 +18,11 @@ public import RecursionStatement.Salted.Comparison
 call at `c` steps, as a computation that asks its calls of the permutation's oracle, and stops (with
 nothing) at a call that would take the run beyond `time` steps.
 
-* `continueComp_cost`: from `s` steps it asks at most `(time - s) / (c + 1)` queries, a call
-  costing the run at least `c + 1` steps (a round's price is at least one, `price_pos`).
+* `continueComp_then`: run within `time - c · S` steps, from `s` steps its queries and a last
+  charge are together at most `max ((time - s) / c) S`, where the last charge is at most `S` on
+  every output and at most `(time - s') / c` on a result at `s'` steps; a call costs the run at
+  least `c + 1` steps (a round's price is at least one, `price_pos`), and a call is asked only where
+  at least `c + 1` steps are left before `time - c · S`.
 * `simulateQ_continueComp`: against a permutation `π`, where the program's run continues to `out`
   within `time` steps, it returns `out`.
 -/
@@ -56,34 +60,62 @@ noncomputable def continueComp (P : OracleProgram) (callPrice time fuel : ℕ) :
         else pure none
     | _ => pure none
 
-/-- **The run asks at most `(time - steps) / (c + 1)` queries.** -/
-theorem continueComp_cost (P : OracleProgram) (c time fuel : ℕ) :
+/-- **The run's queries and a last charge together**: run within `time - c · S` steps, from `s`
+steps, the queries and `final` of the output are together at most `max ((time - s) / c) S`, where
+`final` is at most `S` on every output and at most `(time - s') / c` on a result at `s'` steps. -/
+theorem continueComp_then (P : OracleProgram) {c : ℕ} (hc : 1 ≤ c) (time S fuel : ℕ)
+    (final : Option (MachineValue × ℕ) → ℕ) (hnone : ∀ o, final o ≤ S ∨ ∃ result steps,
+      o = some (result, steps) ∧ final o ≤ (time - steps) / c) :
     ∀ rounds (s : MachineValue × ℕ),
-      QueryCostAtMost (continueComp P c time fuel rounds s) (fun _ ↦ 1) ((time - s.2) / (c + 1))
-  | 0, _ => trivial
+      QueryCostThenAtMost (continueComp P c (time - c * S) fuel rounds s) (fun _ ↦ 1) final
+        (max ((time - s.2) / c) S)
+  | 0, _ => by
+    rcases hnone none with h | ⟨_, _, h, -⟩
+    · exact h.trans (le_max_right _ _)
+    · cases h
   | rounds + 1, (value, steps) => by
+    have hn : final none ≤ S := by
+      rcases hnone none with h | ⟨_, _, h, -⟩
+      · exact h
+      · cases h
     unfold continueComp
     split
-    · trivial
+    · show final (some _) ≤ _
+      rcases hnone (some (_, steps)) with h | ⟨_, _, h, h'⟩
+      · exact h.trans (le_max_right _ _)
+      · cases h
+        exact h'.trans (le_max_left _ _)
     · split
-      · trivial
+      · exact hn.trans (le_max_right _ _)
       · split
         · rename_i hs
-          rw [isWeightBound_query_bind_iff]
-          have hq : time - steps = (time - steps - (c + 1)) + (c + 1) := by omega
-          have hd : (time - steps) / (c + 1) = (time - steps - (c + 1)) / (c + 1) + 1 := by
-            rw [hq, Nat.add_div_right _ (Nat.succ_pos c), Nat.add_sub_cancel]
-          refine ⟨by simp only; rw [hd]; exact Nat.le_add_left _ _, fun u ↦ ?_⟩
+          rw [queryCostThen_query_bind_iff]
+          -- at least `c · S + c + 1` steps are left, so at least `S + 1` evaluations
+          have h1 : c * (S + 1) ≤ time - steps := by
+            rw [Nat.mul_add, Nat.mul_one]
+            have := Nat.le_sub_of_add_le hs
+            omega
+          have hS : S + 1 ≤ (time - steps) / c := (Nat.le_div_iff_mul_le hc).mpr (by
+            rw [Nat.mul_comm]; exact h1)
+          have hmax : max ((time - steps) / c) S = (time - steps) / c := max_eq_left (by omega)
+          rw [hmax]
+          refine ⟨by omega, fun u ↦ ?_⟩
           split
-          · trivial
+          · exact hn.trans (by omega)
           · rename_i value' price he
             have hp := (price_pos P).2.2 _ _ _ _ _ he
-            refine (continueComp_cost P c time fuel rounds _).mono ?_
+            refine (continueComp_then P hc time S fuel final hnone rounds _).mono ?_
             simp only
-            rw [hd, Nat.add_sub_cancel]
-            exact Nat.div_le_div_right (by omega)
-        · trivial
-    · trivial
+            -- the next round starts at least `c + 1` steps later
+            have key : ∀ n, steps + c + 1 ≤ n → (time - n) / c + 1 ≤ (time - steps) / c :=
+              fun n hn ↦ by
+                have h3 : time - n + c ≤ time - steps := by omega
+                calc (time - n) / c + 1 = (time - n + c) / c := by
+                      rw [Nat.add_div_right _ (by omega)]
+                  _ ≤ (time - steps) / c := Nat.div_le_div_right h3
+            refine max_le (Nat.le_sub_of_add_le (key _ (by omega))) (by omega)
+        · exact hn.trans (le_max_right _ _)
+    · exact hn.trans (le_max_right _ _)
 
 /-- **A permutation's answer** to a query of the program is its oracle's answer. -/
 theorem permutationAnswer_coe (π : Equiv.Perm KeccakState) (q : PermutationQuery KeccakState) :

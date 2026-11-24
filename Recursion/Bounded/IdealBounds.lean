@@ -13,15 +13,18 @@ import Recursion.Aggregation
 
 An adversary against a random permutation (`IdealAdversary`) is a first stage (`store`) and a
 second stage (`compute`) of the experiment with stored bits (`adviceExperiment`), its queries
-asked of the experiment's permutation (`secondStage`). Its calls are answered by pure values, so
-the experiment is a uniform draw of the permutation and the salt followed by a determined value;
-on a draw where the adversary's output wins a game at the permutation, the experiment's records
-are that output, within the check's evaluations, and they win the game at the answers the check
-recorded (`won_log`). So the ideal advantage is at most the experiment's probability
-(`idealAdvantage_le_experiment`), which `saltedLocalGamesAdvice` bounds.
+asked of the experiment's permutation (`secondStage`), with the same joint bound on every run
+(`then_embedPermutation`). Its calls are answered by pure values, so the experiment is a uniform
+draw of the permutation and the salt followed by a determined value; on a draw where the
+adversary's output wins a game at the permutation, the experiment's records are that output, whose
+evaluations are within the budget (`QueryCostThenAtMost.final_le`), and they win the game at the
+answers the check recorded (`won_log`). So the ideal advantage is at most the experiment's
+probability, the check within `queries` evaluations (`idealAdvantage_le_experiment`), which
+`saltedLocalGamesAdvice` bounds.
 
 **The bounds** (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`): at most `queries`
-queries and `storedBits` bits, `2 · birthday + storedData` for collisions, and
+queries on every run, those of checking included, and `storedBits` bits, `2 · birthday + storedData`
+for collisions, and
 `2 · (queries · error + 7 · birthday) + storedData` for the three challenge games at their errors
 `proofError`, `batchingError` and `membershipError`.
 -/
@@ -80,40 +83,29 @@ def embedPermutation : QueryImpl (Common.permutationOracleSpec KeccakState)
   fun q ↦ liftM (Common.RandomPermutationOracles.query (.inr q))
 
 /-- **The ideal adversary's second stage** in the experiment with stored bits. -/
-def secondStage {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ} (adv : IdealAdversary G queries S) :
+def secondStage {G : SaltedGuest} {queries S : ℕ} (adv : IdealAdversary G queries S) :
     BitVec S → Salt × Digest → OracleComp Common.RandomPermutationOracles Records :=
   fun a x ↦ simulateQ embedPermutation (adv.compute a x)
 
-theorem cost_embedPermutation {α : Type} :
-    ∀ (X : OracleComp (Common.permutationOracleSpec KeccakState) α) (Q : ℕ),
-      Common.QueryCostAtMost X (fun _ ↦ 1) Q →
-        Common.QueryCostAtMost (simulateQ embedPermutation X) Common.permutationCallCost Q := by
-  intro X
-  induction X using OracleComp.inductionOn with
-  | pure a => intro Q _; trivial
-  | query_bind t k ih =>
-    intro Q h
-    rw [Common.isWeightBound_query_bind_iff] at h
-    have hX : simulateQ embedPermutation
-        (liftM ((Common.permutationOracleSpec KeccakState).query t) >>= k) =
-        liftM (Common.RandomPermutationOracles.query (.inr t)) >>= fun u ↦
-          simulateQ embedPermutation (k u) := by
-      simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query]
-      rw [id_map]
-      rfl
-    rw [hX, Common.isWeightBound_query_bind_iff]
-    exact ⟨h.1, fun u ↦ ih u _ (h.2 u)⟩
+/-- **The queries asked of the experiment's permutation keep the joint bound.** -/
+theorem then_embedPermutation {α : Type}
+    {X : OracleComp (Common.permutationOracleSpec KeccakState) α} {f : α → ℕ} {Q : ℕ}
+    (h : QueryCostThenAtMost X (fun _ ↦ 1) f Q) :
+    QueryCostThenAtMost (simulateQ embedPermutation X) Common.permutationCallCost f Q :=
+  QueryCostThenAtMost.simulateQ _ (fun q ↦
+    Common.isWeightBound_query (spec := Common.RandomPermutationOracles)
+      Common.permutationCallCost (.inr q)) h
 
 /-- The seed of a salt under `π`. -/
 def seedOver (G : SaltedGuest) (π : Equiv.Perm KeccakState) (salt : Salt) : Digest :=
   Id.run (keccak256With (fun s ↦ pure (π s)) (digestBytes salt ++ ivInput G.program))
 
 /-- The ideal adversary's records under `π`. -/
-def recordsOver {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ} (adv : IdealAdversary G queries S)
+def recordsOver {G : SaltedGuest} {queries S : ℕ} (adv : IdealAdversary G queries S)
     (π : Equiv.Perm KeccakState) (salt : Salt) : Records :=
   Id.run (simulateQ (permutationImpl π) (adv.compute (adv.store π) (salt, seedOver G π salt)))
 
-theorem simulateQ_secondStage {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
+theorem simulateQ_secondStage {G : SaltedGuest} {queries S : ℕ}
     (adv : IdealAdversary G queries S) (π : Equiv.Perm KeccakState) (salt : Salt) :
     simulateQ (Advice.permutationAnswers π) (seededAdversary G (secondStage adv (adv.store π)) salt) =
       pure (recordsOver adv π salt) := by
@@ -131,7 +123,7 @@ theorem simulateQ_secondStage {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
 
 /-- **The experiment with stored bits for an ideal adversary is a uniform draw** of the permutation
 and the salt, followed by the salt, the adversary's records and the check's run on them. -/
-theorem adviceExperiment_eq {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
+theorem adviceExperiment_eq {G : SaltedGuest} {queries S : ℕ}
     (adv : IdealAdversary G queries S) (w : ℕ) (check : Salt → Records → OracleComp KeccakCalls Unit) :
     adviceExperiment G adv.store (secondStage adv) w check =
       (do
@@ -157,14 +149,16 @@ theorem uniformProbability_eq_card {α : Type} [Fintype α] [Nonempty α] (P : �
   rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul,
     div_eq_mul_inv]
 
-/-- **The ideal advantage's probability is at most the experiment's.** -/
-theorem idealAdvantage_le_experiment (game : LocalGame) {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
+/-- **The ideal advantage's probability is at most the experiment's**, the check within the
+budget's evaluations. -/
+theorem idealAdvantage_le_experiment (game : LocalGame) {G : SaltedGuest} {queries S : ℕ}
     (adv : IdealAdversary G queries S) :
     Pr[draw : Equiv.Perm KeccakState × Salt |
-        ∃ output ∈ adv.output draw.1 draw.2, game.WonFor G draw.1 draw.2 output] ≤
-      Pr{let z ← adviceExperiment G adv.store (secondStage adv) adv.checking
+        game.WonFor G draw.1 draw.2 (adv.output draw.1 draw.2)] ≤
+      Pr{let z ← adviceExperiment G adv.store (secondStage adv) queries
           (fun salt r ↦ game.check G salt r)}[
-        z.2.1.evaluations G ≤ adv.checking ∧ game.WonWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1] := by
+        z.2.1.evaluations G ≤ queries ∧
+          game.WonWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1] := by
   classical
   let _ : SampleableType (Equiv.Perm KeccakState) := SampleableType.ofFintype _
   rw [adviceExperiment_eq, uniformProbability_eq_card,
@@ -173,28 +167,23 @@ theorem idealAdvantage_le_experiment (game : LocalGame) {G : SaltedGuest} {queri
         let π ← Advice.uniformPermutation KeccakState
         let salt ← $ᵗ Salt
         pure (salt, recordsOver adv π salt,
-          (simulateQ (detImpl ⇑π) (checkWithin G adv.checking (game.check G salt)
+          (simulateQ (detImpl ⇑π) (checkWithin G queries (game.check G salt)
             (recordsOver adv π salt)) : Id (Unit × Log)))) =
       (fun x : Equiv.Perm KeccakState × Salt ↦ (x.2, recordsOver adv x.1 x.2,
-          (simulateQ (detImpl ⇑x.1) (checkWithin G adv.checking (game.check G x.2)
+          (simulateQ (detImpl ⇑x.1) (checkWithin G queries (game.check G x.2)
             (recordsOver adv x.1 x.2)) : Id (Unit × Log)))) <$>
         ($ᵗ (Equiv.Perm KeccakState × Salt)) := by
     rw [SampleableType.uniformSample_prod_eq_bind]
     simp only [map_bind, map_pure]
     rfl
   rw [hprod, prEvent_map]
-  refine prEvent_mono _ _ _ fun x hx ↦ ?_
-  obtain ⟨out, hout, hwin⟩ := hx
-  have hout' : adv.output x.1 x.2 = some out := hout
-  unfold IdealAdversary.output at hout'
-  dsimp only at hout'
-  split_ifs at hout' with hev
-  cases hout'
+  refine prEvent_mono _ _ _ fun x hwin ↦ ?_
+  have hev : (recordsOver adv x.1 x.2).evaluations G ≤ queries :=
+    QueryCostThenAtMost.final_le (permutationImpl x.1) (adv.queries_le _ _)
   refine ⟨hev, ?_⟩
   have hl := won_log game G (⇑x.1) x.2 (recordsOver adv x.1 x.2) hwin
-  have hc : checkWithin G adv.checking (fun r ↦ game.check G x.2 r) (recordsOver adv x.1 x.2) =
-      withLog (game.check G x.2 (recordsOver adv x.1 x.2)) :=
-    ite_eq_left (show (recordsOver adv x.1 x.2).evaluations G ≤ adv.checking from hev)
+  have hc : checkWithin G queries (fun r ↦ game.check G x.2 r) (recordsOver adv x.1 x.2) =
+      withLog (game.check G x.2 (recordsOver adv x.1 x.2)) := ite_eq_left hev
   dsimp only
   rw [hc]
   exact hl
@@ -209,25 +198,15 @@ noncomputable def _root_.Recursion.Salted.LocalGame.experimentBound (S : ℕ) (e
   | .badBatchingChallenge => zeroTestBound batchingError S e
   | .badMembershipChallenge => zeroTestBound membershipError S e
 
-theorem experimentBound_mono (game : LocalGame) (S : ℕ) {e e' : ℝ≥0∞} (h : e ≤ e') :
-    game.experimentBound S e ≤ game.experimentBound S e' := by
-  cases game <;>
-    simp only [LocalGame.experimentBound, collisionBound, zeroTestBound, adviceBound] <;> gcongr
-
 /-- **A game's ideal advantage is at most its experiment's bound.** -/
 theorem idealAdvantage_le_experimentBound (game : LocalGame) (G : SaltedGuest) (e S : ℕ)
     (hcond : 6 * (S + 512) * e + e ≤ 2 ^ 590) :
     game.idealAdvantage G e S ≤ game.experimentBound S e := by
   unfold LocalGame.idealAdvantage
   refine iSup_le fun adv ↦ ?_
-  have hle : adv.calls + adv.checking ≤ e := by exact_mod_cast adv.queries_le
-  have hcond' : 6 * (S + 512) * (adv.calls + adv.checking) + (adv.calls + adv.checking) ≤
-      2 ^ 590 := le_trans (Nat.add_le_add (Nat.mul_le_mul_left _ hle) hle) hcond
-  have h := saltedLocalGamesAdvice G S adv.store (secondStage adv) adv.calls
-    (fun a x ↦ cost_embedPermutation _ _ (adv.calls_le a x)) adv.checking hcond'
-  have hmono : game.experimentBound S ((adv.calls + adv.checking : ℕ) : ℝ≥0∞) ≤
-      game.experimentBound S e := experimentBound_mono game S (by exact_mod_cast hle)
-  refine (idealAdvantage_le_experiment game adv).trans (le_trans ?_ hmono)
+  have h := saltedLocalGamesAdvice G S adv.store (secondStage adv) e
+    (fun a x ↦ then_embedPermutation (adv.queries_le a x)) e hcond
+  refine (idealAdvantage_le_experiment game adv).trans ?_
   cases game
   · exact h.1
   · exact h.2.2.2

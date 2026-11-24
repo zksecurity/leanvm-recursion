@@ -31,8 +31,9 @@ check:
    Keccak-256 the sponge over `π` and Keccak-f[1600] `π` (`keccakCallsOverPermutation π`), and the
    answers the check was given are kept.
 
-**The bounds** (`SaltedLocalGamesAdvice`): with `e = Q + w` for a second stage of at most `Q`
-calls of `π` and `π⁻¹` on every advice, salt and seed, and `6(S + 512)e + e ≤ 2^590`, the records
+**The bounds** (`SaltedLocalGamesAdvice`): for a second stage whose calls of `π` and `π⁻¹` and the
+evaluations of checking its records are together at most `e` on every run, on every advice, salt
+and seed (`QueryCostThenAtMost`), and `6(S + 512)e + e ≤ 2^590`, the records
 have at most `w` evaluations and win the collision game with probability at most
 `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
 game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
@@ -76,19 +77,19 @@ noncomputable def adviceExperiment (G : SaltedGuest) {S : ℕ}
 
 /-- **Four local games with advice: the hypothesis of salted aggregation's soundness at these
 games, for an ideal permutation against advice.** For every salted guest, number of bits `S`,
-first stage `f` (any function of the permutation into `S` bits), second stage `A` of at most `Q`
-calls of `π` and `π⁻¹` on every advice, salt and seed, and `w` with `6(S + 512)e + e ≤ 2^590` for
-`e = Q + w`, the records have at most `w` evaluations and win the collision game with probability
+first stage `f` (any function of the permutation into `S` bits), second stage `A` whose calls of
+`π` and `π⁻¹` and the evaluations of checking its records are together at most `e` on every run,
+on every advice, salt and seed, and `w`, with `6(S + 512)e + e ≤ 2^590`, the records have at most
+`w` evaluations and win the collision game with probability
 at most `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the
 membership game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge
 groups at most `zeroTestBound proofError S e`. The advice is counted in bits and the effort in
-calls of `π` and `π⁻¹`, `Q` of the second stage and at most `w` of checking its records. -/
+calls of `π` and `π⁻¹`, of the second stage and of checking its records together. -/
 def SaltedLocalGamesAdvice : Prop :=
   ∀ (G : SaltedGuest) (S : ℕ) (f : Equiv.Perm KeccakState → BitVec S)
-    (A : BitVec S → Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (Q : ℕ),
-    (∀ a x, Common.QueryCostAtMost (A a x) Common.permutationCallCost Q) →
-    ∀ w : ℕ, 6 * (S + 512) * (Q + w) + (Q + w) ≤ 2 ^ 590 →
-      let e : ℝ≥0∞ := ((Q + w : ℕ) : ℝ≥0∞)
+    (A : BitVec S → Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (e : ℕ),
+    (∀ a x, QueryCostThenAtMost (A a x) Common.permutationCallCost (fun r ↦ r.evaluations G) e) →
+    ∀ w : ℕ, 6 * (S + 512) * e + e ≤ 2 ^ 590 →
       Pr{let z ← adviceExperiment G f A w (collisionCheck G)}[
           z.2.1.evaluations G ≤ w ∧
             WinsCollisionWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.collisions] ≤

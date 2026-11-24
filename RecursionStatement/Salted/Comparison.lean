@@ -11,6 +11,7 @@ module
 public import RecursionStatement.Salted.Generic
 public import RecursionStatement.Salted.Statement
 public import RecursionStatement.Salted.OracleProgram
+public import RecursionStatement.QueryCost
 
 /-!
 # The games against Keccak-f and against a random permutation
@@ -38,10 +39,10 @@ are the four games with one output, `Records`, which has a part for each. The bo
 random permutation are proved for them. **An adversary against a random permutation**
 (`IdealAdversary G queries storedBits`) is any function, with its queries counted: it stores
 `storedBits` bits computed from the whole permutation before the salt is drawn; after the salt, on
-those bits, the salt and its seed, it asks queries to the permutation and its inverse, at most
-`calls` of them, and outputs records. Its output counts only if checking the records takes at most
-`checking` evaluations of the permutation (`Records.evaluations`, the seed's hash included), with
-`calls + checking ≤ queries`. **The ideal advantage** (`localGame.idealAdvantage G queries
+those bits, the salt and its seed, it asks queries to the permutation and its inverse and outputs
+records. On every run, its queries and the evaluations of checking its records
+(`Records.evaluations`, the seed's hash included) are together at most `queries`
+(`QueryCostThenAtMost`). **The ideal advantage** (`localGame.idealAdvantage G queries
 storedBits`): over such adversaries, the largest probability, over a uniformly random permutation
 `f` and a uniformly random salt, that the adversary's output wins the local game at `f`.
 
@@ -208,47 +209,42 @@ def permutationImpl (f : Equiv.Perm KeccakState) :
 
 /-- **An adversary against a random permutation**, with at most `queries` queries and
 `storedBits` stored bits: what it stores about the permutation before the salt is drawn, any
-function of it; its computation after the salt, on the stored bits, the salt and its seed, with
-forward and inverse queries to the permutation, at most `calls` of them; and the number of
-evaluations, `checking`, within which checking its records counts. -/
-structure IdealAdversary (G : SaltedGuest) (queries : ℝ≥0∞) (storedBits : ℕ) where
+function of it; and its computation after the salt, on the stored bits, the salt and its seed, with
+forward and inverse queries to the permutation, whose queries and the evaluations of checking its
+records are together at most `queries` on every run. -/
+structure IdealAdversary (G : SaltedGuest) (queries storedBits : ℕ) where
   /-- The bits stored about the permutation before the salt is drawn. -/
   store : Equiv.Perm KeccakState → BitVec storedBits
   /-- The computation after the salt, on the stored bits, the salt and its seed. -/
   compute : BitVec storedBits → Salt × Digest →
     OracleComp (Common.permutationOracleSpec KeccakState) Records
-  /-- The most queries the computation asks. -/
-  calls : ℕ
-  /-- The computation asks at most `calls` queries. -/
-  calls_le : ∀ stored input, Common.QueryCostAtMost (compute stored input) (fun _ ↦ 1) calls
-  /-- The evaluations within which checking the records counts. -/
-  checking : ℕ
-  /-- The queries and the checking together are at most `queries`. -/
-  queries_le : ((calls + checking : ℕ) : ℝ≥0∞) ≤ queries
+  /-- On every run, the queries and the evaluations of checking the records are together at most
+  `queries`. -/
+  queries_le : ∀ stored input,
+    QueryCostThenAtMost (compute stored input) (fun _ ↦ 1) (fun r ↦ r.evaluations G) queries
 
-variable {G : SaltedGuest} {queries : ℝ≥0∞} {storedBits : ℕ}
+variable {G : SaltedGuest} {queries storedBits : ℕ}
 
 /-- **The adversary's output** against the permutation `f` for a salt: the bits it stores about
 `f`; the salt's seed, Keccak-256 over `f` of the salt's string; its records, computed on the stored
-bits, the salt and the seed with its queries answered by `f`; the records if checking them takes at
-most its `checking` evaluations, nothing otherwise. -/
+bits, the salt and the seed with its queries answered by `f`. -/
 def IdealAdversary.output (adversary : IdealAdversary G queries storedBits)
-    (f : Equiv.Perm KeccakState) (salt : Salt) : Option Records :=
+    (f : Equiv.Perm KeccakState) (salt : Salt) : Records :=
   let stored := adversary.store f
   let seed := Id.run (keccak256With (fun state ↦ pure (f state)) (digestBytes salt ++ ivInput G.program))
-  let records := Id.run (simulateQ (permutationImpl f) (adversary.compute stored (salt, seed)))
-  if records.evaluations G ≤ adversary.checking then some records else none
+  Id.run (simulateQ (permutationImpl f) (adversary.compute stored (salt, seed)))
 
 /-- **The ideal advantage** in a local game: the most any adversary with at most `queries` queries
-to a uniformly random permutation `f`, those of checking its output included, and `storedBits` bits
-that may depend on `f`, wins the local game at `f`, over `f` and a uniformly random salt. -/
-noncomputable def LocalGame.idealAdvantage (game : LocalGame) (G : SaltedGuest) (queries : ℝ≥0∞)
-    (storedBits : ℕ) : ℝ≥0∞ :=
+to a uniformly random permutation `f` on every run, those of checking its output included, and
+`storedBits` bits that may depend on `f`, wins the local game at `f`, over `f` and a uniformly
+random salt. -/
+noncomputable def LocalGame.idealAdvantage (game : LocalGame) (G : SaltedGuest)
+    (queries storedBits : ℕ) : ℝ≥0∞ :=
   ⨆ adversary : IdealAdversary G queries storedBits,
     Pr[draw : Equiv.Perm KeccakState × Salt |
       let f := draw.1
       let salt := draw.2
-      ∃ output ∈ adversary.output f salt, game.WonFor G f salt output]
+      game.WonFor G f salt (adversary.output f salt)]
 
 end
 end Recursion.Salted
