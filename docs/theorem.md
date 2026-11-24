@@ -137,12 +137,12 @@ The theorem has no hypothesis about the aggregation program. The salted guest is
 
 ## The figures
 
-`aggregationFigures` evaluates the bound at `c = 2 ^ 12`, under the four hypotheses at that price, for an adversary of at most $2^{100}$ bits that can afford $2^{60}$ evaluations, `time = 2 ^ 12 * 2 ^ 60`:
+`aggregationFigures` evaluates the exact bound at `c = 2 ^ 12`, under the four hypotheses at that price, for an adversary of at most $2^{100}$ bits that can afford $2^{60}$ evaluations, `time = 2 ^ 12 * 2 ^ 60`. There $(2^{12} + 1) \cdot \text{work} \le 2^{74}$ (`figures_work_le`), and the exact bound is at most $2^{-64}$ (`exact_le_figures`):
 
 | Proofs at most | Output size at most | Bound |
 |---|---|---|
-| 40 | $2^{45}$ | $2^{-63}$ |
-| 273 | $2^{48}$ | $2^{-63}$ |
-| 1,300 | $2^{50}$ | $2^{-63}$ |
+| 40 | $2^{45}$ | $2^{-64}$ |
+| 273 | $2^{48}$ | $2^{-64}$ |
+| 1,300 | $2^{50}$ | $2^{-64}$ |
 
 At $2^{60}$ evaluations the single-proof line is $2^{-68}$. In every row the extractor's term $2^{51} \cdot \text{proofs} / c$ is below the adversary's $2^{60}$ evaluations, at most $2^{50}$.

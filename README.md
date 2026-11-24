@@ -40,13 +40,13 @@ In words: a program that is fixed before the salt is drawn cannot, except with s
 - **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
 - **The two range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
 
-Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`):
+Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`), from the exact bound:
 
 | Proofs in the tree | About as many signatures | Output size at most | Bound |
 |---|---|---|---|
-| 40 | 30,000 | $2^{45}$ | $2^{-63}$ |
-| 273 | | $2^{48}$ | $2^{-63}$ |
-| 1,300 | 900,000 | $2^{50}$ | $2^{-63}$ |
+| 40 | 30,000 | $2^{45}$ | $2^{-64}$ |
+| 273 | | $2^{48}$ | $2^{-64}$ |
+| 1,300 | 900,000 | $2^{50}$ | $2^{-64}$ |
 
 ## Why recursion needs its own theory
 
