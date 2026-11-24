@@ -178,78 +178,178 @@ termination_by a b => a.length + b.length
 theorem keysWithin_mergeFirst {a b : List TableEntry} (ha : KeysWithin a) (hb : KeysWithin b) :
     KeysWithin (mergeFirst a b) := fun e he ↦ (mem_mergeFirst he).elim (ha e) (hb e)
 
-theorem mem_sortFirst : ∀ {l : List TableEntry} {e : TableEntry}, e ∈ sortFirst l → e ∈ l
-  | [], _, h => by simp [sortFirst] at h
-  | [x], _, h => by simpa [sortFirst] using h
-  | x :: y :: l, e, h => by
-    rw [sortFirst] at h
-    rcases mem_mergeFirst h with h | h
-    · exact List.mem_of_mem_take (mem_sortFirst h)
-    · exact List.mem_of_mem_drop (mem_sortFirst h)
-termination_by l => l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+/-- **A number below `2^128` has at most two limbs.** -/
+theorem limbs_two {x : ℕ} (h : x < 2 ^ 128) : limbCount x ≤ 2 :=
+  (limbs_le_iff (by norm_num)).2 (by simpa using h)
 
-theorem length_sortFirst_le : ∀ l : List TableEntry, (sortFirst l).length ≤ l.length
-  | [] => by simp [sortFirst]
-  | [x] => by simp [sortFirst]
-  | x :: y :: l => by
-    rw [sortFirst]
-    refine (length_mergeFirst_le _ _).trans ?_
-    have h1 := length_sortFirst_le ((x :: y :: l).take ((l.length + 2) / 2))
-    have h2 := length_sortFirst_le ((x :: y :: l).drop ((l.length + 2) / 2))
-    simp only [List.length_take, List.length_drop, List.length_cons] at h1 h2 ⊢
+/-- `List.length` of a list of fewer than `2^127` elements: at most `10` an element and `3`. -/
+theorem length_cost2 (hP : Includes P Auto.List.length.c128.costDeps) {α : Type}
+    [MachineEncoding α] : ∀ l : List α, l.length < 2 ^ 127 →
+      machineCost P Auto.List.length.c128.costIdx [encodeValue l] ≤ 10 * l.length + 3
+  | [], _ => by rw [Auto.List.length.c128.costEq_nil P hP]; omega
+  | x :: l, hl => by
+    simp only [List.length_cons] at hl
+    rw [Auto.List.length.c128.costEq_cons P hP]
+    have := length_cost2 hP l (by omega)
+    have h1 := limbs_two (show l.length < 2 ^ 128 by omega)
+    have h2 := limbs_two (show l.length + 1 < 2 ^ 128 by omega)
+    simp only [List.length_cons]
     omega
-termination_by l => l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
 
-/-- **The merge sort** of at most `2^D` entries: at most `100` an entry a level, `10` an entry and
-`10`. -/
-theorem sortFirst_cost (hP : Includes P sortFirstC.costDeps) :
-    ∀ (D : ℕ) (l : List TableEntry), l.length ≤ 2 ^ D → 2 ^ D < 2 ^ 64 → KeysWithin l →
-      machineCost P sortFirstC.costIdx [encodeValue l] ≤ 100 * l.length * D + 10 * l.length + 10 := by
+/-- **Runs within a table**: their entries' keys have eight limbs. -/
+abbrev RunsWithin (rs : List (List TableEntry)) : Prop := ∀ r ∈ rs, KeysWithin r
+
+/-- **The entries of runs.** -/
+abbrev total (rs : List (List TableEntry)) : ℕ := (rs.map List.length).sum
+
+theorem total_mergePairs_le : ∀ rs : List (List TableEntry), total (mergePairs rs) ≤ total rs
+  | a :: b :: rest => by
+    have := total_mergePairs_le rest
+    have := length_mergeFirst_le a b
+    simp only [mergePairs, total, List.map_cons, List.sum_cons] at *
+    omega
+  | [] => le_rfl
+  | [r] => by simp [mergePairs]
+
+theorem runsWithin_mergePairs : ∀ {rs : List (List TableEntry)}, RunsWithin rs →
+    RunsWithin (mergePairs rs)
+  | a :: b :: rest, h => by
+    simp only [RunsWithin, List.mem_cons, forall_eq_or_imp] at h
+    simp only [mergePairs, RunsWithin, List.mem_cons, forall_eq_or_imp]
+    exact ⟨keysWithin_mergeFirst h.1 h.2.1, runsWithin_mergePairs h.2.2⟩
+  | [], h => by simpa [mergePairs] using h
+  | [r], h => by simpa [mergePairs] using h
+
+/-- **A pass merging neighbouring runs**: at most `45` an entry and `20` a run and `3`. -/
+theorem mergePairs_cost (hP : Includes P mergePairsC.costDeps) :
+    ∀ rs : List (List TableEntry), RunsWithin rs →
+      machineCost P mergePairsC.costIdx [encodeValue rs] ≤ 45 * total rs + 20 * rs.length + 3
+  | a :: b :: rest, h => by
+    rw [mergePairsC.costEq P hP]
+    simp only [RunsWithin, List.mem_cons, forall_eq_or_imp] at h
+    have h1 := mergeFirst_cost P (by includes) a b h.1 h.2.1
+    have h2 := mergePairs_cost hP rest h.2.2
+    simp only [total, List.map_cons, List.sum_cons, List.length_cons] at h2 ⊢
+    omega
+  | [], _ => by rw [mergePairsC.costEq P hP]; simp
+  | [r], _ => by rw [mergePairsC.costEq P hP]; simp
+
+theorem mem_mergePairs : ∀ {rs : List (List TableEntry)} {e : TableEntry},
+    (∃ r ∈ mergePairs rs, e ∈ r) → ∃ r ∈ rs, e ∈ r
+  | a :: b :: rest, e, ⟨r, hr, he⟩ => by
+    simp only [mergePairs, List.mem_cons] at hr
+    rcases hr with rfl | hr
+    · rcases mem_mergeFirst he with h | h
+      · exact ⟨a, by simp, h⟩
+      · exact ⟨b, by simp, h⟩
+    · obtain ⟨r', hr', he'⟩ := mem_mergePairs ⟨r, hr, he⟩
+      exact ⟨r', by simp [hr'], he'⟩
+  | [], _, h => by simp [mergePairs] at h
+  | [r], _, h => by simpa [mergePairs] using h
+
+/-- **Runs merged until one is left**, at most `2^D` runs of at most `N` entries in all: at most
+`45` an entry, `20` a run and `40` a pass, `D` passes. -/
+theorem mergeRuns_cost (hP : Includes P Auto.Recursion.Record.mergeRuns.c1143.costDeps)
+    (N : ℕ) : ∀ (D n : ℕ) (rs : List (List TableEntry)), rs.length ≤ 2 ^ D →
+      rs.length ≤ n + 1 → n < 2 ^ 127 → total rs ≤ N → rs.length ≤ N → RunsWithin rs →
+      machineCost P Auto.Recursion.Record.mergeRuns.c1143.costIdx [encodeValue n, encodeValue rs] ≤
+        (65 * N + 40) * D + 10 := by
   intro D
   induction D with
   | zero =>
-    intro l hl _ _
-    match l, hl with
-    | [], _ => rw [sortFirstC.costEq P hP]; simp
-    | [x], _ => rw [sortFirstC.costEq P hP]; simp
+    intro n rs hD _ _ _ _ _
+    match rs, hD with
+    | [], _ => rw [Auto.Recursion.Record.mergeRuns.c1143.costEq P hP]; simp
+    | [r], _ => rw [Auto.Recursion.Record.mergeRuns.c1143.costEq P hP]; simp
   | succ D ih =>
-    intro l hl h64 hk
-    match l, hl, hk with
-    | [], _, _ => rw [sortFirstC.costEq P hP]; simp
-    | [x], _, _ => rw [sortFirstC.costEq P hP]; simp
-    | x :: y :: l, hl, hk =>
-      rw [sortFirstC.costEq P hP]
-      dsimp only
-      have hp : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
-      simp only [List.length_cons] at hl
-      have hD : 2 ^ D < 2 ^ 64 := by omega
-      set h := (l.length + 2) / 2
-      have hl1 : ((x :: y :: l).take h).length = h := by simp [h]; omega
-      have hl2 : ((x :: y :: l).drop h).length = l.length + 2 - h := by simp
-      have hk1 : KeysWithin ((x :: y :: l).take h) := fun e he ↦ hk e (List.mem_of_mem_take he)
-      have hk2 : KeysWithin ((x :: y :: l).drop h) := fun e he ↦ hk e (List.mem_of_mem_drop he)
-      have i1 := ih _ (by rw [hl1]; omega) hD hk1
-      have i2 := ih _ (by rw [hl2]; omega) hD hk2
-      have m := mergeFirst_cost P (by includes) _ _
-        (fun e he ↦ hk1 e (mem_sortFirst he)) (fun e he ↦ hk2 e (mem_sortFirst he))
-      have s1 := length_sortFirst_le ((x :: y :: l).take h)
-      have s2 := length_sortFirst_le ((x :: y :: l).drop h)
-      have hlen := length_cost P (by includes) l (by omega)
-      have ht := take_cost P (by includes) h (x :: y :: l) (by omega)
-      have hd := drop_cost P (by includes) h (x :: y :: l) (by omega)
-      rw [hl1] at i1 s1
-      rw [hl2] at i2 s2
-      rw [limbs_of_lt (by omega : l.length + 2 < 2 ^ 64), limbs_of_lt (by omega : l.length < 2 ^ 64)]
-      have e1 : 100 * h * D + 100 * (l.length + 2 - h) * D = 100 * (l.length + 2) * D := by
-        rw [← Nat.add_mul, ← Nat.mul_add, Nat.add_sub_cancel' (by omega)]
-      have e2 : 100 * (l.length + 1 + 1) * (D + 1) =
-          100 * (l.length + 2) * D + 100 * (l.length + 2) := by
-        ring
-      simp only [List.length_cons, max_self]
-      rw [e2]
+    intro n rs hD hn hn' hT hl hw
+    match rs, hD, hn, hT, hl, hw with
+    | [], _, _, _, _, _ => rw [Auto.Recursion.Record.mergeRuns.c1143.costEq P hP]; simp
+    | [r], _, _, _, _, _ => rw [Auto.Recursion.Record.mergeRuns.c1143.costEq P hP]; simp
+    | a :: b :: rest, hD, hn, hT, hl, hw =>
+      obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp at hn; omega⟩
+      rw [Auto.Recursion.Record.mergeRuns.c1143.costEq P hP]
+      simp only
+      have hp := mergePairs_cost P (by includes) (a :: b :: rest) hw
+      have hlen := length_mergePairs (a :: b :: rest)
+      have htot := total_mergePairs_le (a :: b :: rest)
+      have hpw : (2 : ℕ) ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
+      simp only [List.length_cons] at hD hn hl hlen hp
+      have i := ih m (mergePairs (a :: b :: rest)) (by omega) (by omega) (by omega) (by omega)
+        (by omega) (runsWithin_mergePairs hw)
+      have h1 := limbs_two (show m + 1 < 2 ^ 128 by omega)
+      have e : (65 * N + 40) * (D + 1) = (65 * N + 40) * D + 65 * N + 40 := by ring
+      rw [e]
       omega
+
+theorem mem_sortFirst {l : List TableEntry} {e : TableEntry} (h : e ∈ sortFirst l) : e ∈ l := by
+  have key : ∀ (n : ℕ) (rs : List (List TableEntry)), e ∈ mergeRuns n rs → ∃ r ∈ rs, e ∈ r := by
+    intro n
+    induction n with
+    | zero =>
+      intro rs h
+      match rs, h with
+      | [r], h => exact ⟨r, by simp, h⟩
+      | a :: b :: rest, h => exact List.mem_flatten.mp h
+    | succ n ih =>
+      intro rs h
+      match rs, h with
+      | [r], h => exact ⟨r, by simp, h⟩
+      | a :: b :: rest, h => exact mem_mergePairs (ih _ h)
+  obtain ⟨r, hr, he⟩ := key _ _ h
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
+  simp only [List.mem_singleton] at he
+  rw [he]; exact hx
+
+theorem length_sortFirst_le (l : List TableEntry) : (sortFirst l).length ≤ l.length := by
+  have key : ∀ (n : ℕ) (rs : List (List TableEntry)), (mergeRuns n rs).length ≤ total rs := by
+    intro n
+    induction n with
+    | zero =>
+      intro rs
+      match rs with
+      | [] => simp [mergeRuns]
+      | [r] => simp [mergeRuns, total]
+      | a :: b :: rest => simp [mergeRuns, total, List.length_flatten]
+    | succ n ih =>
+      intro rs
+      match rs with
+      | [] => simp [mergeRuns]
+      | [r] => simp [mergeRuns, total]
+      | a :: b :: rest => exact (ih _).trans (total_mergePairs_le _)
+  have ht : total (l.map fun e ↦ [e]) = l.length := by
+    induction l with
+    | nil => rfl
+    | cons e l ih =>
+      simp only [total, List.map_cons, List.sum_cons, List.length_cons, List.length_nil] at ih ⊢
+      omega
+  exact (key _ _).trans (le_of_eq ht)
+
+/-- **The merge sort** of at most `2^D` entries, `D ≥ 1`, fewer than `2^126`: at most `65` an
+entry a level, `40` a level, `50` an entry and `30`. -/
+theorem sortFirst_cost (hP : Includes P sortFirstC.costDeps) (D : ℕ) (l : List TableEntry)
+    (hl : l.length ≤ 2 ^ D) (h126 : l.length < 2 ^ 126) (hk : KeysWithin l) :
+    machineCost P sortFirstC.costIdx [encodeValue l] ≤
+      (65 * l.length + 40) * D + 50 * l.length + 30 := by
+  rw [sortFirstC.costEq P hP]
+  have h1 := length_cost2 P (by includes) l (by omega)
+  have h2 := map_cost P (by includes) (fun e ↦ [e]) (.closure sortFirstC.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (sortFirstC.lam0.costSpec P (by includes) a)) 20 l (fun a _ ↦ by
+      rw [appCost_fn, List.nil_append, sortFirstC.lam0.costEq P (by includes), List.length_nil]
+      omega)
+  have ht : total (l.map fun e ↦ [e]) = l.length := by
+    clear h1 h2 hk hl h126
+    induction l with
+    | nil => rfl
+    | cons e l ih =>
+      simp only [total, List.map_cons, List.sum_cons, List.length_cons, List.length_nil] at ih ⊢
+      omega
+  have h3 := mergeRuns_cost P (by includes) l.length D l.length (l.map fun e ↦ [e])
+    (by simpa using hl) (by simp) (by omega) (by rw [ht]) (by simp)
+    (fun r hr ↦ by
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
+      simpa [KeysWithin] using hk x hx)
+  omega
 
 /-! ## The parents -/
 
@@ -259,33 +359,32 @@ theorem keysWithin_table (record : PermutationTranscript) :
   rw [List.toList_toArray] at he
   exact keysWithin_callEntries record e (mem_sortFirst he)
 
-/-- **A binary search** in a table of fewer than `2^62` entries with keys of eight limbs, for a key
-of eight limbs, among `[lo, hi)` with `hi - lo < 2^D`: at most `70` a level and `10`. -/
+/-- **A binary search** in a table of fewer than `2^126` entries with keys of eight limbs, for a
+key of eight limbs, among `[lo, hi)` with `hi - lo < 2^D`: at most `75` a level and `15`. -/
 theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEntry) (k : ℕ)
-    (ht : t.size < 2 ^ 62) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8) (hk : limbCount k ≤ 8) :
+    (ht : t.size < 2 ^ 126) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8) (hk : limbCount k ≤ 8) :
     ∀ (D lo hi : ℕ), hi - lo < 2 ^ D → lo ≤ hi → hi ≤ t.size →
       machineCost P searchPosC.costIdx [encodeValue t, encodeValue k, encodeValue lo, encodeValue hi] ≤
-        70 * D + 10 := by
+        75 * D + 15 := by
   intro D
   induction D with
   | zero =>
     intro lo hi h hlo hhi
     rw [searchPosC.costEq P hP]
-    have hl1 : limbCount lo = 1 := limbs_of_lt (by omega)
-    have hl2 : limbCount hi = 1 := limbs_of_lt (by omega)
-    rw [hl1, hl2, ite_of_false (by omega)]
+    have hl1 := limbs_two (show lo < 2 ^ 128 by omega)
+    have hl2 := limbs_two (show hi < 2 ^ 128 by omega)
+    rw [ite_of_false (by omega)]
     omega
   | succ D ih =>
     intro lo hi h hlo hhi
     rw [searchPosC.costEq P hP]
-    have hl1 : limbCount lo = 1 := limbs_of_lt (by omega)
-    have hl2 : limbCount hi = 1 := limbs_of_lt (by omega)
-    have hl3 : limbCount (lo + hi) = 1 := limbs_of_lt (by omega)
-    have hl4 : limbCount ((lo + hi) / 2) = 1 := limbs_of_lt (by omega)
-    have hl5 : limbCount ((lo + hi) / 2 + 1) = 1 := limbs_of_lt (by omega)
-    have hl6 : limbCount t.size = 1 := limbs_of_lt (by omega)
+    have hl1 := limbs_two (show lo < 2 ^ 128 by omega)
+    have hl2 := limbs_two (show hi < 2 ^ 128 by omega)
+    have hl3 := limbs_two (show lo + hi < 2 ^ 128 by omega)
+    have hl4 := limbs_two (show (lo + hi) / 2 < 2 ^ 128 by omega)
+    have hl5 := limbs_two (show (lo + hi) / 2 + 1 < 2 ^ 128 by omega)
+    have hl6 := limbs_two (show t.size < 2 ^ 128 by omega)
     have hp : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
-    rw [hl1, hl2, hl3, hl4, hl5, hl6]
     by_cases hlh : lo < hi
     · rw [ite_of_true hlh]
       have hmid : (lo + hi) / 2 < t.size := by omega
@@ -302,11 +401,11 @@ theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEnt
     · rw [ite_of_false hlh]
       omega
 
-/-- **A parent**: at most `70` a level of the table and `80`. -/
+/-- **A parent**: at most `75` a level of the table and `90`. -/
 theorem parentOf_cost (hP : Includes P parentOfC.costDeps) (t : Array TableEntry) (kst : ℕ)
-    (e : TableEntry) (ht : t.size < 2 ^ 62) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8)
+    (e : TableEntry) (ht : t.size < 2 ^ 126) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8)
     (he : limbCount e.2.1 ≤ 8) (hkst : limbCount kst ≤ 8) {D : ℕ} (hD : t.size < 2 ^ D) :
-    machineCost P parentOfC.costIdx [encodeValue t, encodeValue kst, encodeValue e] ≤ 70 * D + 80 := by
+    machineCost P parentOfC.costIdx [encodeValue t, encodeValue kst, encodeValue e] ≤ 75 * D + 90 := by
   rw [parentOfC.costEq P hP]
   have hm : max (limbCount e.2.1) (limbCount kst) ≤ 8 := max_le he hkst
   split_ifs
@@ -319,7 +418,8 @@ theorem parentOf_cost (hP : Includes P parentOfC.costDeps) (t : Array TableEntry
         rw [appCost_fn, List.nil_append, parentOfC.lam0.costEq P (by includes), List.length_nil]
         obtain ⟨f, hf, -⟩ := searchPos_spec t e.2.1 0 t.size a ha
         have : a < t.size := (Array.getElem?_eq_some_iff.mp hf).1
-        rw [limbs_of_lt (by omega : a < 2 ^ 64), limbs_of_lt (by omega : a + 1 < 2 ^ 64)]
+        have := limbs_two (show a < 2 ^ 128 by omega)
+        have := limbs_two (show a + 1 < 2 ^ 128 by omega)
         omega)
     omega
 
@@ -348,23 +448,23 @@ theorem rateXorFast_cost (hP : Includes P rateXorFastC.costDeps) (s x : KeccakSt
 abbrev ParentsWithin (t : Array TableEntry) (par : Array (Option ℕ)) : Prop :=
   ∀ v ∈ par.toList, ∀ j, v = some (j + 1) → j < t.size
 
-/-- **A chain of at most four calls**, its parents read off an array: at most `900` a call. -/
-theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1148.costDeps)
-    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 62)
+/-- **A chain of at most four calls**, its parents read off an array: at most `920` a call. -/
+theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1152.costDeps)
+    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 126)
     (hpar : par.size = t.size) (hpw : ParentsWithin t par) :
     ∀ (n i : ℕ), n ≤ 4 → i < t.size →
-      machineCost P Auto.Recursion.Record.chainAt.c1148.costIdx
-        [encodeValue t, encodeValue par, encodeValue st, encodeValue n, encodeValue i] ≤ 900 * n + 5
-  | 0, i, _, _ => by rw [Auto.Recursion.Record.chainAt.c1148.costEq_zero P hP]
+      machineCost P Auto.Recursion.Record.chainAt.c1152.costIdx
+        [encodeValue t, encodeValue par, encodeValue st, encodeValue n, encodeValue i] ≤ 920 * n + 5
+  | 0, i, _, _ => by rw [Auto.Recursion.Record.chainAt.c1152.costEq_zero P hP]
   | n + 1, i, hn, hi => by
-    rw [Auto.Recursion.Record.chainAt.c1148.costEq_succ P hP]
+    rw [Auto.Recursion.Record.chainAt.c1152.costEq_succ P hP]
     have hl : limbCount (n + 1) = 1 := limbs_of_lt (by omega)
-    have hts : limbCount t.size = 1 := limbs_of_lt (by omega)
-    have hps : limbCount par.size = 1 := limbs_of_lt (by omega)
-    have hli : limbCount i = 1 := limbs_of_lt (by omega)
+    have hts := limbs_two (show t.size < 2 ^ 128 by omega)
+    have hps := limbs_two (show par.size < 2 ^ 128 by omega)
+    have hli := limbs_two (show i < 2 ^ 128 by omega)
     have hip : i < par.size := by omega
     have hr := rateXorFast_cost P (by includes)
-    rw [hl, hts, hps, hli, ite_of_true hi, ite_of_true hip]
+    rw [hl, ite_of_true hi, ite_of_true hip]
     rcases hte : t[i]? with _ | e
     · simp only; omega
     rcases hpe : par[i]? with _ | v
@@ -378,8 +478,9 @@ theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1148.costDe
     have hk : k < t.size := hpw (some (k + 1)) (Array.mem_toList_iff.mpr
       (Array.mem_of_getElem? hpe)) k rfl
     simp only
-    rw [limbs_of_lt (by omega : k + 1 < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64),
-      ite_of_true hk]
+    have hk1 := limbs_two (show k + 1 < 2 ^ 128 by omega)
+    have hk2 := limbs_two (show k < 2 ^ 128 by omega)
+    rw [ite_of_true hk]
     rcases htk : t[k]? with _ | f
     · simp only; omega
     simp only
@@ -399,23 +500,23 @@ theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1148.costDe
 
 /-! ## The input a chain spells -/
 
-theorem lanesBytes_cost (hP : Includes P Auto.Recursion.Record.lanesBytes.c1150.costDeps) :
+theorem lanesBytes_cost (hP : Includes P Auto.Recursion.Record.lanesBytes.c1154.costDeps) :
     ∀ ws : List UInt64,
-      machineCost P Auto.Recursion.Record.lanesBytes.c1150.costIdx [encodeValue ws] ≤ 82 * ws.length + 3
-  | [] => by rw [Auto.Recursion.Record.lanesBytes.c1150.costEq_nil P hP]; simp
+      machineCost P Auto.Recursion.Record.lanesBytes.c1154.costIdx [encodeValue ws] ≤ 82 * ws.length + 3
+  | [] => by rw [Auto.Recursion.Record.lanesBytes.c1154.costEq_nil P hP]; simp
   | w :: ws => by
-    rw [Auto.Recursion.Record.lanesBytes.c1150.costEq_cons P hP]
+    rw [Auto.Recursion.Record.lanesBytes.c1154.costEq_cons P hP]
     have := lanesBytes_cost hP ws
     simp only [List.length_cons]
     omega
 
-theorem laneBeq_cost (hP : Includes P Auto.List.beq.c1153.costDeps) :
+theorem laneBeq_cost (hP : Includes P Auto.List.beq.c1157.costDeps) :
     ∀ a b : List UInt64,
-      machineCost P Auto.List.beq.c1153.costIdx [encodeValue a, encodeValue b] ≤ 15 * a.length + 7
-  | [], b => by rw [Auto.List.beq.c1153.costEq P hP]; cases b <;> simp
-  | x :: a, [] => by rw [Auto.List.beq.c1153.costEq P hP]; simp
+      machineCost P Auto.List.beq.c1157.costIdx [encodeValue a, encodeValue b] ≤ 15 * a.length + 7
+  | [], b => by rw [Auto.List.beq.c1157.costEq P hP]; cases b <;> simp
+  | x :: a, [] => by rw [Auto.List.beq.c1157.costEq P hP]; simp
   | x :: a, y :: b => by
-    rw [Auto.List.beq.c1153.costEq_cons P hP]
+    rw [Auto.List.beq.c1157.costEq_cons P hP]
     have := laneBeq_cost hP a b
     simp only [List.length_cons]
     split_ifs <;> omega
@@ -465,16 +566,16 @@ theorem digestOf_cost (hP : Includes P digestOfC.costDeps) (y : KeccakState) :
   rw [digestOfC.costEq P hP]
 
 /-- **The reading of a table's entries** from the position `i`: at most `12500` an entry. -/
-theorem readFrom_cost (hP : Includes P Auto.Recursion.Record.readFrom.c1157.costDeps)
-    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 62)
+theorem readFrom_cost (hP : Includes P Auto.Recursion.Record.readFrom.c1161.costDeps)
+    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 126)
     (hpar : par.size = t.size) (hpw : ParentsWithin t par) :
     ∀ (l : List TableEntry) (i : ℕ), i + l.length ≤ t.size →
-      machineCost P Auto.Recursion.Record.readFrom.c1157.costIdx
+      machineCost P Auto.Recursion.Record.readFrom.c1161.costIdx
         [encodeValue t, encodeValue par, encodeValue st, encodeValue i, encodeValue l] ≤
           12500 * l.length + 3
-  | [], i, _ => by rw [Auto.Recursion.Record.readFrom.c1157.costEq_nil P hP]; simp
+  | [], i, _ => by rw [Auto.Recursion.Record.readFrom.c1161.costEq_nil P hP]; simp
   | e :: l, i, hi => by
-    rw [Auto.Recursion.Record.readFrom.c1157.costEq_cons P hP]
+    rw [Auto.Recursion.Record.readFrom.c1161.costEq_cons P hP]
     simp only [List.length_cons] at hi
     have ih := readFrom_cost hP t par st ht hpar hpw l (i + 1) (by omega)
     have hc := chainAt_cost P (by includes) t par st ht hpar hpw 4 i (by norm_num) (by omega)
@@ -493,9 +594,8 @@ theorem readFrom_cost (hP : Includes P Auto.Recursion.Record.readFrom.c1157.cost
         simp only [List.length_nil]
         omega
     have hd := digestOf_cost P (by includes) e.2.2.2
-    have h1 : limbCount i = 1 := limbs_of_lt (by omega)
-    have h2 : limbCount (i + 1) = 1 := limbs_of_lt (by omega)
-    rw [h1, h2]
+    have h1 := limbs_two (show i < 2 ^ 128 by omega)
+    have h2 := limbs_two (show i + 1 < 2 ^ 128 by omega)
     simp only [List.length_cons]
     rcases hX : (chainAt t par st 4 i).bind chainInputFast with _ | m
     · simp only; omega
