@@ -2,7 +2,7 @@
   Recursion.Salted.Ideal.Rpm
 
   The salted games against an ideal permutation: the end statements of
-  `RecursionStatement.Salted.Ideal`, proved, and the hypothesis at the four games.
+  `RecursionStatement.Salted.Ideal`, proved, and the hypothesis at the three games.
 -/
 
 import Recursion.Salted.Ideal.Transfer
@@ -10,7 +10,6 @@ import Recursion.Salted.Ideal.Collision
 import Recursion.Salted.Ideal.Bounds
 import Recursion.Salted.Ideal.BatchingRom
 import Recursion.Salted.Ideal.Membership
-import Recursion.Salted.Ideal.Proof
 
 /-!
 # The salted games against an ideal permutation
@@ -26,8 +25,7 @@ at most `N = e` queries:
 * membership (`saltedMembershipRpm`): a win spoils the log's goodness, at most
   `N · (membershipError + 3N/2^256)` (`prob_not_sGood_le`).
 
-The game of a proof's challenge groups is `saltedProofRpm` (`Recursion/Salted/Ideal/Proof.lean`).
-`saltedLocalGamesRpm` gathers the four, each within the hypothesis's bound
+`saltedLocalGamesRpm` gathers the three, each within the hypothesis's bound
 (`idealBoundsWithinHypothesis`).
 -/
 
@@ -82,15 +80,13 @@ theorem saltedMembershipRpm : SaltedMembershipRpm := by
         (prob_not_sGood_le _ e hAV))
   exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
-/-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
+/-- **The hypothesis of salted aggregation's soundness at the three games, against an ideal
 permutation.** -/
 theorem saltedLocalGamesRpm : SaltedLocalGamesRpm := by
   intro G B e hB w salt S
   obtain ⟨h1, h3⟩ := idealBoundsWithinHypothesis S (e : ℝ≥0∞) batchingError
   obtain ⟨-, h4⟩ := idealBoundsWithinHypothesis S (e : ℝ≥0∞) membershipError
-  obtain ⟨-, h5⟩ := idealBoundsWithinHypothesis S (e : ℝ≥0∞) proofError
   exact ⟨(saltedCollisionRpm G B e hB w salt).trans h1,
-    (saltedBatchingRpm G B e hB w salt).trans h3, (saltedMembershipRpm G B e hB w salt).trans h4,
-    (saltedProofRpm G B e hB w salt).trans h5⟩
+    (saltedBatchingRpm G B e hB w salt).trans h3, (saltedMembershipRpm G B e hB w salt).trans h4⟩
 
 end Recursion.Salted

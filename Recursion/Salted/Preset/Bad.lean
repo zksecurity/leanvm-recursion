@@ -363,7 +363,7 @@ theorem seedBlocks_eq (G : SaltedGuest) (salt : Salt) :
 
 /-- **The bad event's probability**: for an adversary whose calls of `π` and `π⁻¹` and the
 evaluations of checking its records are together at most `e` on every run, and a check of the shape
-of the four games', the final edges of the run without preset edges of the simulation of the list
+of the four checks', the final edges of the run without preset edges of the simulation of the list
 meet the list with probability at most `|E₀| · 2^-256 + e · stepBound P₀ e +
 |E₀| · 2^-256 · fresh e`. -/
 theorem prEvent_simulatedRun_meets_le (G : SaltedGuest) (E₀ : PermutationEdges KeccakState)

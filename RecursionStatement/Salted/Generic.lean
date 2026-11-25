@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Salted.Generic
 
-  The local games of the salted leanVM with the answers of Keccak-256 and Keccak-f[1600] as
-  parameters.
+  The collision, batching and membership games of the salted leanVM with the answers of
+  Keccak-256 and Keccak-f[1600] as parameters.
 -/
 
 module
@@ -14,7 +14,7 @@ public import RecursionStatement.Generic
 # The local games with answers
 
 The games of `RecursionStatement/Salted/Games.lean` are stated at the deployed Keccak-256 and
-Keccak-f[1600]. Here they take the hash's answers `H : Bytes → Option Digest` and the
+Keccak-f[1600]. Here the collision, batching and membership games take the hash's answers `H : Bytes → Option Digest` and the
 permutation's answers `F : KeccakState → Option KeccakState` as parameters: every digest and every
 permutation output a game reads is an answer, and a game is won only where the answers it reads are
 given. Each definition follows its game line by line:
@@ -34,15 +34,10 @@ given. Each definition follows its game line by line:
   `BadRoundWith`);
 * **membership** (`WinsMembershipWith`): a record whose matrix opens the claim derived from its
   root (`OpensUnderWith`, the commitment computed with the keyed answers) and has a row that is not
-  a codeword;
-* **a proof's challenge groups** (`WinsProofWith`): the answers under the seed answer every listed
-  input, the list with the IV input has no collision under them, and for some statement with a node
-  count whose digest under the seed is answered, the verifier with the answers the list explains and
-  the permutation's answers accepts the proof, and `BadGroup` or `QueryPassComplete` holds at those
-  answers.
+  a codeword.
 
 **At the deployed Keccak** (`SaltedGamesWithAnswersAtKeccak`): with Keccak-256's and
-Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the four games with
+Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the three games with
 answers is the game of `RecursionStatement/Salted/Games.lean`.
 -/
 
@@ -179,31 +174,10 @@ def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRec
     membershipChallengeWith F seed r.root = some z ∧ OpensUnderWith H seed r.root z r.matrix ∧
       ¬ RowsAreCodewords r.matrix
 
-/-! ## A proof's challenge groups -/
-
-/-- **The proof game is won with the answers** for a salt: the answers under the seed answer every
-listed input, the list with the IV input has no collision under them, and for some statement with a
-node count whose digest under the seed is answered, the verifier with a second public digest, with
-the answers the list explains, accepts the proof for that digest and the seed, and on the history
-read through the list a group without an opening has challenges bad on its boundary, or an
-unsupported member or residual passes the query group of a level whose committed word the list holds
-completely. -/
-def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Prop :=
-  ∃ seed, seedWith H G salt = some seed ∧
-    let answers := keyedAnswersWith H G seed
-    (∀ x ∈ records.list, answers x ≠ none) ∧ ¬ Collision G.program answers records.list ∧
-    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
-      let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
-      Accepted (SecondDigest.seededSecondDigest G.program input)
-          (listedTable G.program answers records.list) F r.2.2 ∧
-        (BadGroup (SecondDigest.seededSecondDigest G.program input) answers F records.list r.2.2 ∨
-          QueryPassComplete (SecondDigest.seededSecondDigest G.program input) answers F
-            records.list r.2.2)
-
 /-! ## At the deployed Keccak -/
 
 /-- **The games with answers at the deployed Keccak are the games**: for every salted guest, salt
-and records, each of the four games with Keccak-256's and Keccak-f[1600]'s answers is won exactly
+and records, each of the three games with Keccak-256's and Keccak-f[1600]'s answers is won exactly
 when the game is. -/
 def SaltedGamesWithAnswersAtKeccak : Prop :=
   ∀ (G : SaltedGuest) (salt : Salt) (r : Records),
@@ -212,8 +186,7 @@ def SaltedGamesWithAnswersAtKeccak : Prop :=
       (WinsBatchingWith keccakAnswers keccakPermAnswers G salt r.batchings ↔
         WinsBatching G salt r.batchings) ∧
       (WinsMembershipWith keccakAnswers keccakPermAnswers G salt r.matrices ↔
-        WinsMembership G salt r.matrices) ∧
-      (WinsProofWith keccakAnswers keccakPermAnswers G salt r.proofs ↔ WinsProof G salt r.proofs)
+        WinsMembership G salt r.matrices)
 
 end
 end Recursion.Salted

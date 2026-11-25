@@ -1,8 +1,8 @@
 /-
   Recursion.Split.Salted
 
-  The split-permutation bound on the proof game's events for the salted verifier with a second
-  public digest.
+  The salted verifier with a second public digest in the split-permutation engine: its statements,
+  hashing, referee, the adversary's log and the trials' records.
 -/
 
 import Recursion.Split.Theorem
@@ -10,16 +10,16 @@ import Recursion.SecondDigest.Duplex
 import Recursion.SecondDigest.Cost
 import Recursion.SecondDigest.Statements
 import Recursion.Salted.Records
-import RecursionStatement.SplitSaltedGuest
+import RecursionStatement.SplitSalted
 import Recursion.Seg.ProofTest
 import Recursion.Seg.SecondDecide
 import LeanVM.SaltedGuest.EndDecoder
 
 /-!
-# The split-permutation bound on the proof game's events for the salted verifier
+# The salted verifier in the split-permutation engine
 
-`saltedSplitProofBound` proves `SaltedSplitProofBound` with the engine of `Recursion/Split/` at the
-salted protocol:
+The engine of `Recursion/Split/` at the salted protocol, on which the bound against stored data
+about the halves (`Recursion/Split/PresetSalted.lean`, `Recursion/Split/PairStored.lean`) rests:
 
 * **the statements** are those of the verifier with a second public digest (`saltedStmts`:
   `leanVmSeeds₂`, `anyProgram₂`), whose seedings hash the guest's IV input, and the test family is
@@ -38,8 +38,6 @@ salted protocol:
 * **the trials' records** read the seed off the log (`logSeed`, `saltedRec`): after the seed's
   calls it is the seed (`logSeed_eq`), and the adversary's forward `U` queries outside the salt's
   string come after them.
-
-`saltBlocks_saltedGuest`: the salt's string of the salted guest has `493448` blocks.
 -/
 
 namespace Recursion.Split
@@ -533,62 +531,7 @@ theorem recover_salted (T : Tables) (salt : Salt) {out : SaltedOutput} {ℓA : S
   rw [List.length_take, Nat.min_eq_left hj.le,
     logSeed_of_prefix G (hcA.take j) (flags_take hfA j) salt hpre']
 
-/-! ## The bound -/
-
-/-- **The split-permutation bound on the proof game's events for the salted verifier.** -/
-theorem saltedSplitProofBound : SaltedSplitProofBound := by
-  intro G B Q hB
-  dsimp only
-  refine le_min (prEvent_le_one _) ?_
-  unfold saltedSplitExperiment
-  refine prEvent_bind_le_of_forall_le _ _ _ fun salt ↦ ?_
-  rw [prEvent_map]
-  have hA := queryCost_seededSplit G B hB salt
-  have hR := isTotalQueryBound_saltedReferee G salt
-  have hev : Pr{let r ← splitExperiment (seededSplit G B salt)}[
-        SaltedProofEscape G salt r.1 r.2.1] ≤
-      Pr{let r ← splitExperiment (seededSplit G B salt)}[
-        Flags (saltedNamed G salt) (mainLog r.1 (saltedReferee G salt r.2.1 r.2.2) r.2.2) ∨
-        (StepEv (TrialSteps (anyTest (saltedStmts G.program) (saltedTest G))
-            (fun ℓ ↦ saltedRec G salt ℓ.length ℓ ℓ)) r.1 0 r.2.2 ∨
-          StepEv (TrialSteps (anyTest (saltedStmts G.program) (saltedTest G))
-            (saltedRec G salt r.2.2.length r.2.2)) r.1 r.2.2.length
-            (mainLog r.1 (saltedReferee G salt r.2.1 r.2.2) r.2.2))] := by
-    rw [prEvent_splitExperiment, prEvent_splitExperiment]
-    gcongr with T
-    refine prEvent_mono_of_support _ _ _ fun z hz hE ↦ ?_
-    obtain ⟨r, hr, hcr⟩ := log_of_mem_support_seeded G T B hB salt hz
-    have hcA : Consistent T z.2 := fun e he ↦ by
-      rw [hr] at he
-      rcases List.mem_append.mp he with he | he
-      · rcases List.mem_append.mp he with he | he
-        · exact consistent_seedLog G T salt e he
-        · exact hcr e he
-      · exact consistent_listingLog T _ _ e he
-    by_cases hf : Flags (saltedNamed G salt) (mainLog T (saltedReferee G salt z.1 z.2) z.2)
-    · exact Or.inl hf
-    exact Or.inr (recover_salted G T salt hcA
-      (by rw [hr, List.append_assoc]; exact List.prefix_append _ _)
-      (fun e he ↦ by rw [hr]; exact List.mem_append_right _ he) hE hf)
-  have hF := flags_le (saltedNamed G salt) (seededSplit G B salt) _ _ hA (saltedReferee G salt) hR
-  have hT := sum_ext_mainLog_trials_le (seededSplit G B salt) _ _ hA (saltedReferee G salt) hR []
-    (anyTest (saltedStmts G.program) (saltedTest G)) (fun ℓ ↦ saltedRec G salt ℓ.length ℓ ℓ)
-    (fun ℓA ↦ saltedRec G salt ℓA.length ℓA) (fun ℓ x ↦ recAt_shapeOk _ _ _ ℓ x)
-    (fun ℓA ℓ x ↦ recAt_shapeOk _ _ _ ℓ x)
-  simp only [List.length_nil, zero_add] at hT
-  have hu : openU [] = 0 := by simp [openU, fwdUOuts]
-  rw [hu, Nat.cast_zero, zero_mul, add_zero] at hT
-  have hT' := prEvent_splitExperiment_le (seededSplit G B salt) (fun r ↦
-    StepEv (TrialSteps (anyTest (saltedStmts G.program) (saltedTest G))
-        (fun ℓ ↦ saltedRec G salt ℓ.length ℓ ℓ)) r.1 0 r.2.2 ∨
-      StepEv (TrialSteps (anyTest (saltedStmts G.program) (saltedTest G))
-        (saltedRec G salt r.2.2.length r.2.2)) r.1 r.2.2.length
-        (mainLog r.1 (saltedReferee G salt r.2.1 r.2.2) r.2.2)) _ hT
-  refine hev.trans ((prEvent_or_le _ _ _).trans ((add_le_add hF hT').trans (le_of_eq ?_)))
-  rw [mul_add, mul_div_assoc]
-  exact (add_assoc _ _ _).symm
-
-/-! ## The salted guest -/
+/-! ## The IV input -/
 
 theorem length_ivInput (prog : LeanIsaProgram) :
     (ivInput prog).length = 9 + 128 * 2 ^ prog.logSize := by
@@ -597,27 +540,5 @@ theorem length_ivInput (prog : LeanIsaProgram) :
     decide +kernel
   rw [ivInput, List.length_append, h9, Extraction.MerkleProofs.length_flatMap_kBytes,
     LeanVM.Rpm.bytecodeWords_length, ← Nat.mul_assoc]
-
-/-- The salt's string of the salted guest has `493448` blocks. -/
-theorem saltBlocks_saltedGuest : saltBlocks LeanVM.SaltedGuest.End.saltedGuest = 493448 := by
-  rw [saltBlocks, show LeanVM.SaltedGuest.End.saltedGuest.program =
-    LeanVM.SaltedGuest.guestProgram from rfl, length_ivInput, LeanVM.SaltedGuest.guest_logSize]
-  norm_num
-
-/-- **The split-permutation bound on the proof game's events for the salted guest.** -/
-theorem guestSaltedSplitProofBound : GuestSaltedSplitProofBound := by
-  intro B Q hB
-  have h := saltedSplitProofBound LeanVM.SaltedGuest.End.saltedGuest B Q hB
-  have hv : verifierQueries = 12674 := rfl
-  have hk := saltBlocks_saltedGuest
-  have hw : (2 : ℕ) ^ 37 = 137438953472 := by norm_num
-  have e1 : Q + 4 * saltBlocks LeanVM.SaltedGuest.End.saltedGuest = Q + 1973792 := by omega
-  have e2 : Q + 1973792 + 2 ^ 37 = Q + 137440927264 := by rw [Nat.add_assoc, hw]
-  have e3 : Q + 1973792 + 2 ^ 37 + 2 * (verifierQueries + 1) + 2 = Q + 137440952616 := by
-    rw [hw]; omega
-  have e4 : verifierQueries + 1 = 12675 := by omega
-  simp only [e1] at h
-  rw [e3, e2, e4] at h
-  exact h
 
 end Recursion.Split

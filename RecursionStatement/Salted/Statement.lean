@@ -41,10 +41,11 @@ extractor `T` on the prepared output, writes the records of the extracted nodes 
 the records for one game (field `part` of `Records`). `oracleReductionBits E T` is the bits it adds
 to the adversary's program.
 
-**The bounds.** `birthday e` and `storedData S e` are the terms of the four games' ideal bounds at
-`e` evaluations and `S` stored bits; `adviceBound`, `collisionBound` and `zeroTestBound` are the
-bounds the experiments with stored bits are proved within (`SaltedLocalGamesAdvice`,
-`RecursionStatement/Salted/Advice.lean`), with `proofError = 2^-128` for a proof's challenge groups.
+**The bounds.** `birthday e` and `storedData S e` are the terms of the games' ideal bounds at `e`
+evaluations and `S` stored bits; `adviceBound`, `collisionBound` and `zeroTestBound` are the bounds
+the experiments with stored bits are proved within (`SaltedLocalGamesAdvice`,
+`RecursionStatement/Salted/Advice.lean`, and awareness), with `proofError = 2^-128` for a proof's
+challenge groups.
 
 **`SaltedTreeRecordsWin`**, with no probability in it: for a knowledge-sound guest, every salt,
 number of nodes and output whose root's node count is below the number of nodes and below

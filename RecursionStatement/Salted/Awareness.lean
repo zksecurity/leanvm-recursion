@@ -43,8 +43,8 @@ queries with their answers (`presetLoggedExperiment`, through `withTranscript`):
 
 **With advice** (`SaltedChainEventsAdvice`, `SaltedChainAwarenessAdvice`), in the experiment whose
 second stage holds `S` bits computed from all of `π` (`adviceLoggedExperiment`): at most
-`zeroTestBound proofError S e + 6e²·2^-256 + 2e²·2^-508` for `6(S + 512)e + e ≤ 2^590`, the proof
-game's bound with `20` for its `14` and `4` for its `2`. The transfer of Coretti, Dodis and Guo (`AdviceTransfer`) at `γ = 2^-256` makes it of the
+`zeroTestBound proofError S e + 6e²·2^-256 + 2e²·2^-508` for `6(S + 512)e + e ≤ 2^590`, the
+zero-testing bound at the proof density with `20` for its `14` and `4` for its `2`. The transfer of Coretti, Dodis and Guo (`AdviceTransfer`) at `γ = 2^-256` makes it of the
 preset bound at `P₀ = 6(S + 512)e` (`ChainBoundsWithinAdvice`).
 
 So for an ideal permutation a prover that lists the keyed inputs it hashed after the salt was
@@ -262,8 +262,8 @@ noncomputable def adviceLoggedExperiment (G : SaltedGuest) {S : ℕ}
   pure (salt, (z.1, v), z.2)
 
 /-- **The bound of awareness with advice** at `S` bits of advice and `e` calls of `π`: the
-hypothesis's bound at the proof game, `zeroTestBound proofError S e`, and `6e²·2^-256 + 2e²·2^-508`.
--/
+zero-testing bound at the proof density, `zeroTestBound proofError S e`, and
+`6e²·2^-256 + 2e²·2^-508`. -/
 noncomputable def chainAdviceBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
   zeroTestBound proofError S e + 6 * e ^ 2 * 2⁻¹ ^ 256 + 2 * e ^ 2 * 2⁻¹ ^ 508
 

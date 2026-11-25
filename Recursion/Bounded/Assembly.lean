@@ -1,8 +1,8 @@
 /-
   Recursion.Bounded.Assembly
 
-  The event of the end statement within the four games, each within twice its ideal advantage,
-  and the four bounds summed.
+  The event of the end statement within the four games, each within twice its ideal bound, and the
+  four bounds summed.
 -/
 
 import Recursion.Bounded.Average
@@ -17,19 +17,25 @@ import Recursion.Bounded.HalvesBound
 reduction's time `reductionTime` divided by `c`, the most calls and evaluations of checking together
 on every run of the ideal adversary that runs the reduction (`average_le_idealAdvantage`).
 
-**`event_le_exact`**: for a correct guest, at a call price `c ≥ 1`, under the hypotheses on Keccak
-for the four games, for an adversary of at most `2^63` bits, a work of at most `2^117` and fewer
-than `2^64 - 2` proofs, the event of the end statement has probability at most
-`4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + E) work`, with `E` the
-bits the reduction adds at the preparation's program and the aggregation extractor, at most `2^47`.
-On the event one of the four games is won by the checked output of the reduction at that game's
-part of the records (`event_wins`); each game is won with probability at most the advantage against
-Keccak-f[1600] at the reduction's time and bits, at most `2^64`, so at most twice the average
-advantage and `2^-200` (the hypothesis), so at most twice the ideal advantage of its local game and
-`2^-200` (`average_le_idealAdvantage`); the four ideal bounds (`idealAdvantage_collision_le`,
-`idealAdvantage_challenge_le`) sum to the bound, the reductions' extra bits (at most `440`) and the
-four `2^-200` absorbed by the gap between the errors of batching and membership and `2^-177`, at a
-work of at least one (`bounds_sum_le`).
+**`event_le_exact`**: for a correct guest whose seed takes at most `2^21` evaluations, at a call
+price `c ≥ 1`, under the hypotheses on Keccak for the collision, batching and membership games and
+on Keccak-f's halves for the proof-challenge game, for an adversary of at most `2^63` bits, a work
+of at most `2^117` and fewer than `2^64 - 2` proofs, the event of the end statement has probability
+at most `4 · work · (2^-128 + 2^-177) + 320 · birthday work + 2^48 · storedData (A.bits + E) work`,
+with `E` the bits the reduction adds at the preparation's program and the aggregation extractor, at
+most `2^47`. On the event one of the four games is won by the checked output of the reduction at
+that game's part of the records (`event_wins`). Each of the three games against Keccak-f[1600] is
+won with probability at most the advantage at the reduction's time and bits, at most `2^64`, so at
+most twice the average advantage and `2^-200` (the hypothesis), so at most twice the ideal advantage
+of its local game and `2^-200` (`average_le_idealAdvantage`, `idealAdvantage_collision_le`,
+`idealAdvantage_challenge_le`). The proof-challenge game over Keccak's halves is won with
+probability at most twice the average advantage over pairs and `2^-200`, so at most twice the bound
+against the reduction's bits stored about a pair at `Q = 2 (time' - c · seedEvaluations G) / c`
+half queries (`halvesGame_le`); with `Q + 4k ≤ 2 · work` (`halfQueries_le`) its term is at most
+`4 · work · 2^-128 + 256 · birthday work + 2^47 · storedData (A.bits + E) work + work · 2^-190`
+(`halvesTerm_le`). The four bounds sum to the exact bound, the reductions' extra bits (at most
+`440`), the proof game's last term and the three `2^-200` absorbed by the gap between the errors of
+batching and membership and `2^-177`, at a work of at least one (`bounds_sum_le`).
 
 **The rounding** (`exact_le_line`): at `32 ≤ c`, `1 ≤ proofs`, at most `2^21` evaluations of the
 seed and within the range hypothesis, the exact bound is at most
@@ -44,7 +50,8 @@ coefficient of `time / c` in the exact bound is about `4 · (c + 18) / (c + 1)`,
 
 **The figures** (`figures_work_le`): at `c = 2^12` and `time = 2^12 · 2^60`, with at most `1300`
 proofs and a size of at most `2^50`, `(2^12 + 1) · work ≤ 2^73`, so the exact bound is at most
-`2^-65` (`exact_le_figures`).
+`2^-65` (`exact_le_figures`). Both roundings go through `exact_le_work`: at a work of at most
+`2^100` and at most `2^64 - 512` bits, the exact bound is at most `(2^12 + 1) · work · 2^-138`.
 -/
 
 namespace Recursion.Bounded

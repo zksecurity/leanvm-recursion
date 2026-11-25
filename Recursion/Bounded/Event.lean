@@ -91,7 +91,7 @@ theorem won_keccak (G : SaltedGuest) (salt : Salt) (records : Records) :
         WinsBatching G salt records.batchings) ∧
       ((membershipGameFor G).Wins keccakF salt records.matrices ↔
         WinsMembership G salt records.matrices) := by
-  obtain ⟨h1, h2, h3, -⟩ := saltedGamesWithAnswersAtKeccak G salt records
+  obtain ⟨h1, h2, h3⟩ := saltedGamesWithAnswersAtKeccak G salt records
   exact ⟨h1, h2, h3⟩
 
 /-! ## The seed's evaluations -/

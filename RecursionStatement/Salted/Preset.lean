@@ -3,7 +3,7 @@
 
   The local games of the salted leanVM against an ideal permutation of which the adversary has fixed
   a list of edges in advance: the experiment, the simulation of the list without it, the bounds of
-  four games, and their comparison with the hypothesis of salted aggregation's soundness.
+  three games, and their comparison with the hypothesis of salted aggregation's soundness.
 -/
 
 module
@@ -37,8 +37,9 @@ runs `B`, answers a forward query at an input of `E₀` and an inverse query at 
 the list, and asks every other query of `π` or `π⁻¹` (`presetAnswers`). It makes at most as many
 queries as `B`.
 
-**Lemma S1** (`PresetEdgesSimulated`): for the check of each of the collision, batching,
-membership and proof games, an event of the salt, the records and the check's answers that asks the
+**Lemma S1** (`PresetEdgesSimulated`): for the check of each of the collision, batching and
+membership games and of the proof records (`proofCheck`), an event of the salt, the records and the
+check's answers that asks the
 records to have at most `w` evaluations has in the preset experiment at most its probability in the
 experiment without preset edges (`saltedExperiment`) for the simulation of the list, over a uniform
 salt (`simulatedExperiment`), plus `presetBadBound P₀ e`:
@@ -57,21 +58,21 @@ input in the seed's root set, a fresh forward answer whose capacity is that of a
 input in use or of the query itself, a fresh inverse answer of capacity zero or of an answer in use,
 and a fresh answer that is a preset point.
 
-**The four bounds** (`SaltedLocalGamesPreset`): for such an adversary, the preset experiment's
+**The three bounds** (`SaltedLocalGamesPreset`): for such an adversary, the preset experiment's
 probability of each game is at most its bound without advice at `e` (`idealCollisionBound`,
 `idealZeroTestBound` at the game's density) plus `presetBadBound P₀ e`.
 
 **The comparison with the hypothesis** (`PresetBoundsWithinHypothesis`): for every bit length `S`
-and `e` with `(S + 512)·e ≤ 2^990`, at `P₀ = 6(S + 512)e`, twice the collision bound of the four
+and `e` with `(S + 512)·e ≤ 2^990`, at `P₀ = 6(S + 512)e`, twice the collision bound of the three
 bounds, plus `2·2^-256`, is at most `collisionBound S e`, and for every density `δ`, twice the
 zero-testing bound, plus `2·2^-256`, is at most `zeroTestBound δ S e`, the hypothesis's bounds. The
 transfer theorem of Coretti, Dodis and Guo (CRYPTO 2018, Theorem 1, part 2; `AdviceTransfer` in
 `RecursionStatement/Advice.lean`: a game `ε'`-secure with `P ≥ 6(S + 2 log₂ γ⁻¹)·T` preset edges,
 `T` the queries of the second stage and the challenger together, is `(2ε' + 2γ)`-secure against
-`S` bits of advice), at `γ = 2^-256` and `T = e`, makes of the four bounds, for
+`S` bits of advice), at `γ = 2^-256` and `T = e`, makes of the three bounds, for
 `6(S + 512)e + e ≤ 2^590`, bounds against `S` bits of advice computed from the whole permutation
 before the salt is drawn; with this comparison they are within the hypothesis's at the collision,
-batching, membership and proof games (`SaltedLocalGamesAdvice` in
+batching and membership games (`SaltedLocalGamesAdvice` in
 `RecursionStatement/Salted/Advice.lean`).
 -/
 
@@ -146,8 +147,8 @@ noncomputable def presetBadBound (P₀ e : ℝ≥0∞) : ℝ≥0∞ :=
 /-- **Lemma S1: the list is simulated up to the bad event.** For every salted guest, consistent
 list `E₀` of at most `P₀` edges, adversary whose calls of `π` and `π⁻¹` and the evaluations of
 checking its records are together at most `e` on every run, on every salt and seed, and `w`, with
-`P₀ + e ≤ 2^590`, for the check of the collision, batching, membership or
-proof game and every event of the salt, the records and the check's answers, the records have at
+`P₀ + e ≤ 2^590`, for the check of the collision, batching or membership game or of the proof
+records and every event of the salt, the records and the check's answers, the records have at
 most `w` evaluations and the event holds in the preset experiment with probability at most the same
 in the experiment without preset edges for the simulation of the list, over a uniform salt, plus
 `presetBadBound P₀ e`. -/
@@ -165,16 +166,15 @@ def PresetEdgesSimulated : Prop :=
           z.2.1.1.evaluations G ≤ w ∧ ev z.1 z.2.1.1 z.2.1.2.2] +
         presetBadBound P₀ (e : ℝ≥0∞)
 
-/-! ## The four bounds -/
+/-! ## The three bounds -/
 
-/-- **Four local games from preset edges**: for every salted guest, consistent list `E₀` of at
+/-- **Three local games from preset edges**: for every salted guest, consistent list `E₀` of at
 most `P₀` edges, adversary whose calls of `π` and `π⁻¹` and the evaluations of checking its
 records are together at most `e` on every run, on every salt and seed, and `w`, with
 `P₀ + e ≤ 2^590`, the records have at most `w` evaluations and win the
 collision game with probability at most `idealCollisionBound e + presetBadBound P₀ e`, the batching
-game at most `idealZeroTestBound batchingError e + presetBadBound P₀ e`, the membership game at
-most `idealZeroTestBound membershipError e + presetBadBound P₀ e`, and the game of a proof's
-challenge groups at most `idealZeroTestBound proofError e + presetBadBound P₀ e`. -/
+game at most `idealZeroTestBound batchingError e + presetBadBound P₀ e` and the membership game at
+most `idealZeroTestBound membershipError e + presetBadBound P₀ e`. -/
 def SaltedLocalGamesPreset : Prop :=
   ∀ (G : SaltedGuest) (E₀ : Common.PermutationEdges KeccakState) (P₀ : ℕ),
     Common.IsPartialPerm E₀ → E₀.length ≤ P₀ →
@@ -192,11 +192,7 @@ def SaltedLocalGamesPreset : Prop :=
         Pr{let z ← presetExperiment G E₀ B w (matrixCheck G)}[
           z.2.1.evaluations G ≤ w ∧
             WinsMembershipWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.matrices] ≤
-          idealZeroTestBound membershipError e + presetBadBound P₀ e ∧
-        Pr{let z ← presetExperiment G E₀ B w (proofCheck G)}[
-          z.2.1.evaluations G ≤ w ∧
-            WinsProofWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.proofs] ≤
-          idealZeroTestBound proofError e + presetBadBound P₀ e
+          idealZeroTestBound membershipError e + presetBadBound P₀ e
 
 /-! ## The comparison with the hypothesis -/
 
@@ -210,8 +206,8 @@ The transfer theorem of Coretti, Dodis and Guo (CRYPTO 2018, Theorem 1, part 2; 
 at `γ = 2^-256` takes a bound `ε'` from `⌈6(S + 2 log₂ γ⁻¹)·e⌉ = 6(S + 512)e` preset edges to the
 bound `2ε' + 2γ` against `S` bits of advice. With `SaltedLocalGamesPreset` and this comparison it
 gives, for `6(S + 512)e + e ≤ 2^590`, the hypothesis of salted aggregation's soundness at the
-collision, batching, membership and proof games for an ideal permutation against `S` bits of
-advice (`SaltedLocalGamesAdvice`), every game of that hypothesis. -/
+collision, batching and membership games for an ideal permutation against `S` bits of advice
+(`SaltedLocalGamesAdvice`). -/
 def PresetBoundsWithinHypothesis : Prop :=
   ∀ (S e : ℕ), (S + 512) * e ≤ 2 ^ 990 →
     2 * (idealCollisionBound (e : ℝ≥0∞) +

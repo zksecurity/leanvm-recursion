@@ -3,7 +3,7 @@
 
   The local games of the salted leanVM against an ideal permutation of which the adversary holds
   `S` bits of advice: the experiment, and the bounds of the hypothesis of salted aggregation's
-  soundness at the collision, batching, membership and proof games.
+  soundness at the collision, batching and membership games.
 -/
 
 module
@@ -35,9 +35,9 @@ check:
 evaluations of checking its records are together at most `e` on every run, on every advice, salt
 and seed (`QueryCostThenAtMost`), and `6(S + 512)e + e ≤ 2^590`, the records
 have at most `w` evaluations and win the collision game with probability at most
-`collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
-game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
-`zeroTestBound proofError S e`. These bound each local game's ideal advantage
+`collisionBound S e`, the batching game at most `zeroTestBound batchingError S e` and the
+membership game at most `zeroTestBound membershipError S e`. These bound each local game's ideal
+advantage
 (`LocalGame.idealAdvantage`) in the proof of the end theorem.
 -/
 
@@ -73,18 +73,17 @@ noncomputable def adviceExperiment (G : SaltedGuest) {S : ℕ}
   let v ← simulateQ (keccakCallsOverPermutation π) (checkWithin G w (check salt) r)
   pure (salt, r, v)
 
-/-! ## The four games with advice -/
+/-! ## Three games with advice -/
 
-/-- **Four local games with advice: the hypothesis of salted aggregation's soundness at these
+/-- **Three local games with advice: the hypothesis of salted aggregation's soundness at these
 games, for an ideal permutation against advice.** For every salted guest, number of bits `S`,
 first stage `f` (any function of the permutation into `S` bits), second stage `A` whose calls of
 `π` and `π⁻¹` and the evaluations of checking its records are together at most `e` on every run,
 on every advice, salt and seed, and `w`, with `6(S + 512)e + e ≤ 2^590`, the records have at most
 `w` evaluations and win the collision game with probability
-at most `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the
-membership game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge
-groups at most `zeroTestBound proofError S e`. The advice is counted in bits and the effort in
-calls of `π` and `π⁻¹`, of the second stage and of checking its records together. -/
+at most `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e` and the
+membership game at most `zeroTestBound membershipError S e`. The advice is counted in bits and the
+effort in calls of `π` and `π⁻¹`, of the second stage and of checking its records together. -/
 def SaltedLocalGamesAdvice : Prop :=
   ∀ (G : SaltedGuest) (S : ℕ) (f : Equiv.Perm KeccakState → BitVec S)
     (A : BitVec S → Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (e : ℕ),
@@ -101,11 +100,7 @@ def SaltedLocalGamesAdvice : Prop :=
         Pr{let z ← adviceExperiment G f A w (matrixCheck G)}[
           z.2.1.evaluations G ≤ w ∧
             WinsMembershipWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.matrices] ≤
-          zeroTestBound membershipError S e ∧
-        Pr{let z ← adviceExperiment G f A w (proofCheck G)}[
-          z.2.1.evaluations G ≤ w ∧
-            WinsProofWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.proofs] ≤
-          zeroTestBound proofError S e
+          zeroTestBound membershipError S e
 
 end
 end Recursion.Salted

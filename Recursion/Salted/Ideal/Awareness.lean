@@ -6,6 +6,7 @@
 -/
 
 import Recursion.Salted.Ideal.Rpm
+import Recursion.Salted.Ideal.Proof
 import Recursion.Rpm.Core
 
 /-!

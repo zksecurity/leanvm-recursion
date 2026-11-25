@@ -1,7 +1,7 @@
 /-
   Recursion.Salted.Preset.Final
 
-  The end statements of `RecursionStatement.Salted.Preset`, proved: lemma S1 and the four local
+  The end statements of `RecursionStatement.Salted.Preset`, proved: lemma S1 and the three local
   games from preset edges.
 -/
 
@@ -9,9 +9,9 @@ import Recursion.Salted.Preset.Arith
 import Recursion.Salted.Ideal.Rpm
 
 /-!
-# Lemma S1 and the four games from preset edges
+# Lemma S1 and the three games from preset edges
 
-**`presetEdgesSimulated`** (lemma S1): for a check of the four games' shape, an event of the
+**`presetEdgesSimulated`** (lemma S1): for a check of the four checks' shape, an event of the
 preset experiment is at most the event or meeting the list in
 the run without preset edges of the simulation of the list (`presetExperiment_le`), whose output is
 the salted experiment's (`simulatedRun_map`); meeting the list has probability at most the sum of
@@ -21,8 +21,7 @@ the salted experiment's (`simulatedRun_map`); meeting the list has probability a
 `π⁻¹` as the adversary on every run, with the same records (`then_presetSimulator`), so for each
 salt the salted experiment of the
 simulation is bounded by the game's end statement without advice (`saltedCollisionRpm`,
-`saltedBatchingRpm`, `saltedMembershipRpm`, `saltedProofRpm`), and lemma S1 adds
-`presetBadBound`.
+`saltedBatchingRpm`, `saltedMembershipRpm`), and lemma S1 adds `presetBadBound`.
 -/
 
 namespace Recursion.Salted
@@ -103,7 +102,7 @@ theorem prEvent_simulatedExperiment_le (G : SaltedGuest) (E₀ : PermutationEdge
   rw [bind_pure_comp, prEvent_map]
   exact h salt
 
-/-- **Four local games from preset edges.** -/
+/-- **Three local games from preset edges.** -/
 theorem saltedLocalGamesPreset : SaltedLocalGamesPreset := by
   intro G E₀ P₀ hpp hE B e hB w hrange
   have hB' := then_presetSimulator G E₀ hB
@@ -122,8 +121,6 @@ theorem saltedLocalGamesPreset : SaltedLocalGamesPreset := by
     key _ (by simp) (fun salt r ℓ ↦ WinsBatchingWith (lookH ℓ) (lookF ℓ) G salt r.batchings)
       _ fun salt ↦ saltedBatchingRpm G _ e hB' w salt,
     key _ (by simp) (fun salt r ℓ ↦ WinsMembershipWith (lookH ℓ) (lookF ℓ) G salt r.matrices)
-      _ fun salt ↦ saltedMembershipRpm G _ e hB' w salt,
-    key _ (by simp) (fun salt r ℓ ↦ WinsProofWith (lookH ℓ) (lookF ℓ) G salt r.proofs)
-      _ fun salt ↦ saltedProofRpm G _ e hB' w salt⟩
+      _ fun salt ↦ saltedMembershipRpm G _ e hB' w salt⟩
 
 end Recursion.Salted

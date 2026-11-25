@@ -2,7 +2,7 @@
   Recursion.Salted.Advice
 
   The salted local games with advice, proved: the transfer from preset edges to advice applied to
-  the four games from preset edges.
+  the three games from preset edges.
 -/
 
 import Recursion.Advice.Transfer
@@ -10,7 +10,7 @@ import Recursion.Salted.Preset.Final
 import RecursionStatement.Salted.Advice
 
 /-!
-# The four salted games with advice
+# The three salted games with advice
 
 **The game as one computation** (`saltedGame G w check B`): a uniform salt, drawn by coins, then
 the salted program of the second stage `B` on the salt and its seed and of the check within `w`
@@ -24,7 +24,7 @@ against a uniform permutation with advice it is the experiment with advice
 (`adviceRun_saltedGame`).
 
 **The bounds** (`saltedLocalGamesAdvice`): the transfer (`adviceTransfer`) at `γ = 2^-256`,
-`P = 6(S + 512)e` and `q = e`, from the four bounds from preset edges
+`P = 6(S + 512)e` and `q = e`, from the three bounds from preset edges
 (`saltedLocalGamesPreset`), gives twice each bound plus `2·2^-256`, which the comparison
 (`presetBoundsWithinHypothesis`) puts within the hypothesis's bound. The game as one computation
 calls `π` and `π⁻¹` at most `e` times (`cost_saltedGame`): the second stage and the check together,
@@ -80,7 +80,7 @@ theorem cost_liftComp {α : Type} (X : ProbComp α) :
 
 /-- **The game's calls**: at most `e` calls of `π` and `π⁻¹`, for a second stage whose calls and
 the evaluations of checking its records are together at most `e` on every run, on every salt and
-seed, and a check of the four games' shape. -/
+seed, and a check of the four checks' shape. -/
 theorem cost_saltedGame {G : SaltedGuest} {check : Salt → Records → OracleComp KeccakCalls Unit}
     (hshape : CheckShape G check) (w : ℕ)
     {B : Salt × Digest → OracleComp RandomPermutationOracles Records} {e : ℕ}
@@ -192,7 +192,7 @@ theorem ofReal_two_inv_pow : ENNReal.ofReal ((2 : ℝ)⁻¹ ^ 256) = (2 : ℝ≥
   rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_inv_of_pos (by norm_num),
     ENNReal.ofReal_ofNat]
 
-/-- **A game with advice from its bound from preset edges**: for a check of the four games' shape
+/-- **A game with advice from its bound from preset edges**: for a check of the four checks' shape
 and a bound `ε'` of an event in the preset experiment from every consistent list of at most
 `6(S + 512)e` edges and every second stage whose calls and the evaluations of checking its records
 are together at most `e` on every run, the event has probability at most `2ε' + 2·2^-256` in the
@@ -222,7 +222,7 @@ theorem prEvent_adviceExperiment_le {G : SaltedGuest}
     (fun a ↦ ⟨A a, hA a⟩)
   rwa [adviceRun_saltedGame, ofReal_two_inv_pow] at h
 
-/-- **Four local games with advice.** -/
+/-- **Three local games with advice.** -/
 theorem saltedLocalGamesAdvice : SaltedLocalGamesAdvice := by
   intro G S f A e hA w hcond
   have hSe : (S + 512) * e ≤ 2 ^ 990 := by
@@ -234,14 +234,12 @@ theorem saltedLocalGamesAdvice : SaltedLocalGamesAdvice := by
   have hcmp := presetBoundsWithinHypothesis S e hSe
   have hpre := fun E₀ hE₀ hlen B hB ↦
     saltedLocalGamesPreset G E₀ (6 * (S + 512) * e) hE₀ hlen B e hB w hcond
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · exact (prEvent_adviceExperiment_le (checkShape_collision G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).1).trans hcmp.1
   · exact (prEvent_adviceExperiment_le (checkShape_batching G) f A hA w _ _
       fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.1).trans (hcmp.2 _)
   · exact (prEvent_adviceExperiment_le (checkShape_matrix G) f A hA w _ _
-      fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.2.1).trans (hcmp.2 _)
-  · exact (prEvent_adviceExperiment_le (checkShape_proof G) f A hA w _ _
-      fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.2.2).trans (hcmp.2 _)
+      fun E₀ hE₀ hlen B hB ↦ (hpre E₀ hE₀ hlen B hB).2.2).trans (hcmp.2 _)
 
 end Recursion.Salted

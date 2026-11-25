@@ -1,8 +1,7 @@
 /-
   Recursion.Salted.Ideal.Proof
 
-  The salted game of a proof's challenge groups against an ideal permutation: the end statement
-  `SaltedProofRpm`, proved.
+  The proof check against an ideal permutation: its discipline and its weight.
 -/
 
 import Recursion.Salted.Ideal.Transfer
@@ -11,21 +10,17 @@ import Recursion.Salted.Proof.Final
 import Recursion.SecondDigest.Duplex
 
 /-!
-# The proof game against an ideal permutation
+# The proof check against an ideal permutation
 
-`saltedProofRpm` is `saltedExperiment_le` at the proof check (`proofCheck`), with:
+The proof check (`proofCheck`), which the experiments of awareness run, keeps the discipline and
+the weight the transfer of the experiments asks for:
 
 * the check's discipline: the verifier with a second public digest under the keyed answers is its
   seeded verifier with its hash queries answered by computations that only hash
   (`duplexP_simulateQ_hOnly`), so it keeps leanVM's duplex discipline (`duplexVm_verifierComp₂`),
   and so does the check (`duplexVm_proofCheck`);
 * the check's weight, at most the records' evaluations less the seed's hash (`cost_proofCheck'`,
-  from `cost_proofCheck`);
-* the game's event monotone in the answers (`winsProofWith_mono`): the answers under the seed agree
-  on the listed inputs where the game answers them, so the list's table, the read history and the
-  listed roots are the same with more answers (`listedRoots_mono`);
-* the bound on the ordered log of at most `N = e` queries, `N · (2^-128 + 6N/2^256)`
-  (`prob_winsProof_le`), within `idealZeroTestBound proofError N` with the transfer's term.
+  from `cost_proofCheck`).
 -/
 
 namespace Recursion.Salted
@@ -105,87 +100,5 @@ theorem cost_proofCheck' (G : SaltedGuest) (salt : Salt) (r : Records) :
     ((cost_proofCheck G.program seed r.proofs).bind fun _ ↦
       Common.isWeightBound_pure _ _ 0).mono le_rfl)
     (by unfold Records.evaluations seedBlocks; dsimp only; omega)
-
-/-! ## The event grows with the answers -/
-
-/-- **The listed roots with more permutation answers**, along a run that the list's table accepts. -/
-theorem listedRoots_mono {V : SeededVerifier}
-    {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
-    {L : List Bytes} {π : Proof} (hL : listedTable V.prog hash' L = listedTable V.prog hash L)
-    (hF : Extends perm perm') (hl : Accepted V (listedTable V.prog hash L) perm π) :
-    listedRoots V hash' perm' L π = listedRoots V hash perm L π := by
-  unfold listedRoots
-  rw [hL]
-  simp only [Accepted, Rom.verify, bind, Option.bind_eq_some_iff] at hl
-  obtain ⟨seed, hs, h⟩ := hl
-  simp only [runProofWithHash, bind, Option.bind_eq_some_iff] at h
-  obtain ⟨o, ho, h⟩ := h
-  rcases o with _ | r
-  · simp [pure] at h
-  rw [seedRun_mono (fun _ _ h ↦ h) hF hs, hs]
-  simp only
-  rw [runWithHash_mono (fun _ _ h ↦ h) hF _ _ ho, ho]
-
-/-- **The proof game with more answers**: a win stays a win. -/
-theorem winsProofWith_mono {H H' : Bytes → Option Digest} {F F' : KeccakState → Option KeccakState}
-    (hH : Extends H H') (hF : Extends F F') {G : SaltedGuest} {salt : Salt} {r : ProofRecords}
-    (hw : WinsProofWith H F G salt r) : WinsProofWith H' F' G salt r := by
-  obtain ⟨σ, hσ, hall, hcol, p, hp, d, hd, hl, hev⟩ := hw
-  have hans : ∀ x, keyedAnswersWith H G σ x ≠ none →
-      keyedAnswersWith H' G σ x = keyedAnswersWith H G σ x := by
-    intro x hx
-    unfold keyedAnswersWith keyedHashWith at hx ⊢
-    split
-    · rfl
-    · rename_i hxi
-      simp only [hxi, ↓reduceIte] at hx
-      obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 hx
-      rw [hv]
-      exact hH _ _ hv
-  have hagree : ∀ x ∈ ivInput G.program :: r.list,
-      keyedAnswersWith H' G σ x = keyedAnswersWith H G σ x := by
-    intro x hx
-    rcases List.mem_cons.1 hx with rfl | hx
-    · simp [keyedAnswersWith]
-    · exact hans x (hall x hx)
-  have htab := listedTable_congr (prog := G.program) hagree
-  have hsub : ∀ x v, keyedAnswersWith H G σ x = some v → keyedAnswersWith H' G σ x = some v :=
-    fun x v hv ↦ (hans x (by simp [hv])).trans hv
-  refine ⟨σ, seedWith_ext hH hσ, fun x hx ↦ by rw [hans x (hall x hx)]; exact hall x hx, ?_, p, hp,
-    d, statementDigestWith_ext hH hd, ?_, ?_⟩
-  · rintro ⟨x, hx, y, hy, hne, v, h1, h2⟩
-    exact hcol ⟨x, hx, y, hy, hne, v, hagree x hx ▸ h1, hagree y hy ▸ h2⟩
-  · rw [htab]
-    exact accepted_mono (fun _ _ h ↦ h) hF hl
-  · have hhist : listedHistory (SecondDigest.seededSecondDigest G.program
-        ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H' G σ) F' r.list
-          p.2.2 =
-        listedHistory (SecondDigest.seededSecondDigest G.program
-          ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H G σ) F r.list
-            p.2.2 := by
-      unfold listedHistory
-      rw [htab]
-      exact (extractedHistory_mono hF hl).symm
-    have hroots := listedRoots_mono (V := SecondDigest.seededSecondDigest G.program
-      ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) htab hF hl
-    rcases hev with ⟨hacc, rest⟩ | ⟨i, ⟨hacc, o, ho, hq⟩, ⟨rt, hrt, hc⟩⟩
-    · exact Or.inl ⟨accepted_mono hsub hF hacc, by rw [hhist]; exact rest⟩
-    · refine Or.inr ⟨i, ⟨accepted_mono hsub hF hacc, o, by rw [hhist]; exact ho, ?_⟩,
-        ⟨rt, by rw [hroots]; exact hrt, by rw [htab]; exact hc⟩⟩
-      rw [hhist]
-      exact hq
-
-/-! ## The end statement -/
-
-/-- **The game of a proof's challenge groups against an ideal permutation.** -/
-theorem saltedProofRpm : SaltedProofRpm := by
-  intro G B e hB w salt
-  have h := saltedExperiment_le G B e hB w salt (proofCheck G salt) (cost_proofCheck' G salt)
-    (duplexVm_proofCheck G salt)
-    (fun r ℓ ↦ WinsProofWith (lookH ℓ) (lookF ℓ) G salt r.proofs)
-    (fun _ _ _ hH hF hw ↦ winsProofWith_mono hH hF hw)
-    ((e : ℝ≥0∞) * (proofError + ((6 * e : ℕ) : ℝ≥0∞) / 2 ^ 256))
-    (fun A V hAV ↦ prob_winsProof_le G salt (fun a : Records × Unit × Log ↦ a.1.proofs) _ e hAV)
-  exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
 end Recursion.Salted

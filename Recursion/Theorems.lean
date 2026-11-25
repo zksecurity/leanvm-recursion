@@ -82,7 +82,8 @@ verifiers with a second public digest accept only proofs of the accepted shape
 has at most that size (`acceptedProofsWithin`).
 
 The reduction behind the end theorem (`Recursion/Bounded/`): on the event, the oracle reduction's
-checked records win one of the four games against Keccak-f[1600] within the reduction's time
+checked records win one of the four games within the reduction's time, the collision, batching and
+membership games against Keccak-f[1600] and the proof-challenge game over Keccak's halves
 (`event_wins`); every execution leanVM's extractor returns has at most `2^30` steps
 (`extractE_stepCount_le`); the oracle reduction adds at most the guest decoder's bits and `2^46` to
 the adversary's program (`oracleReductionBits_le`); a program's code determines it
@@ -213,7 +214,11 @@ Lean's three.
 whose segment functions are Keccak's segments and whose composition is Keccak-f[1600]
 (`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
 reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
-state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's three.
+state's bits (`Seg.round_injective`) and so bijective. At Keccak's halves a program's run against
+Keccak-f[1600] within its time is its run against the pair, its calls answered by `V ∘ U`
+(`Salted.halvesOutputFor_of_run`), and records that win the proof game win the proof-challenge game
+over the pair (`Salted.winsProofAt_of_winsProof`), a bad group for the certificate's doom being
+one for the doom at Keccak's segments. Their axioms are Lean's three.
 
 **The salted guest** (`saltedGuest`, leanVM's `LeanVM/SaltedGuest/EndDecoder.lean`).
 `saltedGuest_correct` (`SaltedGuest.Correct`): the salted guest is knowledge sound, its decoder
@@ -1680,3 +1685,11 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 /-- info: 'Recursion.KeccakPrice.keccakFProgram_shifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.KeccakPrice.keccakFProgram_shifted
+
+/-- info: 'Recursion.Salted.halvesOutputFor_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.halvesOutputFor_of_run
+
+/-- info: 'Recursion.Salted.winsProofAt_of_winsProof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.winsProofAt_of_winsProof

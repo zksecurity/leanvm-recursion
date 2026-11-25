@@ -1,9 +1,9 @@
 /-
   RecursionStatement.Salted.Comparison
 
-  Games, the four games of a salted guest, the advantage in a game and the hypothesis on Keccak;
-  the four games on a player's whole records and the most an adversary wins each against a
-  uniformly random permutation.
+  Games, three games of a salted guest, the advantage in a game and the hypothesis on Keccak; the
+  three games on a player's whole records and the most an adversary wins each against a uniformly
+  random permutation.
 -/
 
 module
@@ -18,12 +18,13 @@ public import RecursionStatement.QueryCost
 
 **A game** (`Game`) is what a player outputs, read off the result of its run on the machine; when an
 output wins against a function `f` of the Keccak state for a salt; and how many evaluations of `f`
-checking an output takes. **The four games** of a salted guest `G` are the collision game
-(`collisionGameFor G`), the proof-challenge game (`proofChallengeGameFor G`), the batching game
-(`batchingGameFor G`) and the membership game (`membershipGameFor G`). Each outputs its own kind of
-records and is won by the predicate of `RecursionStatement/Salted/Generic.lean` with Keccak-256 the
-sponge over `f` (`spongeAnswers f`) and Keccak-f[1600] `f`; at leanVM's `keccakF1600` these are the
-games of `RecursionStatement/Salted/Games.lean` (`SaltedGamesWithAnswersAtKeccak`).
+checking an output takes. **Three games** of a salted guest `G` are the collision game
+(`collisionGameFor G`), the batching game (`batchingGameFor G`) and the membership game
+(`membershipGameFor G`). Each outputs its own kind of records and is won by the predicate of
+`RecursionStatement/Salted/Generic.lean` with Keccak-256 the sponge over `f` (`spongeAnswers f`)
+and Keccak-f[1600] `f`; at leanVM's `keccakF1600` these are the games of
+`RecursionStatement/Salted/Games.lean` (`SaltedGamesWithAnswersAtKeccak`). The fourth, the
+proof-challenge game, is played over a pair of permutations (`RecursionStatement/Salted/Halves.lean`).
 
 **A program's checked output** for a game (`P.checkedOutputFor G game callPrice f salt time`): the
 program run on the salt and its seed under `f`, its result read as an output of the game, if the
@@ -35,8 +36,8 @@ bits up to `2^64`, the advantage against Keccak-f[1600] is at most twice the ave
 the permutations of the Keccak state, and `2^-200`.
 
 **The local games on a player's whole records** (`LocalGame`, `localGame.WonFor G f salt records`)
-are the four games with one output, `Records`, which has a part for each. The bounds against a
-random permutation are proved for them. **An adversary against a random permutation**
+are the three games with one output, `Records`, which has a part for each of the four games. The
+bounds against a random permutation are proved for them. **An adversary against a random permutation**
 (`IdealAdversary G queries storedBits`) is any function, with its queries counted: it stores
 `storedBits` bits computed from the whole permutation before the salt is drawn; after the salt, on
 those bits, the salt and its seed, it asks queries to the permutation and its inverse and outputs
@@ -84,7 +85,7 @@ def spongeAnswers (f : KeccakState → KeccakState) : Bytes → Option Digest :=
 def stateAnswers (f : KeccakState → KeccakState) : KeccakState → Option KeccakState :=
   fun state ↦ some (f state)
 
-/-! ## The four games -/
+/-! ## Three games -/
 
 /-- **The collision game** of the guest `G`. A player outputs collision records. They win against
 `f` for a salt when, among the salt's string and the strings the records name under the seed, two
@@ -96,21 +97,7 @@ def collisionGameFor (G : SaltedGuest) : Game where
   Wins f salt records := WinsCollisionWith (spongeAnswers f) (stateAnswers f) G salt records
   evaluations records := seedEvaluations G + (records.map CollisionRecord.evaluations).sum
 
-/-- **The proof-challenge game** of the guest `G`. A player outputs a list of hash inputs and
-triples of a statement, a node count and a proof. They win against `f` for a salt when the list has
-no collision under the keyed answers, the verifier with a second public digest accepts a proof with
-the answers the list explains, and a group of its challenges is bad or an unsupported codeword
-passes the queries of a completely listed level (`WinsProofWith`), with Keccak-256 the sponge over
-`f` and Keccak-f[1600] `f`. Checking them takes the seed's evaluations, the keyed hash of every
-listed input, and for each triple its statement's digest with its count and a verifier run on its
-proof (`statementEvaluations`, `proofEvaluations`). -/
-def proofChallengeGameFor (G : SaltedGuest) : Game where
-  Output := ProofRecords
-  Wins f salt records := WinsProofWith (spongeAnswers f) (stateAnswers f) G salt records
-  evaluations records := seedEvaluations G +
-    (records.list.map fun x ↦ keccakBlocks (272 + x.length)).sum +
-    (records.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum
- /-- **The batching game** of the guest `G`. A player outputs batching records, each children, their
+/-- **The batching game** of the guest `G`. A player outputs batching records, each children, their
 node counts and batching hints. They win against `f` for a salt when a record has at most `16`
 children of the bytecode's shape and hints of `log₂ |bytecode|` rounds, and a batching challenge is
 bad in the transcript started at the batching's seed call under the seed (`WinsBatchingWith`), with
@@ -175,13 +162,11 @@ def KeccakAsHardAsRandomFor (G : SaltedGuest) (c : ℕ) (game : Game) : Prop :=
 
 /-! ## The local games on the whole records -/
 
-/-- **The four local games** on a player's whole records (`Records`), one part of the records for
+/-- **The three local games** on a player's whole records (`Records`), one part of the records for
 each. -/
 inductive LocalGame where
   /-- The collision game, on the collision records. -/
   | collision
-  /-- The proof-challenge game, on the proof records. -/
-  | badProofChallenge
   /-- The batching game, on the batching records. -/
   | badBatchingChallenge
   /-- The membership game, on the matrix records. -/
@@ -196,7 +181,6 @@ def LocalGame.WonFor (game : LocalGame) (G : SaltedGuest) (f : KeccakState → K
   let permutation := stateAnswers f
   match game with
   | .collision => WinsCollisionWith hash permutation G salt records.collisions
-  | .badProofChallenge => WinsProofWith hash permutation G salt records.proofs
   | .badBatchingChallenge => WinsBatchingWith hash permutation G salt records.batchings
   | .badMembershipChallenge => WinsMembershipWith hash permutation G salt records.matrices
 

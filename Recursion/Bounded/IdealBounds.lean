@@ -1,7 +1,7 @@
 /-
   Recursion.Bounded.IdealBounds
 
-  The four games' ideal advantages, bounded through the transfer from stored bits.
+  The three local games' ideal advantages, bounded through the transfer from stored bits.
 -/
 
 import Recursion.Bounded.Converse
@@ -25,8 +25,8 @@ probability, the check within `queries` evaluations (`idealAdvantage_le_experime
 **The bounds** (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`): at most `queries`
 queries on every run, those of checking included, and `storedBits` bits, `2 · birthday + storedData`
 for collisions, and
-`2 · (queries · error + 7 · birthday) + storedData` for the three challenge games at their errors
-`proofError`, `batchingError` and `membershipError`.
+`2 · (queries · error + 7 · birthday) + storedData` for the two challenge games at their errors
+`batchingError` and `membershipError`.
 -/
 
 namespace Recursion.Bounded
@@ -194,7 +194,6 @@ theorem idealAdvantage_le_experiment (game : LocalGame) {G : SaltedGuest} {queri
 noncomputable def _root_.Recursion.Salted.LocalGame.experimentBound (S : ℕ) (e : ℝ≥0∞) :
     LocalGame → ℝ≥0∞
   | .collision => collisionBound S e
-  | .badProofChallenge => zeroTestBound proofError S e
   | .badBatchingChallenge => zeroTestBound batchingError S e
   | .badMembershipChallenge => zeroTestBound membershipError S e
 
@@ -209,9 +208,8 @@ theorem idealAdvantage_le_experimentBound (game : LocalGame) (G : SaltedGuest) (
   refine (idealAdvantage_le_experiment game adv).trans ?_
   cases game
   · exact h.1
-  · exact h.2.2.2
   · exact h.2.1
-  · exact h.2.2.1
+  · exact h.2.2
 
 /-- **The transfer's term is within the stored-data term**, at `1 ≤ e` and `(S + 512) e ≤ 2^250`. -/
 theorem adviceBound_le_storedData (S e : ℕ) (h1 : 1 ≤ e) (h2 : (S + 512) * e ≤ 2 ^ 250) :
@@ -251,11 +249,10 @@ theorem idealAdvantage_collision_le (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
         gcongr
     _ = 2 * ((e : ℝ≥0∞) ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508)) + storedData S e := by ring
 
-/-- **The error of a challenge game**: `proofError`, `batchingError`, `membershipError`; nothing
-for collisions. -/
+/-- **The error of a challenge game**: `batchingError`, `membershipError`; nothing for
+collisions. -/
 noncomputable def _root_.Recursion.Salted.LocalGame.error : LocalGame → ℝ≥0∞
   | .collision => 0
-  | .badProofChallenge => proofError
   | .badBatchingChallenge => batchingError
   | .badMembershipChallenge => membershipError
 
@@ -280,7 +277,6 @@ theorem idealAdvantage_challenge_le (game : LocalGame) (G : SaltedGuest) (e S : 
       _ = 2 * (e * δ + 7 * ((e : ℝ≥0∞) ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508))) + storedData S e := by ring
   cases game
   · exact absurd rfl hg
-  · exact key _
   · exact key _
   · exact key _
 

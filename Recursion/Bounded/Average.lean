@@ -13,9 +13,8 @@ import Recursion.Bounded.Code
 
 **A game on the whole records** (`GameOnRecords G game localGame`): a map of the game's outputs into
 records whose evaluations are at most the output's, under which a winning output wins the local
-game. Each of the four games is one (`collisionOnRecords`, `proofChallengeOnRecords`,
-`batchingOnRecords`, `membershipOnRecords`): its output is the records' part for it, the other parts
-empty.
+game. Each of the three games is one (`collisionOnRecords`, `batchingOnRecords`,
+`membershipOnRecords`): its output is the records' part for it, the other parts empty.
 
 **`average_le_idealAdvantage`**: for a game on the whole records, a call price `c ≥ 1`, a time and
 a number of bits, `𝔼[f | game.advantageFor G c f time bits] ≤
@@ -63,16 +62,6 @@ def collisionOnRecords (G : SaltedGuest) : GameOnRecords G (collisionGameFor G) 
   wins _ _ _ h := h
   evaluations_le output := by
     have h := evaluations_parts G (output : List CollisionRecord) ⟨[], []⟩ [] []
-    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
-    exact h.le
-
-/-- **The proof-challenge game on the whole records**: its records the proof part. -/
-def proofChallengeOnRecords (G : SaltedGuest) :
-    GameOnRecords G (proofChallengeGameFor G) .badProofChallenge where
-  lift output := ⟨[], output, [], []⟩
-  wins _ _ _ h := h
-  evaluations_le output := by
-    have h := evaluations_parts G [] (output : ProofRecords) [] []
     simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
     exact h.le
 

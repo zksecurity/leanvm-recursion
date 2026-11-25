@@ -184,21 +184,11 @@ theorem keyedAnswersWith_keccak (G : SaltedGuest) (seed : Digest) :
   simp only [keyedAnswersWith, keyedAnswers, keyedHashWith, keyedHash]
   split <;> rfl
 
-theorem winsProofWith_keccak (G : SaltedGuest) (salt : Salt) (records : ProofRecords) :
-    WinsProofWith keccakAnswers keccakPermAnswers G salt records ↔ WinsProof G salt records := by
-  simp only [WinsProofWith, seedWith_keccak, statementDigestWith_keccak, Option.some.injEq,
-    keyedAnswersWith_keccak, WinsProof]
-  constructor
-  · rintro ⟨_, rfl, -, hc, r, hr, _, rfl, h⟩
-    exact ⟨hc, r, hr, h⟩
-  · rintro ⟨hc, r, hr, h⟩
-    exact ⟨_, rfl, fun x _ ↦ by simp [keyedAnswers], hc, r, hr, _, rfl, h⟩
-
 /-- **The games with answers, at the deployed Keccak, are the games.** -/
 theorem saltedGamesWithAnswersAtKeccak : SaltedGamesWithAnswersAtKeccak :=
   fun G salt r ↦ ⟨winsCollisionWith_keccak G salt r.collisions,
     winsBatchingWith_keccak G salt r.batchings,
-    winsMembershipWith_keccak G salt r.matrices, winsProofWith_keccak G salt r.proofs⟩
+    winsMembershipWith_keccak G salt r.matrices⟩
 
 end
 end Recursion.Salted

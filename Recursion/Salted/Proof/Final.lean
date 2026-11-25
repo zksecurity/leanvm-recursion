@@ -1,8 +1,8 @@
 /-
   Recursion.Salted.Proof.Final
 
-  The game of a proof's challenge groups against two random functions: a win makes the potential
-  on the derived log one, and the potential rises slowly.
+  The events of a proof's challenge groups against two random functions: an event at the answers of
+  a log without a failure makes the potential on the log one.
 -/
 
 module
@@ -13,21 +13,16 @@ public import Recursion.Extractor.Larger
 public import Recursion.Rom.Mono
 
 /-!
-# The proof game against two random functions
+# The events of a proof's challenge groups against two random functions
 
-**`one_le_derivedPot_of_wins`**: if the proof game is won at the answers of a log, the potential on
-the log derived under the seed is one. Read under the seed, the log answers as the salted verifier
-asks (`keyedAnswersWith` is the derived log's hash answers, `lookH_derive_iv`,
-`lookH_derive_keyed`). Without a failure of the derived log its answers are injective, so the list
-`L'` of all its hash inputs has no collision and contains the game's list. The event moves to `L'`
-(`badGroup_larger`, `queryPassOnLargerList`), whose read history is the verifier's history on the
-derived log. There (`one_le_pot_of_event`) a group has a bad end (`badEnd_of_event`); the first one
-leaves the doom from a boundary where it holds (`doom_escape_of_bad`). leanVM's escape inequality at
-any doom (`final_escape`) gives a record of the potential of term at least one, or a group of escape
-one without proof of work, which the doom's group bound excludes.
-
-**`prob_winsProof_le`**: on the final log of a run of at most `N` queries, the game is won with
-probability at most `N · (2^-128 + 6N/2^256)` (`derivedPot_logStepBelow`).
+**`one_le_pot_of_event`**: on a log without a failure, where the verifier with a second public
+digest accepts at the log's answers and a group without an opening has bad challenges or an
+unsupported member or residual passes a query group, on the list of all the log's hash inputs, the
+potential on the log is one. A group has a bad end (`badEnd_of_event`); the first one leaves the
+doom from a boundary where it holds (`doom_escape_of_bad`). leanVM's escape inequality at any doom
+(`final_escape`) gives a record of the potential of term at least one, or a group of escape one
+without proof of work, which the doom's group bound excludes. Awareness's bound reads its proof
+events through it.
 -/
 
 namespace Recursion.Salted
@@ -127,74 +122,6 @@ theorem one_le_pot_of_event (prog : LeanIsaProgram) (input : SecondDigest.Public
     rw [hg₀, he₀, Nat.zero_min, pow_zero, one_mul] at this
     exact absurd this (not_le.2 (pow_lt_one₀ (by simp) (ENNReal.inv_lt_one.mpr (by norm_num))
       (by norm_num)))
-
-/-- **A won proof game makes the potential on the derived log one.** -/
-theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r : ProofRecords)
-    (hw : WinsProofWith (lookH ℓ) (lookF ℓ) G salt r) :
-    1 ≤ derivedPot (digestBytes salt ++ ivInput G.program) (ivInput G.program) ℓ := by
-  obtain ⟨σ, hσ, hall, hcol, ⟨stmt, cnt, π⟩, hmem, d, hd, hl, hev⟩ := hw
-  set s₀ := digestBytes salt ++ ivInput G.program with hs₀
-  set iv := ivInput G.program with hiv
-  have hσ' : lookH ℓ s₀ = some σ := hσ
-  set ℓ' := derive s₀ iv (some σ) ℓ with hℓ'
-  have hpot : derivedPot s₀ iv ℓ = pot anyProofDoom SecondDigest.leanVmSeeds₂ SecondDigest.anyProgram₂ ℓ' := by
-    unfold derivedPot; rw [hσ']
-  rw [hpot]
-  by_cases hf : Fail SecondDigest.leanVmSeeds₂ ℓ'
-  · simp only [pot, hf, ↓reduceIte, le_refl]
-  have hs : ∀ σ x, s₀ ≠ keyedInput σ x := fun σ x ↦ saltString_ne_keyedInput _ salt σ x
-  have hans : keyedAnswersWith (lookH ℓ) G σ = lookH ℓ' := by
-    funext x
-    unfold keyedAnswersWith keyedHashWith
-    split
-    · rename_i hx
-      rw [hx, lookH_derive_iv, hσ']
-    · rename_i hx
-      rw [lookH_derive_keyed hs σ ℓ hx]
-  have hF : lookF ℓ = lookF ℓ' := (lookF_derive _ ℓ).symm
-  simp only [hans, hF] at hall hcol hl hev
-  set input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩
-  set prog := G.program
-  have : (SecondDigest.seededSecondDigest prog input).Facts := SecondDigest.secondDigestFacts prog input
-  set L := r.list
-  set L' := hIns ℓ'
-  have hinj := answersInj_lookH hf
-  have hLL : L ⊆ L' := fun x hx ↦ (mem_hIns_iff' ℓ' x).2 (hall x hx)
-  have hcol' : ¬ Collision prog (lookH ℓ') L' := by
-    rintro ⟨x, -, y, -, hne, v, hx, hy⟩
-    exact hne (hinj x y v hx hy)
-  have hacc : Accepted (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') π := by
-    refine Recursion.Rom.accepted_mono (fun x v h ↦ ?_) (fun _ _ h ↦ h) hl
-    simp only [listedTable, listedAnswers] at h
-    split at h
-    · exact h
-    · cases h
-  have hev' : BadGroup (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π ∨
-      ∃ i, QueryPassAt (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π i := by
-    rcases hev with ⟨-, h, h_e, hpre, hb, hg, hbad⟩ | ⟨i, hQ, hW⟩
-    · obtain ⟨h', h'_e, hpre', -, -, -, hb', hg', -, hbad'⟩ :=
-        badGroup_larger (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
-      exact Or.inl ⟨hacc, h', h'_e, hpre', hb', hg', hbad'⟩
-    · rcases (queryPassOnLargerList (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L L' π i hLL hcol' hl hQ
-        hW).2 with h | h
-      · exact Or.inr ⟨i, h⟩
-      · exact Or.inl h
-  exact one_le_pot_of_event prog input hf hacc hev'
-
-/-- **The proof game against two random functions**: on the final log of a run of at most `N`
-queries, the game is won at the log's answers with probability at most `N · (2^-128 + 6N/2^256)`. -/
-theorem prob_winsProof_le {α : Type} (G : SaltedGuest) (salt : Salt) (records : α → ProofRecords)
-    (Y : OracleComp KeccakCalls α) (N : ℕ) (hY : IsTotalQueryBound Y N) :
-    Pr{let w ← (simulateQ loggedRO Y).run []}[
-      WinsProofWith (lookH w.2) (lookF w.2) G salt (records w.1)] ≤
-      N * ((2 : ℝ≥0∞)⁻¹ ^ 128 + ((6 * N : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  have hb := prEvent_run_loggedRO_le_of_freshStepBelow N
-    (derivedPot_logStepBelow (s₀ := digestBytes salt ++ ivInput G.program) (iv := ivInput G.program)
-      (fun σ x ↦ saltString_ne_keyedInput _ salt σ x) N) Y N hY [] (by simp)
-    (fun a ℓ ↦ WinsProofWith (lookH ℓ) (lookF ℓ) G salt (records a))
-    (fun z _ hw ↦ one_le_derivedPot_of_wins G salt z.2 (records z.1) hw)
-  rw [derivedPot_nil, zero_add] at hb
-  exact hb
 
 end
 end Recursion.Salted
