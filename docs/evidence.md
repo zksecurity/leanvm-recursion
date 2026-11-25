@@ -44,7 +44,7 @@ Two published attacks break the Fiat–Shamir transform for every concrete hash 
 
 - **Keccak-f is one fixed permutation.** The theorems above are about a uniformly random permutation. An average over permutations does not bound the advantage at one particular permutation. The hypotheses assume that at Keccak-f it is at most twice the average.
 - **The doom is fixed.** The hypothesis on the proof-challenge game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
-- **The price of a call.** No lower bound on what Keccak-f costs to compute on the machine is proved. An upper bound is: a program computes it within 13,196 steps (`keccakFProgram_computes`, `keccakFProgram_price`, `Recursion/KeccakPrice/Price.lean`). Read as a statement about all computations, the theorem at a price `c` assumes that Keccak-f is not computed in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)).
+- **The price of a call.** No lower bound on what Keccak-f costs to compute on the machine is proved. One program without tables computes it within 13,196 steps (`keccakFProgram_computes`, `keccakFProgram_price`, `Recursion/KeccakPrice/Price.lean`); a program with tables can take fewer. Read as a statement about all computations, the theorem at a price `c` assumes that no program of at most $2^{64}$ bits computes Keccak-f in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)).
 - **Awareness** is an assumption about provers. It is proved against a random permutation for the records of one game and the list read off queries, not for the extracted tree and the list an adversary outputs.
 
 ## References

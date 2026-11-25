@@ -7,11 +7,11 @@ This project is a Lean 4 proof of the step from one proof to the tree: soundness
 ## The theorem
 
 ```lean
-/-- Keccak-f is at most twice as easy as the average permutation in `game`,
-for programs of the same running time and length, at `c` steps a call. -/
+/-- Keccak-f is at most twice as easy as the average permutation in `game`, up to `2^-200`,
+for programs of the same running time and length of at most `2^64` bits, at `c` steps a call. -/
 def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ,
-    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -20,7 +20,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
     (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) :
+    (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -30,15 +30,15 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
 
 In words: a program that is fixed before the salt is drawn cannot, except with small probability, output a root proof that verifies, together with the list of hash inputs its proofs rely on, such that the extractor fails to find a valid signature for every claim of the root.
 
-- **The adversary** `A` is any program of at most $2^{100}$ bits. It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards.
-- **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 32 on. A program is proved to compute Keccak-f on the same machine within 13,196 steps (`keccakFProgram_price`), so `c` should not be chosen above that. The figures below use `c = 2 ^ 12`.
+- **The adversary** `A` is any program of at most $2^{63}$ bits. It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards. The proof runs it inside a larger program, which has to stay within the $2^{64}$ bits of the hypotheses about Keccak.
+- **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 32 on. Read as a statement about all computations, it assumes that no program of at most $2^{64}$ bits computes Keccak-f on the machine in fewer than `c` steps ([below](#the-property-assumed-of-each-game)). The figures below use `c = 2 ^ 12`.
 - **Its output** is a root statement, a root proof, a list of hash inputs and a data-availability root. `size` bounds the output's size.
 - **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each. `proofs` bounds the number of proofs in that tree.
 - **The event** is that the root proof is accepted (`RootAccepted`), the list covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
 - **The bound** is a number of Keccak evaluations times $2^{-125}$. The adversary's time counts as `time / c` evaluations. The extractor's steps count the same way: $2^{51}$ for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win and the extractor's calls for Keccak-f add $2^{25}$ for each proof and two for each unit of size.
 - **The four hypotheses about Keccak** say, one game each, that Keccak-f is no easier to beat than a random permutation. They are explained [below](#the-assumptions-about-keccak).
 - **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
-- **The two range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
+- **The range hypothesis** `hWork` keeps the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
 
 Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`), from the exact bound:
 
@@ -116,8 +116,8 @@ The first game is about collisions. The other three are about Fiat–Shamir chal
 
 ```lean
 def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ,
-    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 ```
 
 The theorem assumes `KeccakAsHardAsRandom c game` for each of the four games. Its parts are:
@@ -125,12 +125,14 @@ The theorem assumes `KeccakAsHardAsRandom c game` for each of the four games. It
 - **The programs** (`OracleProgram`) are programs of leanVM's cost machine, the machine on which leanVM measures the running time of its own extractor, with one more operation: a program may ask for a permutation `f` at any state, forwards or backwards, and is charged `c` steps for the answer.
 - **The advantage** `game.advantage c f time bits` is the largest probability, over the salt, with which a program of at most `bits` bits wins `game` within `time` steps. Here `f` answers the program's calls and `f` is the permutation in the game's check. The evaluations of the check are charged to the program at `c` steps each, so an output that is expensive to check uses up the program's time.
 - **The average** `𝔼[f | …]` is over all permutations of the 1600-bit state.
+- **The cap** `bits ≤ 2 ^ 64`: the property is for programs of at most $2^{64}$ bits, which is two exabytes of program. On the machine, a table written into a program costs one step to load and one step to look up, whatever its size. So a long program can hold tables that make Keccak-f cheaper to compute. The cap keeps such tables below $2^{64}$ bits.
+- **The slack** `2⁻¹ ^ 200` is for times so small that a game is won only by luck of the permutation. For example, the check of the collision game also hashes a string made from the salt. A program with so little time that it can only output the empty list wins exactly when that string has the all-zero digest. The number of such lucky salts is a small number that varies from one permutation to the next: one on average, and three or more for about 8% of permutations. The factor 2 does not cover this, and the slack does. It is far below every term of the bound.
 
-The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
+The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation plus the slack. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average, up to the slack. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
 
-This is the belief behind every use of Fiat–Shamir with a concrete hash function, that the function has no structure a prover can use, written out as four statements about four fixed tasks. Each is refuted by a program that wins its game more often than twice the proved bound for random permutations.
+This is the belief behind every use of Fiat–Shamir with a concrete hash function, that the function has no structure a prover can use, written out as four statements about four fixed tasks. Each is refuted by a program of at most $2^{64}$ bits that wins its game more often than twice the proved bound for random permutations plus the slack.
 
-Both sides charge `c` steps for a permutation. A program against Keccak-f can also compute the permutation itself and not ask for it. If that took fewer than `c` steps, such a program would get more evaluations out of its time than any program against a random permutation, and the property would fail for this reason alone. A choice of `c` therefore includes the assumption that Keccak-f is not computed on the machine in fewer than `c` steps. No such lower bound is proved. The upper bound of 13,196 steps is.
+Both sides charge `c` steps for a permutation. A program against Keccak-f can also compute the permutation itself and not ask for it. If that took fewer than `c` steps, such a program would get more evaluations out of its time than any program against a random permutation, and the property would fail for this reason alone. Read as a statement about all computations, the theorem at a price `c` therefore assumes that no program of at most $2^{64}$ bits computes Keccak-f on the machine in fewer than `c` steps. Nothing proves a lower bound on that cost. One program without tables, `keccakFProgram`, is proved to compute Keccak-f within 13,196 steps. A program with tables can take fewer. So a price `c` below 13,196 does not make the assumption hold by itself.
 
 ### What is proved and not assumed
 
@@ -190,7 +192,7 @@ The *guest* is leanVM's aggregation program with the salted hashing, the second 
 - **Its decoder is fast**: on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, it runs within $2^{51}$ steps.
 - **Its statements are bounded**: a decoded statement has at most $2^{20}$ signature claims.
 - **Its batching hints are bounded**: at most $\log_2$ of the bytecode's length in rounds.
-- **Its decoder program is bounded**: at most $2^{64}$ bits.
+- **Its decoder program is bounded**: at most $2^{26}$ bits.
 
 The guest lives on the branch [`zks/salted`](https://github.com/mitschabaude-bot/leanVM/tree/zks/salted) of a fork of leanVM, in Rust and in Lean:
 
@@ -204,8 +206,8 @@ The guest lives on the branch [`zks/salted`](https://github.com/mitschabaude-bot
 - A bound for an adversary that knows or influences the salt before it is published.
 - A proof that the Lean model agrees with leanVM's Rust code. For the salted guest the agreement is tested.
 - Completeness, that honest proofs are accepted.
-- Trees with more proofs than `proofs`, and adversaries that are not aware.
-- A lower bound on what Keccak-f costs to compute.
+- Trees with more proofs than `proofs`, adversaries that are not aware, and adversaries of more than $2^{63}$ bits.
+- A lower bound on what Keccak-f costs to compute on the machine, with or without tables.
 - Anything about the signature schemes themselves: the conclusion is that a signature verifies.
 - That a data-availability root has only one matrix. The theorem gives a matrix of codewords under the root.
 
