@@ -27,8 +27,8 @@ public import Statement.Fast.Keccak
   zero state (`keyState_eq_sponge`).
 * `listedInputs L`: the listed inputs of the lengths the inversions read.
 * `claimJobs s`: the bytes of a statement's two claim lists.
-* `rootBlocks seed s acc`: the blocks of the statement's preimage under the seed, the claim lists'
-  digests read off the hashing's accumulator.
+* `rootBlocks seed s n acc`: the blocks of the preimage under the seed of the statement with the
+  node count `n`, the claim lists' digests read off the hashing's accumulator.
 * `preparedOf n st acc root`: the prepared output from the normalized output, the key's state, the
   hashing's accumulator and the root statement's final state.
 -/
@@ -145,27 +145,32 @@ then the statement's claim lists. -/
   | [] => #v[0, 0, 0, 0]
   | p :: _ => p.2
 
-/-- **The blocks of the statement's preimage under the seed**, the digests of the claim lists read
-off the hashing's accumulator, in which the leanSPHINCS list's entry is first and the leanXMSS
-list's second. -/
-@[expose] def rootBlocks (seed : Digest) (s : NodeStatement) (acc : List (Bytes × Digest)) :
+/-- **The blocks of the preimage under the seed of the statement with the node count `n`**, the
+digests of the claim lists read off the hashing's accumulator, in which the leanSPHINCS list's entry
+is first and the leanXMSS list's second. -/
+@[expose] def rootBlocks (seed : Digest) (s : NodeStatement) (n : ℕ) (acc : List (Bytes × Digest)) :
     List (List UInt8) :=
   toBlocks (digestBytes seed ++ digestBytes (headDigest acc.tail) ++ digestBytes (headDigest acc) ++
-    digestBytes s.claims.daDigest ++ deferredBytes s.deferredClaim)
+    digestBytes s.claims.daDigest ++ deferredBytes s.deferredClaim ++ countBytes n)
 
 /-! ## The preparation's plain parts -/
 
-/-- **The normalized output**: the root statement, the root proof and the list. -/
-@[expose] def normOf (r : RawOutput) : NodeStatement × Proof × List Bytes :=
-  (normStatement r.statement, normProof r.proof, normList r.list)
+/-- **A normalized output**: the root statement, the root proof, the list and the root statement's
+node count. -/
+abbrev NormOutput : Type := NodeStatement × Proof × List Bytes × ℕ
+
+/-- **The normalized output**: the root statement, the root proof, the list and the root
+statement's node count. -/
+@[expose] def normOf (r : RawOutput) : NormOutput :=
+  (normStatement r.statement, normProof r.proof, normList r.list, r.nodeCount)
 
 /-- **The hashing's inputs** of a normalized output. -/
-@[expose] def jobsOf (n : NodeStatement × Proof × List Bytes) : List Bytes := hashJobs n.1 n.2.2
+@[expose] def jobsOf (n : NormOutput) : List Bytes := hashJobs n.1 n.2.2.1
 
 /-- **The blocks of the root statement's preimage** of a normalized output. -/
-@[expose] def rootBlocksOf (seed : Digest) (n : NodeStatement × Proof × List Bytes)
-    (acc : List (Bytes × Digest)) : List (List UInt8) :=
-  rootBlocks seed n.1 acc
+@[expose] def rootBlocksOf (seed : Digest) (n : NormOutput) (acc : List (Bytes × Digest)) :
+    List (List UInt8) :=
+  rootBlocks seed n.1 n.2.2.2 acc
 
 /-- A list reversed onto another. -/
 @[expose] def revOnto : List (Bytes × Digest) → List (Bytes × Digest) → List (Bytes × Digest)
@@ -180,15 +185,15 @@ in the order of the list. -/
 
 /-- **The prepared output** from the normalized output, the key's state, the hashing's accumulator
 and the root statement's final state. -/
-@[expose] def preparedOf (n : NodeStatement × Proof × List Bytes) (st : KeccakState)
+@[expose] def preparedOf (n : NormOutput) (st : KeccakState)
     (acc : List (Bytes × Digest)) (rootSt : KeccakState) : PreparedOutput :=
-  (n.1, n.2.1, st, listedOf acc, stateDigest rootSt)
+  (n.1, n.2.2.2, n.2.1, st, listedOf acc, stateDigest rootSt)
 
 /-- The preparation's compiled parts, together. -/
 @[expose] def prepParts (st : KeccakState) (b : List UInt8) (r : RawOutput) (seed : Digest)
-    (n : NodeStatement × Proof × List Bytes) (acc : List (Bytes × Digest)) :
+    (n : NormOutput) (acc : List (Bytes × Digest)) :
     KeccakState × List (List UInt8) × Digest × List (List UInt8) ×
-      (NodeStatement × Proof × List Bytes) × List Bytes × List (List UInt8) × PreparedOutput :=
+      NormOutput × List Bytes × List (List UInt8) × PreparedOutput :=
   (xorBlockArr st b, toBlocks b, stateDigest st, keyBlocks seed, normOf r, jobsOf n,
     rootBlocksOf seed n acc, preparedOf n st acc st)
 

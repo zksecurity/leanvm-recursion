@@ -310,18 +310,24 @@ theorem anyRoundBad_of_badRoundWith {n : ℕ} {f : List E → E} :
 
 /-! ## The accepted run -/
 
-theorem length_childClaimsWith {seed : Digest} :
-    ∀ (children : List Child) {cs : List ChildClaims}, childClaimsWith H seed children = some cs →
-      cs.length = children.length
-  | [], cs, h => by
-    simp only [childClaimsWith, List.mapM_nil, pure, Option.some.injEq] at h
+theorem length_childClaimsWith {seed : Digest} (children : List Child) (counts : List ℕ)
+    {cs : List ChildClaims} (h : childClaimsWith H seed children counts = some cs) :
+    cs.length ≤ children.length := by
+  unfold childClaimsWith at h
+  have hz : (children.zip counts).length ≤ children.length := by
+    rw [List.length_zip]
+    exact Nat.min_le_left _ _
+  refine le_trans (le_of_eq ?_) hz
+  generalize children.zip counts = ps at h
+  induction ps generalizing cs with
+  | nil =>
+    simp only [List.mapM_nil, pure, Option.some.injEq] at h
     subst h
     rfl
-  | child :: children, cs, h => by
-    simp only [childClaimsWith, List.mapM_cons, bind, Option.bind_eq_some_iff, pure,
-      Option.some.injEq] at h
+  | cons p ps ih =>
+    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
     obtain ⟨c, -, cs', hcs', rfl⟩ := h
-    simp [length_childClaimsWith children hcs']
+    simp [ih hcs']
 
 open Classical in
 /-- **A won batching game is an accepted run**: the program that accepts on a bad batching
@@ -339,7 +345,7 @@ theorem accepted_of_winsBatching {G : SaltedGuest} {salt : Salt} {records : List
     Prod.mk.injEq] at hl
   obtain ⟨sp0, hsp0, ⟨lam, sp'⟩, hq, hlam, rfl⟩ := hl
   subst hlam
-  have hlt : cs.length < 17 := by rw [length_childClaimsWith _ hcs]; omega
+  have hlt : cs.length < 17 := by have := length_childClaimsWith _ _ hcs; omega
   have hM : (17 : ℕ) ≤ 2 ^ 64 - 1 := by norm_num
   rw [cellsBeforeChallenge] at hsp0
   obtain ⟨sp1, hc1, hc2⟩ := obsAllWith_append hsp0

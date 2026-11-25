@@ -203,10 +203,11 @@ end Derive
 /-- **The roots the checked proofs can carry**: for records of at most `w` evaluations, the roots
 of every proof of their proof records; none otherwise. -/
 def proofRecordRoots (G : SaltedGuest) (w : ℕ) (a : Records) : List Digest :=
-  if a.evaluations G ≤ w then a.proofs.proofs.flatMap fun p ↦ proofRoots p.2 else []
+  if a.evaluations G ≤ w then a.proofs.proofs.flatMap fun p ↦ proofRoots p.2.2 else []
 
 theorem mem_proofRecordRoots {G : SaltedGuest} {w : ℕ} {a : Records} (hw : a.evaluations G ≤ w)
-    {p : NodeStatement × Proof} (hp : p ∈ a.proofs.proofs) {r : Digest} (hr : r ∈ proofRoots p.2) :
+    {p : NodeStatement × ℕ × Proof} (hp : p ∈ a.proofs.proofs) {r : Digest}
+    (hr : r ∈ proofRoots p.2.2) :
     r ∈ proofRecordRoots G w a := by
   rw [proofRecordRoots, ite_eq_left hw]
   exact List.mem_flatMap.2 ⟨p, hp, hr⟩
@@ -224,14 +225,16 @@ theorem length_proofRecordRoots_le (G : SaltedGuest) (w : ℕ) (a : Records) :
   split
   · rename_i hw
     rw [List.length_flatMap]
-    have h1 : ((a.proofs.proofs.map fun p ↦ (proofRoots p.2).length)).sum ≤
-        (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2)).sum :=
-      List.sum_le_sum fun p _ ↦ (length_proofRoots_le p.2).trans
+    have h1 : ((a.proofs.proofs.map fun p ↦ (proofRoots p.2.2).length)).sum ≤
+        (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2.2)).sum :=
+      List.sum_le_sum fun p _ ↦ (length_proofRoots_le p.2.2).trans
         (leanVmCost_le.trans (by unfold proofEvaluations; omega))
-    have h2 : (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2)).sum =
-        4 * (a.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2).sum := by
+    have h2 :
+        (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2.2)).sum =
+          4 * (a.proofs.proofs.map fun p ↦
+            statementEvaluations p.1 + proofEvaluations p.2.2).sum := by
       rw [List.sum_map_mul_left]
-    have h3 : (a.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2).sum ≤
+    have h3 : (a.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum ≤
         a.evaluations G := by
       unfold Records.evaluations
       dsimp only
@@ -306,18 +309,18 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
   have hFl : ∀ s u, lookF ℓV s = some u → lookF ℓ' s = some u := by
     rw [lookF_derive]
     exact hF
-  have hacc0 : Accepted V answers (lookF ℓV) p.2 := by
+  have hacc0 : Accepted V answers (lookF ℓV) p.2.2 := by
     rcases hev with h | ⟨i, ⟨h, -⟩, -⟩ | h | ⟨i, ⟨h, -⟩, -⟩
     · exact h.1
     · exact h
     · exact h.1
     · exact h
-  have hmid : Accepted V (lookH ℓ') (lookF ℓV) p.2 := accepted_mono hans (fun _ _ h ↦ h) hacc0
-  have hacc : Accepted V (lookH ℓ') (lookF ℓ') p.2 := accepted_mono hans hFl hacc0
+  have hmid : Accepted V (lookH ℓ') (lookF ℓV) p.2.2 := accepted_mono hans (fun _ _ h ↦ h) hacc0
+  have hacc : Accepted V (lookH ℓ') (lookF ℓ') p.2.2 := accepted_mono hans hFl hacc0
   set ℓA' := derive s₀ iv (some σ) ℓA
   have hpre' : ℓA' <+: ℓ' := derive_prefix _ hpre
   have htake : ℓ'.take ℓA'.length = ℓA' := (List.prefix_iff_eq_take.mp hpre').symm
-  have hb : RootsBefore p.2 ℓ' ℓA'.length := by
+  have hb : RootsBefore p.2.2 ℓ' ℓA'.length := by
     intro r hr y hy
     obtain ⟨y₀, hy₀⟩ := mem_drop_derive _ hpre hy
     exact hhit ⟨y₀, r, mem_proofRecordRoots hw hp hr, hy₀⟩
@@ -355,20 +358,20 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     · exact hans x v hx
     · cases hx
   obtain ⟨hl, hhist⟩ := listed_eq₂ (σs := SecondDigest.leanVmSeeds₂) hf hb h₁ h₂ hmid
-  have hhist' : listedHistory V answers (lookF ℓV) (L σ) p.2 =
-      listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 := by
-    have e1 : listedHistory V answers (lookF ℓV) (L σ) p.2 =
+  have hhist' : listedHistory V answers (lookF ℓV) (L σ) p.2.2 =
+      listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 := by
+    have e1 : listedHistory V answers (lookF ℓV) (L σ) p.2.2 =
         extractedHistory (lookH ℓ') (lookF ℓV) (SecondDigest.seedOf₂ prog input)
-          (SecondDigest.programOf₂ prog input) p.2 := hhist
-    have e2 : listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 =
+          (SecondDigest.programOf₂ prog input) p.2.2 := hhist
+    have e2 : listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 =
         extractedHistory (lookH ℓ') (lookF ℓ') (SecondDigest.seedOf₂ prog input)
-          (SecondDigest.programOf₂ prog input) p.2 := by
+          (SecondDigest.programOf₂ prog input) p.2.2 := by
       unfold listedHistory
       rw [listedTable_hIns]
     rw [e1, e2]
     exact extractedHistory_mono hFl hmid
-  have hev' : BadGroup V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 ∨
-      ∃ i, QueryPassAt V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 i := by
+  have hev' : BadGroup V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 ∨
+      ∃ i, QueryPassAt V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 i := by
     rcases hev with ⟨-, hnot⟩ | ⟨i, ⟨-, o, ho, hq⟩, -⟩ | ⟨-, h₁, h₂, hp₂, hb₁, hg, hbad⟩ |
         ⟨i, ⟨-, o, ho, hq⟩, -⟩
     · exact absurd hl hnot

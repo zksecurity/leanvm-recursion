@@ -79,7 +79,12 @@ theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
     simp only [sz] at *
     omega
   have hn1 : (normOf r).1 = o.statement := hs
-  have hn3 : (normOf r).2.2 = o.list := hl
+  have hn3 : (normOf r).2.2.1 = o.list := hl
+  have hn4 : (normOf r).2.2.2 = r.nodeCount := rfl
+  have hcnt : limbCount r.nodeCount ≤ sz r := by
+    have := sz_rawOutput r
+    have : sz r.nodeCount = limbCount r.nodeCount := rfl
+    omega
   have hcl := claims_mul_le_sz o.statement
   have hcells := length_cells o.statement.deferredClaim
   have hlj := listedJobs_le o.list
@@ -99,14 +104,15 @@ theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
   have hjl : (jobsOf (normOf r)).length = (listedInputs o.list).length + 2 := by
     simp [jobsOf, hashJobs, claimJobs, hn3]
   have hpp : preparationPrice r = 250 * sz r + 6000 + 2 * (blockStepPrice + 2) +
-      (41 * sz (normOf r).2.2 + 3201 * ((normOf r).1.claims.xmss.length +
-        (normOf r).1.claims.sphincs.length) + 35) +
+      (41 * sz (normOf r).2.2.1 + 3201 * ((normOf r).1.claims.xmss.length +
+        (normOf r).1.claims.sphincs.length) + 50) +
       ((jobsOf (normOf r)).map jobStepPrice).sum +
-      (1856 * (normOf r).1.deferredClaim.cells.length +
-        (24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
-      ((24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) +
-      (11 * (jobsOf (normOf r)).length + 65) + 200 := rfl
-  rw [hpp, hjobs, hjl, hn1, hn3]
+      (2120 * (normOf r).1.deferredClaim.cells.length +
+        (24 * (normOf r).1.deferredClaim.cells.length + 168) / 136 * 6818 +
+          limbCount (normOf r).2.2.2 + 33500) +
+      ((24 * (normOf r).1.deferredClaim.cells.length + 168) / 136 + 1) * (blockStepPrice + 2) +
+      (11 * (jobsOf (normOf r)).length + 80) + 200 := rfl
+  rw [hpp, hjobs, hjl, hn1, hn3, hn4]
   unfold blockStepPrice
   simp only [sz] at *
   omega
@@ -134,10 +140,10 @@ theorem sz_statement_list_le (v : MachineValue) (o : TreeOutput) (h : decodeValu
   unfold decodeValue instMachineDecodingTreeOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s c p l d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, k, -, π, hπ, L, hL, r, hr, rfl⟩ := h
     have h1 := shrink_statement s st hst
     obtain ⟨rl, rfl, hrl⟩ := raw_list normBytes raw_bytes l L hL
     have h2 : sz L ≤ sz rl := by
@@ -156,7 +162,7 @@ theorem preparationCalls_le (r : RawOutput) (o : TreeOutput)
     12 * preparationCalls r ≤ sz r + 84 := by
   have hsl := sz_statement_list_le _ o ho
   have hn1 : (normOf r).1 = o.statement := hs
-  have hn3 : (normOf r).2.2 = o.list := hl
+  have hn3 : (normOf r).2.2.1 = o.list := hl
   have hcl := claims_mul_le_sz o.statement
   have hcells := length_cells o.statement.deferredClaim
   have hlc := listedCalls_le o.list
@@ -174,7 +180,7 @@ theorem preparationCalls_le (r : RawOutput) (o : TreeOutput)
       64 * o.statement.claims.sphincs.length / 136 + 1 := by
     simp only [jobCalls, length_sphincsListBytes]
   have hpc : preparationCalls r = 2 + ((jobsOf (normOf r)).map jobCalls).sum +
-      ((24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 + 1) := rfl
+      ((24 * (normOf r).1.deferredClaim.cells.length + 168) / 136 + 1) := rfl
   rw [hpc, hjobs, hx, hsp, hn1]
   simp only [sz] at hsl hcl hlc ⊢
   omega
@@ -192,8 +198,8 @@ theorem preparation_continues {P : MachineProgram} {o : ℕ}
     (hk : BodyContinues P callPrice keccakF j (us ++ [encodeValue (preparedOutput seed t)]) out c) :
     ∃ c', BodyContinues P callPrice keccakF o [.closure j us, encodeValue seed, v] out c' ∧
       c' ≤ c + us.length + 2700 * v.size + 300000 + callPrice * (v.size / 12 + 7) := by
-  obtain ⟨r, rfl, hs, hp, hl⟩ := raw_of_decode _ t ht
-  rw [← preparedWith_keccakF seed r t hs hp hl] at hk
+  obtain ⟨r, rfl, hs, hc, hp, hl⟩ := raw_of_decode _ t ht
+  rw [← preparedWith_keccakF seed r t hs hc hp hl] at hk
   obtain ⟨c', hc', hle⟩ := start_continues hP callPrice keccakF seed r (DecodeFixed.fixed _ ht) hk
   have := preparationPrice_le r t ht hs hl
   have hcalls := preparationCalls_le r t ht hs hl

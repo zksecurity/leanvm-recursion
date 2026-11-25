@@ -32,8 +32,8 @@ include hQ
 theorem walkProofs_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
     ys.mapM decodeValue = some tree →
     ∃ r c, RunsBody Q (2 + w) [MachineValue.ofList ys] r c ∧ c ≤ 64 * (ys.length + 1) ∧
-      decodeValue (α := List (NodeStatement × Proof)) r =
-        some (tree.map fun n ↦ (n.statement, n.proof))
+      decodeValue (α := List (NodeStatement × ℕ × Proof)) r =
+        some (tree.map fun n ↦ (n.statement, n.nodeCount, n.proof))
   | [], tree, h => by
     obtain rfl := mapM_nil_inv h
     exact ⟨_, _, RunsBody.intro (hQ 2 _ rfl) (Runs.case (Runs.var rfl) rfl
@@ -41,15 +41,16 @@ theorem walkProofs_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
   | y :: ys, tree, h => by
     obtain ⟨n, tree', hy, hys, rfl⟩ := mapM_cons_inv h
     obtain ⟨r', c', hr', hc', hd'⟩ := walkProofs_runs ys tree' hys
-    obtain ⟨lv, sv, pv, dv, rfl, hs, hp, -⟩ := treeNode_inv hy
+    obtain ⟨lv, sv, nv, pv, dv, rfl, hs, hc, hp, -⟩ := treeNode_inv hy
     refine ⟨_, _, RunsBody.intro (hQ 2 _ rfl) (Runs.case (Runs.var rfl) rfl (Runs.ctor
       (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
-        (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
+        (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+          (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))) RunsList.nil)))
       (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) hr')
         RunsList.nil)))), ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil]
       omega
-    · exact decode_cons (decode_prod hs hp) hd'
+    · exact decode_cons (decode_prod hs (decode_prod hc hp)) hd'
 
 /-- **The batching records' walk.** -/
 theorem walkBatchings_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
@@ -63,7 +64,7 @@ theorem walkBatchings_runs : ∀ (ys : List MachineValue) (tree : List TreeNode)
   | y :: ys, tree, h => by
     obtain ⟨n, tree', hy, hys, rfl⟩ := mapM_cons_inv h
     obtain ⟨r', c', hr', hc', hd'⟩ := walkBatchings_runs ys tree' hys
-    obtain ⟨lv, sv, pv, dv, rfl, -, -, hdv⟩ := treeNode_inv hy
+    obtain ⟨lv, sv, nv, pv, dv, rfl, -, -, -, hdv⟩ := treeNode_inv hy
     rcases option_inv hdv with ⟨rfl, hn⟩ | ⟨ddv, d, rfl, hdd, hn⟩
     · refine ⟨_, _, RunsBody.intro (hQ 3 _ rfl) (Runs.case (Runs.var rfl) rfl
         (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
@@ -72,19 +73,20 @@ theorem walkBatchings_runs : ∀ (ys : List MachineValue) (tree : List TreeNode)
         omega
       · simp only [List.flatMap_cons, nodeBatchings, hn, List.nil_append]
         exact hd'
-    · obtain ⟨sdv, stv, wv, rfl, -, -, hw⟩ := decoded_inv hdd
+    · obtain ⟨sdv, stv, ncv, wv, ccv, rfl, -, -, -, hw, hcc⟩ := decoded_inv hdd
       obtain ⟨cv, xv, spv, mv, hv, rfl, hc, -, hh⟩ := witness_inv hw
       refine ⟨_, _, RunsBody.intro (hQ 3 _ rfl) (Runs.case (Runs.var rfl) rfl
         (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
           (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons
               (Runs.field (Runs.field (Runs.var rfl) rfl) rfl)
-            (RunsList.cons (Runs.field (Runs.field (Runs.var rfl) rfl) rfl) RunsList.nil)))
+            (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+              (RunsList.cons (Runs.field (Runs.field (Runs.var rfl) rfl) rfl) RunsList.nil))))
           (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) hr')
             RunsList.nil))))), ?_, ?_⟩
       · simp only [List.length_cons, List.length_nil]
         omega
       · simp only [List.flatMap_cons, nodeBatchings, hn, List.singleton_append]
-        exact decode_cons (decode_batching hc hh) hd'
+        exact decode_cons (decode_batching hc hcc hh) hd'
 
 /-- **The matrix records' walk.** -/
 theorem walkMatrices_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
@@ -98,7 +100,7 @@ theorem walkMatrices_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
   | y :: ys, tree, h => by
     obtain ⟨n, tree', hy, hys, rfl⟩ := mapM_cons_inv h
     obtain ⟨r', c', hr', hc', hd'⟩ := walkMatrices_runs ys tree' hys
-    obtain ⟨lv, sv, pv, dv, rfl, -, -, hdv⟩ := treeNode_inv hy
+    obtain ⟨lv, sv, nv, pv, dv, rfl, -, -, -, hdv⟩ := treeNode_inv hy
     rcases option_inv hdv with ⟨rfl, hn⟩ | ⟨ddv, d, rfl, hdd, hn⟩
     · refine ⟨_, _, RunsBody.intro (hQ 4 _ rfl) (Runs.case (Runs.var rfl) rfl
         (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
@@ -107,7 +109,7 @@ theorem walkMatrices_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
         omega
       · simp only [List.flatMap_cons, nodeMatrices, hn, List.nil_append]
         exact hd'
-    · obtain ⟨sdv, stv, wv, rfl, -, -, hw⟩ := decoded_inv hdd
+    · obtain ⟨sdv, stv, ncv, wv, ccv, rfl, -, -, -, hw, -⟩ := decoded_inv hdd
       obtain ⟨cv, xv, spv, mv, hv, rfl, -, hm, -⟩ := witness_inv hw
       rcases option_inv hm with ⟨rfl, hmn⟩ | ⟨pv', p, rfl, hp, hmn⟩
       · refine ⟨_, _, RunsBody.intro (hQ 4 _ rfl) (Runs.case (Runs.var rfl) rfl
@@ -139,36 +141,42 @@ theorem nodeCollisions_runs {y acc : MachineValue} {n : TreeNode} {L : List Coll
     (hy : decodeValue y = some n) (hacc : decodeValue (α := List CollisionRecord) acc = some L) :
     ∃ r c, RunsBody Q (5 + w) [y, acc] r c ∧ c ≤ 48 ∧
       decodeValue (α := List CollisionRecord) r = some (nodeCollisionRecords n ++ L) := by
-  obtain ⟨lv, sv, pv, dv, rfl, hs, -, hdv⟩ := treeNode_inv hy
+  obtain ⟨lv, sv, nv, pv, dv, rfl, hs, hsn, -, hdv⟩ := treeNode_inv hy
   rcases option_inv hdv with ⟨rfl, hn⟩ | ⟨ddv, d, rfl, hdd, hn⟩
   · refine ⟨_, _, RunsBody.intro (hQ 5 _ rfl) (Runs.ctor (RunsList.cons
-      (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
+      (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+        (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
       (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl (Runs.var rfl))
         RunsList.nil))), ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil]
       omega
     · simp only [nodeCollisionRecords, hn, List.cons_append, List.nil_append]
-      exact decode_cons (decode_statementRecord hs) hacc
-  · obtain ⟨sdv, stv, wv, rfl, -, hst, hw⟩ := decoded_inv hdd
+      exact decode_cons (decode_statementRecord hs hsn) hacc
+  · obtain ⟨sdv, stv, ncv, wv, ccv, rfl, -, hst, hdn, hw, -⟩ := decoded_inv hdd
     obtain ⟨cv, xv, spv, mv, hv, rfl, -, hm, -⟩ := witness_inv hw
     rcases option_inv hm with ⟨rfl, hmn⟩ | ⟨pv', p, rfl, hp, hmn⟩
     · refine ⟨_, _, RunsBody.intro (hQ 5 _ rfl) (Runs.ctor (RunsList.cons
-        (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
+        (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+          (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
         (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
           (Runs.ctor (RunsList.cons
-            (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
+            (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+              (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
             (RunsList.cons (Runs.case (Runs.field (Runs.field (Runs.var rfl) rfl) rfl) rfl
               (Runs.var rfl)) RunsList.nil)))) RunsList.nil))), ?_, ?_⟩
       · simp only [List.length_cons, List.length_nil]
         omega
       · simp only [nodeCollisionRecords, hn, hmn, List.cons_append, List.nil_append]
-        exact decode_cons (decode_statementRecord hs) (decode_cons (decode_statementRecord hst) hacc)
+        exact decode_cons (decode_statementRecord hs hsn)
+          (decode_cons (decode_statementRecord hst hdn) hacc)
     · obtain ⟨clv, matv, rfl, hcl, -⟩ := prod_inv hp
       refine ⟨_, _, RunsBody.intro (hQ 5 _ rfl) (Runs.ctor (RunsList.cons
-        (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
+        (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+          (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
         (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
           (Runs.ctor (RunsList.cons
-            (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
+            (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+              (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)))
             (RunsList.cons (Runs.case (Runs.field (Runs.field (Runs.var rfl) rfl) rfl) rfl
               (Runs.ctor (RunsList.cons
                 (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil))
@@ -178,8 +186,8 @@ theorem nodeCollisions_runs {y acc : MachineValue} {n : TreeNode} {L : List Coll
         omega
       · obtain ⟨c, m⟩ := p
         simp only [nodeCollisionRecords, hn, hmn, List.cons_append, List.nil_append]
-        exact decode_cons (decode_statementRecord hs) (decode_cons (decode_statementRecord hst)
-          (decode_cons (decode_daClaimRecord hcl) hacc))
+        exact decode_cons (decode_statementRecord hs hsn) (decode_cons
+          (decode_statementRecord hst hdn) (decode_cons (decode_daClaimRecord hcl) hacc))
 
 /-- **The collision records' walk.** -/
 theorem walkCollisions_runs : ∀ (ys : List MachineValue) (tree : List TreeNode),
@@ -217,7 +225,7 @@ theorem writer_runs {vA vT : MachineValue} {o : TreeOutput} {tree : List TreeNod
     (hA : decodeValue vA = some o) (hT : decodeValue (α := List TreeNode) vT = some tree) :
     ∃ r c, RunsBody Q (0 + w) [vA, vT] r c ∧ c ≤ 64 * 5 * (tree.length + 1) + 64 ∧
       decodeValue (α := Records) r = some (treeRecords o tree) := by
-  obtain ⟨sv, pv, lv, rv, rfl, hl, hr⟩ := treeOutput_inv hA
+  obtain ⟨sv, nv, pv, lv, rv, rfl, hl, hr⟩ := treeOutput_inv hA
   obtain ⟨ys, rfl, hys⟩ := list_inv hT
   have hlen := mapM_length ys tree hys
   obtain ⟨r1, c1, h1, hc1, hd1⟩ := walkCollisions_runs hQ ys tree hys

@@ -17,13 +17,17 @@ pp.unicode.fun = true
 # theorem at any doom (`Compile/Rom/Final.lean`), with range checks up to the largest memory size in
 # the guest's compiler (`Guest/Expand.lean`), and with the salted guest: the salted hashing
 # (`Salted/`), the verifier with a second public digest (`SecondDigest/`), the salted aggregation
-# program and its correctness (`SaltedGuest/`, `SaltedGuest/EndCorrect.lean`).
+# program and its correctness (`SaltedGuest/`, `SaltedGuest/EndCorrect.lean`), and with a node
+# count in the salted statement: the count in the statement's digest, one more than the sum of the
+# children's counts, each positive and below `2^60`, so that a child's count is below its parent's
+# and a tree whose first nodes, as many as its root's count, have held counts has at most its
+# root's count of nodes (`Salted/Node.lean`).
 # It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
 # checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "090f23e216cbe23b81ed4b4f7ae92b08da5bc3d2"
+rev = "c4d412b09de9c62609677cd1ff2549247db52179"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.

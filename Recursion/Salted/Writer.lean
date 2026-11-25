@@ -106,32 +106,36 @@ theorem prod_inv {β γ : Type} [MachineDecoding β] [MachineDecoding γ] {v : M
   · simp at h
 
 theorem treeNode_inv {v : MachineValue} {n : TreeNode} (h : decodeValue v = some n) :
-    ∃ lv sv pv dv, v = .constructor 0 [lv, sv, pv, dv] ∧
+    ∃ lv sv nv pv dv, v = .constructor 0 [lv, sv, nv, pv, dv] ∧
       decodeValue (α := NodeStatement) sv = some n.statement ∧
+      decodeValue (α := ℕ) nv = some n.nodeCount ∧
       decodeValue (α := Proof) pv = some n.proof ∧
-      decodeValue (α := Option SeedStatementAndWitness) dv = some n.decoding := by
+      decodeValue (α := Option SaltedDecoding) dv = some n.decoding := by
   unfold decodeValue at h
   unfold instMachineDecodingTreeNode at h
   dsimp only at h
   split at h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨l, -, s, hs, p, hp, d, hd, rfl⟩ := h
-    exact ⟨_, _, _, _, rfl, hs, hp, hd⟩
+    obtain ⟨l, -, s, hs, c, hc, p, hp, d, hd, rfl⟩ := h
+    exact ⟨_, _, _, _, _, rfl, hs, hc, hp, hd⟩
   · simp at h
 
-theorem decoded_inv {v : MachineValue} {d : SeedStatementAndWitness} (h : decodeValue v = some d) :
-    ∃ sdv stv wv, v = .constructor 0 [sdv, stv, wv] ∧ decodeValue (α := Digest) sdv = some d.seed ∧
+theorem decoded_inv {v : MachineValue} {d : SaltedDecoding} (h : decodeValue v = some d) :
+    ∃ sdv stv nv wv cv, v = .constructor 0 [sdv, stv, nv, wv, cv] ∧
+      decodeValue (α := Digest) sdv = some d.seed ∧
       decodeValue (α := NodeStatement) stv = some d.statement ∧
-      decodeValue (α := NodeWitness) wv = some d.witness := by
+      decodeValue (α := ℕ) nv = some d.nodeCount ∧
+      decodeValue (α := NodeWitness) wv = some d.witness ∧
+      decodeValue (α := List ℕ) cv = some d.childCounts := by
   unfold decodeValue at h
-  unfold instMachineDecodingSeedStatementAndWitness at h
+  unfold instMachineDecodingSaltedDecoding at h
   dsimp only at h
   split at h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨s, hs, t, ht, x, hx, rfl⟩ := h
-    exact ⟨_, _, _, rfl, hs, ht, hx⟩
+    obtain ⟨s, hs, t, ht, n, hn, x, hx, c, hc, rfl⟩ := h
+    exact ⟨_, _, _, _, _, rfl, hs, ht, hn, hx, hc⟩
   · simp at h
 
 theorem witness_inv {v : MachineValue} {w : NodeWitness} (h : decodeValue v = some w) :
@@ -162,7 +166,7 @@ theorem daClaim_inv {v : MachineValue} {c : DaClaim} (h : decodeValue v = some c
   · simp at h
 
 theorem treeOutput_inv {v : MachineValue} {o : TreeOutput} (h : decodeValue v = some o) :
-    ∃ sv pv lv rv, v = .constructor 0 [sv, pv, lv, rv] ∧
+    ∃ sv nv pv lv rv, v = .constructor 0 [sv, nv, pv, lv, rv] ∧
       decodeValue (α := List Bytes) lv = some o.list ∧
       decodeValue (α := Option Digest) rv = some o.daRoot := by
   unfold decodeValue at h
@@ -171,8 +175,8 @@ theorem treeOutput_inv {v : MachineValue} {o : TreeOutput} (h : decodeValue v = 
   split at h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨s, -, p, -, l, hl, r, hr, rfl⟩ := h
-    exact ⟨_, _, _, _, rfl, hl, hr⟩
+    obtain ⟨s, -, c, -, p, -, l, hl, r, hr, rfl⟩ := h
+    exact ⟨_, _, _, _, _, rfl, hl, hr⟩
   · simp at h
 
 /-! ## Parses of the records -/
@@ -190,11 +194,12 @@ theorem decode_payloads {x : MachineValue} {l : List Bytes} (h : decodeValue x =
   unfold instMachineDecodingCollisionRecord
   simp [h]
 
-theorem decode_statementRecord {x : MachineValue} {s : NodeStatement} (h : decodeValue x = some s) :
-    decodeValue (α := CollisionRecord) (.constructor 1 [x]) = some (.statement s) := by
+theorem decode_statementRecord {x y : MachineValue} {s : NodeStatement} {n : ℕ}
+    (h : decodeValue x = some s) (hn : decodeValue y = some n) :
+    decodeValue (α := CollisionRecord) (.constructor 1 [x, y]) = some (.statement s n) := by
   unfold decodeValue
   unfold instMachineDecodingCollisionRecord
-  simp [h]
+  simp [h, hn]
 
 theorem decode_daClaimRecord {x : MachineValue} {c : DaClaim} (h : decodeValue x = some c) :
     decodeValue (α := CollisionRecord) (.constructor 2 [x]) = some (.daClaim c) := by
@@ -208,19 +213,21 @@ theorem decode_derivedRecord {x : MachineValue} {r : Digest} (h : decodeValue x 
   unfold instMachineDecodingCollisionRecord
   simp [h]
 
-theorem decode_proofRecords {lv pv : MachineValue} {l : List Bytes} {p : List (NodeStatement × Proof)}
+theorem decode_proofRecords {lv pv : MachineValue} {l : List Bytes}
+    {p : List (NodeStatement × ℕ × Proof)}
     (hl : decodeValue lv = some l) (hp : decodeValue pv = some p) :
     decodeValue (α := ProofRecords) (.constructor 0 [lv, pv]) = some ⟨l, p⟩ := by
   unfold decodeValue
   unfold instMachineDecodingProofRecords
   simp [hl, hp]
 
-theorem decode_batching {cv hv : MachineValue} {c : List Child} {h : BatchingHints}
-    (hc : decodeValue cv = some c) (hh : decodeValue hv = some h) :
-    decodeValue (α := BatchingRecord) (.constructor 0 [cv, hv]) = some ⟨c, h⟩ := by
+theorem decode_batching {cv nv hv : MachineValue} {c : List Child} {n : List ℕ}
+    {h : BatchingHints} (hc : decodeValue cv = some c) (hn : decodeValue nv = some n)
+    (hh : decodeValue hv = some h) :
+    decodeValue (α := BatchingRecord) (.constructor 0 [cv, nv, hv]) = some ⟨c, n, h⟩ := by
   unfold decodeValue
   unfold instMachineDecodingBatchingRecord
-  simp [hc, hh]
+  simp [hc, hn, hh]
 
 theorem decode_matrix {rv mv : MachineValue} {r : Digest} {m : Da.MatrixWitness}
     (hr : decodeValue rv = some r) (hm : decodeValue mv = some m) :

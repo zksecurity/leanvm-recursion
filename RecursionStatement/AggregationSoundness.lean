@@ -29,9 +29,9 @@ at `saltedGuest`:
   (`OracleProgram.checkedOutputFor`);
 * `game.advantage c f time bits`: the advantage in a game (`Game.advantageFor`);
 * `KeccakAsHardAsRandom c game`: the hypothesis on Keccak for a game (`KeccakAsHardAsRandomFor`);
-* `RootAccepted salt output`, `Aware salt output`, `proofCount salt output`,
-  `WitnessesExtracted salt output`: the event's parts (`RootAcceptedFor`, `AwareFor`,
-  `proofCountFor`, `WitnessesExtractedFor`).
+* `RootAccepted salt output`, `Aware salt output`, `WitnessesExtracted salt output`: the event's
+  parts (`RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`); the event's bound on the number of
+  proofs is on the root's node count, `output.nodeCount`, which the root is accepted for.
 -/
 
 namespace Recursion.Salted
@@ -91,11 +91,12 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
-/-- **The root is accepted** for a salt: with `seed` the salt's seed, the verifier with a second
-public digest, with the IV `seed` and the keyed hash, accepts the root proof for the root
-statement's digest under `seed` and `seed`, the statement's deferred claim holds of the guest's
-bytecode, and the statement's DA digest is the one the outer verifier expects under `seed` for the
-DA root. It is `RootAcceptedFor` at the salted guest. -/
+/-- **The root is accepted** for a salt: with `seed` the salt's seed, the root's node count is
+positive, the verifier with a second public digest, with the IV `seed` and the keyed hash, accepts
+the root proof for the digest under `seed` of the root statement with its node count, and `seed`,
+the statement's deferred claim holds of the guest's bytecode, and the statement's DA digest is the
+one the outer verifier expects under `seed` for the DA root. It is `RootAcceptedFor` at the salted
+guest. -/
 def RootAccepted (salt : Salt) (output : AdversaryOutput) : Prop :=
   RootAcceptedFor saltedGuest salt output
 
@@ -105,12 +106,6 @@ node's proof, and holds completely the committed word of every level at which an
 or residual passes its query group. It is `AwareFor` at the salted guest. -/
 def Aware (salt : Salt) (output : AdversaryOutput) : Prop :=
   AwareFor saltedGuest salt output
-
-/-- **The number of proofs in the tree** extracted under the salt's seed from the adversary's
-output: the number of its distinct nodes (level, statement and proof), infinite for an infinite
-tree. It is `proofCountFor` at the salted guest. -/
-noncomputable def proofCount (salt : Salt) (output : AdversaryOutput) : ℕ∞ :=
-  proofCountFor saltedGuest salt output
 
 /-- **The witnesses are extracted** for a salt: the tree extracted under the salt's seed, which
 the aggregation extractor outputs, holds the witnesses of the root statement's claims. Every

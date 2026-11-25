@@ -21,7 +21,8 @@ given. Each definition follows its game line by line:
 
 * the seed of a salt (`seedWith`), the keyed hash (`keyedHashWith`), the answers under a seed
   (`keyedAnswersWith`: the seed at the guest's IV input, the keyed hash elsewhere), a statement's
-  preimage and digest under a seed (`statementPreimageWith`, `statementDigestWith`), the
+  preimage and digest under a seed with a node count (`statementPreimageWith`,
+  `statementDigestWith`), the
   membership challenge (`membershipChallengeWith`: the seed call, one squeeze) and the batching's
   seed call (`batchingSeedWith`), both with the Keccak-256 digests of their labels as constants,
   and the children's claims under a seed (`childClaimsWith`);
@@ -35,9 +36,10 @@ given. Each definition follows its game line by line:
   root (`OpensUnderWith`, the commitment computed with the keyed answers) and has a row that is not
   a codeword;
 * **a proof's challenge groups** (`WinsProofWith`): the answers under the seed answer every listed
-  input, the list with the IV input has no collision under them, and for some statement whose digest
-  under the seed is answered, the verifier with the answers the list explains and the permutation's
-  answers accepts the proof, and `BadGroup` or `QueryPassComplete` holds at those answers.
+  input, the list with the IV input has no collision under them, and for some statement with a node
+  count whose digest under the seed is answered, the verifier with the answers the list explains and
+  the permutation's answers accepts the proof, and `BadGroup` or `QueryPassComplete` holds at those
+  answers.
 
 **At the deployed Keccak** (`SaltedGamesWithAnswersAtKeccak`): with Keccak-256's and
 Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the four games with
@@ -68,17 +70,18 @@ input, the keyed hash elsewhere. -/
 def keyedAnswersWith (G : SaltedGuest) (seed : Digest) (x : Bytes) : Option Digest :=
   if x = ivInput G.program then some seed else keyedHashWith H seed x
 
-/-- **A statement's preimage under `seed`**, with the answers: the keyed answers at its two claim
-lists, then the preimage built from them. -/
-def statementPreimageWith (seed : Digest) (s : NodeStatement) : Option Bytes := do
+/-- **A statement's preimage under `seed`** with the node count `n`, with the answers: the keyed
+answers at its two claim lists, then the preimage built from them and the count. -/
+def statementPreimageWith (seed : Digest) (s : NodeStatement) (n : ℕ) : Option Bytes := do
   let xmssDigest ← keyedHashWith H seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss)
   let sphincsDigest ←
     keyedHashWith H seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)
-  pure (statementPreimageFrom seed xmssDigest sphincsDigest s)
+  pure (statementPreimageFrom seed xmssDigest sphincsDigest s n)
 
-/-- **A statement's digest under `seed`**, with the answers: the answer at its preimage. -/
-def statementDigestWith (seed : Digest) (s : NodeStatement) : Option Digest :=
-  (statementPreimageWith H seed s).bind H
+/-- **A statement's digest under `seed`** with the node count `n`, with the answers: the answer at
+its preimage. -/
+def statementDigestWith (seed : Digest) (s : NodeStatement) (n : ℕ) : Option Digest :=
+  (statementPreimageWith H seed s n).bind H
 
 /-- **The membership challenge** of `root` under `seed`, with the answers: the permutation's answer
 at the membership seed input, with the Keccak-256 digest of leanDA's membership label as a constant,
@@ -93,20 +96,22 @@ seed's four words and those of the Keccak-256 digest of leanVM's batching label,
 def batchingSeedWith (seed : Digest) : Option KeccakState :=
   F (seedInput seed (keccak256 batchingLabel))
 
-/-- **What a node batches of its children under `seed`**, with the answers: each child's statement
-digest under `seed`, its proof's claim and its statement's deferred claim. -/
-def childClaimsWith (seed : Digest) (children : List Child) : Option (List ChildClaims) :=
-  children.mapM fun child ↦ do
-    let digest ← statementDigestWith H seed child.statement
-    pure ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+/-- **What a node batches of its children under `seed`**, `counts` their node counts, with the
+answers: for each child with a count, its statement's digest with that count under `seed`, its
+proof's claim and its statement's deferred claim. -/
+def childClaimsWith (seed : Digest) (children : List Child) (counts : List ℕ) :
+    Option (List ChildClaims) :=
+  (children.zip counts).mapM fun child ↦ do
+    let digest ← statementDigestWith H seed child.1.statement child.2
+    pure ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
 
 /-! ## Collision -/
 
 /-- **The strings a collision record names** under `seed`, with the answers. -/
 def CollisionRecord.stringsWith (seed : Digest) : CollisionRecord → Option (List Bytes)
   | .payloads inputs => some (inputs.map (keyedInput seed))
-  | .statement s => do
-    let preimage ← statementPreimageWith H seed s
+  | .statement s n => do
+    let preimage ← statementPreimageWith H seed s n
     pure [preimage, keyedInput seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss),
       keyedInput seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)]
   | .daClaim claim => some [keyedInput seed (daClaimPreimage claim)]
@@ -143,12 +148,13 @@ def BatchBadFromWith (seedState : KeccakState) (bytecode : List K) (cs : List Ch
       ∃ j < h.sumcheckMessages.length, BadRoundWith F h.sumcheckMessages.length
         (bytecodePoly bytecode cs lambdas) h.sumcheckMessages (batchedClaim cs lambdas) sp j)
 
-/-- **The batching game is won with the answers** for a salt: some record has at most `16`
-children, each of the bytecode's shape under the seed, hints of `log₂ |bytecode|` rounds, and a bad
-batching challenge in the transcript started at the batching's seed call under the seed. -/
+/-- **The batching game is won with the answers** for a salt: some record has at most `16` children
+with node counts, each of the bytecode's shape under the seed with its count, hints of `log₂
+|bytecode|` rounds, and a bad batching challenge in the transcript started at the batching's seed
+call under the seed. -/
 def WinsBatchingWith (G : SaltedGuest) (salt : Salt) (records : List BatchingRecord) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records, ∃ cs,
-    childClaimsWith H seed r.children = some cs ∧ r.children.length ≤ 16 ∧
+    childClaimsWith H seed r.children r.childCounts = some cs ∧ r.children.length ≤ 16 ∧
       (∀ c ∈ cs, ChildHasBytecodeShape G.bytecode c) ∧
       r.hints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧
       ∃ state, batchingSeedWith F seed = some state ∧
@@ -176,22 +182,23 @@ def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRec
 /-! ## A proof's challenge groups -/
 
 /-- **The proof game is won with the answers** for a salt: the answers under the seed answer every
-listed input, the list with the IV input has no collision under them, and for some statement whose
-digest under the seed is answered, the verifier with a second public digest, with the answers the
-list explains, accepts the proof for that digest and the seed, and on the history read through the
-list a group without an opening has challenges bad on its boundary, or an unsupported member or
-residual passes the query group of a level whose committed word the list holds completely. -/
+listed input, the list with the IV input has no collision under them, and for some statement with a
+node count whose digest under the seed is answered, the verifier with a second public digest, with
+the answers the list explains, accepts the proof for that digest and the seed, and on the history
+read through the list a group without an opening has challenges bad on its boundary, or an
+unsupported member or residual passes the query group of a level whose committed word the list holds
+completely. -/
 def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed
     (∀ x ∈ records.list, answers x ≠ none) ∧ ¬ Collision G.program answers records.list ∧
-    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 = some digest ∧
+    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
       let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
       Accepted (SecondDigest.seededSecondDigest G.program input)
-          (listedTable G.program answers records.list) F r.2 ∧
-        (BadGroup (SecondDigest.seededSecondDigest G.program input) answers F records.list r.2 ∨
+          (listedTable G.program answers records.list) F r.2.2 ∧
+        (BadGroup (SecondDigest.seededSecondDigest G.program input) answers F records.list r.2.2 ∨
           QueryPassComplete (SecondDigest.seededSecondDigest G.program input) answers F
-            records.list r.2)
+            records.list r.2.2)
 
 /-! ## At the deployed Keccak -/
 

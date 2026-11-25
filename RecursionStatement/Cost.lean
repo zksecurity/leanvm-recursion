@@ -9,12 +9,13 @@ module
 
 public import RecursionStatement.Tree
 public import LeanVM.Cost.EvaluationsProgram
+public import LeanVM.Salted.Decoding
 
 /-!
 # Tree nodes and Keccak-256 prices on the cost machine
 
 leanVM's formalization prices programs of a cost machine in 64-bit word operations. A tree node is
-encoded as its level, statement, proof and decoding, and a tree as the list of its nodes
+encoded as its level, statement, node count, proof and decoding, and a tree as the list of its nodes
 (`decodeTree`). `keccakBlockBudget` is the price of absorbing one block in Keccak-256 on leanVM's
 compiled Keccak-f[1600], and `statementDigestBudget` the price of a node's public input for a
 statement of a given number of signature claims and deferred cells.
@@ -29,16 +30,17 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node
 
 /-! ## Tree nodes and prices -/
 
-/-- A tree node's encoding: its level, statement, proof and decoding. -/
+/-- A tree node's encoding: its level, statement, node count, proof and decoding. -/
 instance : Cost.MachineEncoding TreeNode :=
-  ⟨fun n ↦ .constructor 0 [Cost.encodeValue n.level, Cost.encodeValue n.statement, Cost.encodeValue n.proof,
-    Cost.encodeValue n.decoding]⟩
+  ⟨fun n ↦ .constructor 0 [Cost.encodeValue n.level, Cost.encodeValue n.statement,
+    Cost.encodeValue n.nodeCount, Cost.encodeValue n.proof, Cost.encodeValue n.decoding]⟩
 
 /-- A tree node from its encoding. -/
 instance : Cost.MachineDecoding TreeNode where
   decodeValue
-    | .constructor 0 [l, s, p, d] => do
-      pure ⟨← Cost.decodeValue l, ← Cost.decodeValue s, ← Cost.decodeValue p, ← Cost.decodeValue d⟩
+    | .constructor 0 [l, s, n, p, d] => do
+      pure ⟨← Cost.decodeValue l, ← Cost.decodeValue s, ← Cost.decodeValue n,
+        ← Cost.decodeValue p, ← Cost.decodeValue d⟩
     | _ => none
 
 /-- **A tree from its encoding**: its nodes, in order; `none` on anything else. -/
@@ -50,12 +52,12 @@ the input and the test of what remains. -/
 def keccakBlockBudget : ℕ := 774000
 
 /-- **A node's public input** for a statement of at most `claims` signature claims and `cells`
-deferred cells: Keccak-256 of the two claim lists (`64` bytes a claim) and of the statement's
-preimage (`152` bytes and `24` a cell), `⌊n/136⌋ + 1` blocks for `n` bytes, the claims' and cells'
-bytes, and the digest's four lanes. -/
+deferred cells, with a node count below `2^64`: Keccak-256 of the two claim lists (`64` bytes a
+claim) and of the statement's preimage (`168` bytes and `24` a cell), `⌊n/136⌋ + 1` blocks for `n`
+bytes, the claims', cells' and node count's bytes, and the digest's four lanes. -/
 def statementDigestBudget (claims cells : ℕ) : ℕ :=
-  (64 * claims / 136 + (24 * cells + 152) / 136 + 3) * keccakBlockBudget + 3201 * claims +
-    1856 * cells + 12449
+  (64 * claims / 136 + (24 * cells + 168) / 136 + 3) * keccakBlockBudget + 3201 * claims +
+    2120 * cells + 19575
 
 end
 end Recursion

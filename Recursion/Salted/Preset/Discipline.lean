@@ -217,12 +217,12 @@ theorem keyedOnly_keyedHashCall (seed : Digest) (x : Bytes) :
     HashOnly (keyedPrefix seed) (keyedHashCall seed x) :=
   keyedOnly_callKeccak256 (prefix_keyedInput seed x)
 
-theorem keyedOnly_statementDigestCall (seed : Digest) (s : NodeStatement) :
-    HashOnly (keyedPrefix seed) (statementDigestCall seed s) := by
+theorem keyedOnly_statementDigestCall (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    HashOnly (keyedPrefix seed) (statementDigestCall seed s n) := by
   unfold statementDigestCall
   refine (keyedOnly_keyedHashCall seed _).bind fun _ ↦ (keyedOnly_keyedHashCall seed _).bind
     fun _ ↦ keyedOnly_callKeccak256 ?_
-  rw [statementPreimageFrom, List.append_assoc, List.append_assoc, List.append_assoc]
+  simp only [statementPreimageFrom, List.append_assoc]
   exact List.prefix_append _ _
 
 theorem keyedOnly_keyedAnswerCall (guest : LeanIsaProgram) (seed : Digest) (x : Bytes) :
@@ -363,11 +363,11 @@ theorem seedP_collisionRecordCheck (seed : Digest) (r : CollisionRecord) (h : Li
   | payloads inputs =>
     exact ((keyedOnly_mapM _ (keyedOnly_keyedHashCall seed) inputs).seedP h).mono
       fun _ _ _ ↦ trivial
-  | statement s =>
+  | statement s n =>
     refine ((((keyedOnly_keyedHashCall seed _).bind fun _ ↦
       (keyedOnly_keyedHashCall seed _).bind fun _ ↦ (keyedOnly_callKeccak256 ?_).bind fun _ ↦
         keyedOnly_pure _)).seedP h).mono fun _ _ _ ↦ trivial
-    rw [statementPreimageFrom, List.append_assoc, List.append_assoc, List.append_assoc]
+    simp only [statementPreimageFrom, List.append_assoc]
     exact List.prefix_append _ _
   | daClaim claim =>
     exact (((keyedOnly_keyedHashCall seed _).bind fun _ ↦ keyedOnly_pure _).seedP h).mono
@@ -387,10 +387,11 @@ theorem seedP_absorbAllCall :
     exact (seedP_absorb hs x _).bind fun _ _ hsp ↦ seedP_absorbAllCall xs hsp
 
 theorem seedP_childrenFold (seed : Digest) :
-    ∀ (children : List Child) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
+    ∀ (children : List (Child × ℕ)) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
       SeedP (keyedPrefix seed) seed (children.foldlM (fun sponge child ↦ do
-          let digest ← statementDigestCall seed child.statement
-          let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+          let digest ← statementDigestCall seed child.1.statement child.2
+          let claims : ChildClaims :=
+            ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
           absorbAllCall sponge (Guest.Batch.childCells claims)) sp) h
         fun sp' h' ↦ sp'.state ∈ h'
   | [], _, _, hs => hs
@@ -398,7 +399,8 @@ theorem seedP_childrenFold (seed : Digest) :
     rw [List.foldlM_cons]
     refine SeedP.bind (Q := fun sp' h' ↦ sp'.state ∈ h') ?_ fun _ _ hsp ↦
       seedP_childrenFold seed children hsp
-    exact ((keyedOnly_statementDigestCall seed child.statement).seedP h).bind fun _ h' hh ↦ by
+    exact ((keyedOnly_statementDigestCall seed child.1.statement child.2).seedP h).bind
+      fun _ h' hh ↦ by
       subst hh
       exact seedP_absorbAllCall _ hs
 
@@ -416,9 +418,10 @@ theorem seedP_roundsCall :
 theorem seedP_batchingRecordCheck (seed : Digest) (r : BatchingRecord) (h : List KeccakState) :
     SeedP (keyedPrefix seed) seed (r.check seed) h fun _ _ ↦ True := by
   unfold BatchingRecord.check
+  dsimp only
   refine (seedP_query_bind (.inr _) _ h _).mpr ⟨Or.inl (inRoot_seedInput _ _), fun state ↦ ?_⟩
   refine (seedP_absorbAllCall _ (sp := ⟨state, []⟩) List.mem_cons_self).bind fun _ _ h1 ↦ ?_
-  refine (seedP_childrenFold seed r.children h1).bind fun _ _ h2 ↦ ?_
+  refine (seedP_childrenFold seed (r.children.zip r.childCounts) h1).bind fun _ _ h2 ↦ ?_
   refine (seedP_squeeze h2).bind fun p _ h3 ↦ ?_
   rcases p with ⟨c, sp⟩
   exact (seedP_roundsCall _ h3).bind fun _ _ _ ↦ trivial
@@ -451,8 +454,8 @@ theorem seedP_proofRecordsCheck (guest : LeanIsaProgram) (seed : Digest) (r : Pr
   refine ((keyedOnly_mapM _ (keyedOnly_keyedAnswerCall guest seed) _).seedP h).bind
     fun _ h' _ ↦ ?_
   refine (seedP_mapM _ (fun p h'' ↦ ?_) r.proofs h').bind fun _ _ _ ↦ trivial
-  exact ((keyedOnly_statementDigestCall seed p.1).seedP h'').bind fun d h₃ hh ↦
-    seedP_verifyKeyed guest seed _ p.2 h₃
+  exact ((keyedOnly_statementDigestCall seed p.1 p.2.1).seedP h'').bind fun d h₃ hh ↦
+    seedP_verifyKeyed guest seed _ p.2.2 h₃
 
 /-! ## Recording the answers -/
 

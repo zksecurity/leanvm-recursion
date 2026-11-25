@@ -36,11 +36,11 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 88)
     (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
-        proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
+        output.nodeCount ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
       ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
@@ -82,7 +82,7 @@ What is proved inside the theorem and not assumed: the bound on each game's aver
 - The conclusion's weights: `work` (`aggregationWork c time proofs size`) is the reduction's time `T` divided by `c`, a bound on its calls and the evaluations of checking its records together on every run. The reduction forwards each of the adversary's calls at `17` steps, so the adversary's time enters `T` at `(c + 18) / (c + 1)`; the extraction time enters once, at `decoderBound + 2^51 - 2^47` steps a proof (the decoder's bound, the extraction of one proof and the visits of its children) and at most `5158` a unit of size; the records' evaluations (`2^25` a proof and `3` a unit of size), the seed's and the preparation's calls (a `12`th of the size and `7`) enter at `c` steps each. The coefficient of `time / c` in the exact bound is about `4 * (c + 18) / (c + 1)`, equal to `2^3` at `c = 16`, where the bound's other terms add to it, and below it from `c = 17` on, so the line has `2^-125` and is stated for `c ≥ 32`.
 - `SaltedGuest.Correct`, proved for the salted guest: the guest is knowledge sound; on valid executions of at most `2^30` steps (the most an extracted execution has) its decoder runs within `2^51` steps; a decoding's statement and its children's have at most `2^20` signature claims; its batching hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^26` bits. What else the theorem needs of a decoding follows from the node relation.
 
-The numerals that follow from proofs and may change: the coefficients `2^51`, `2^12`, `2^25` and `2` and the exponent `125`, which the rounding sets; the least `c`, `32`; the threshold `2^100`; the adversary's `2^63` bits; the bounds in `SaltedGuest.Correct`.
+The numerals that follow from proofs and may change: the coefficients `2^51`, `2^12`, `2^25` and `2` and the exponent `125`, which the rounding sets; the least `c`, `32`; the threshold `2^88`, which also keeps the number of proofs below the order `2^64 - 1` in which a node count is written; the adversary's `2^63` bits; the bounds in `SaltedGuest.Correct`.
 
 ## Names
 

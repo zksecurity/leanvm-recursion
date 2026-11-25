@@ -287,10 +287,10 @@ theorem sz_root_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some
   unfold decodeValue instMachineDecodingTreeOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s c p l d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, k, -, π, hπ, L, hL, r, hr, rfl⟩ := h
     have h1 := shrink_statement s st hst
     have h2 := shrink_proof p π hπ
     simp only [MachineValue.size, MachineValue.sizeList]

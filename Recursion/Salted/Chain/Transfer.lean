@@ -206,8 +206,8 @@ theorem keyedAnswersWith_congr {H₁ H₂ : Bytes → Option Digest} {G : Salted
   · exact hk _ (prefix_keyedInput σ x)
 
 theorem statementDigestWith_congr {H₁ H₂ : Bytes → Option Digest} {σ : Digest}
-    (hk : ∀ x, digestBytes σ <+: x → H₁ x = H₂ x) (s : NodeStatement) :
-    statementDigestWith H₁ σ s = statementDigestWith H₂ σ s := by
+    (hk : ∀ x, digestBytes σ <+: x → H₁ x = H₂ x) (s : NodeStatement) (n : ℕ) :
+    statementDigestWith H₁ σ s n = statementDigestWith H₂ σ s n := by
   simp only [statementDigestWith, statementPreimageWith, keyedHashWith,
     hk _ (prefix_keyedInput σ _)]
   rcases H₂ (keyedInput σ (claimListPreimage xmssPublicKeyBytes s.claims.xmss)) with _ | a
@@ -216,7 +216,7 @@ theorem statementDigestWith_congr {H₁ H₂ : Bytes → Option Digest} {σ : Di
   · rfl
   simp only [Option.pure_def]
   refine hk _ ?_
-  rw [statementPreimageFrom, List.append_assoc, List.append_assoc, List.append_assoc]
+  simp only [statementPreimageFrom, List.append_assoc]
   exact List.prefix_append _ _
 
 /-- **The events of a proof read the answers at the salt's string and at inputs starting with the

@@ -160,8 +160,8 @@ theorem matrixWitness_inv {v : MachineValue} {m : Da.MatrixWitness} (h : decodeV
 theorem collisionRecord_inv {v : MachineValue} {r : CollisionRecord} (h : decodeValue v = some r) :
     (∃ xv inputs, v = .constructor 0 [xv] ∧ decodeValue (α := List Bytes) xv = some inputs ∧
         r = .payloads inputs) ∨
-      (∃ xv s, v = .constructor 1 [xv] ∧ decodeValue (α := NodeStatement) xv = some s ∧
-        r = .statement s) ∨
+      (∃ xv nv s n, v = .constructor 1 [xv, nv] ∧ decodeValue (α := NodeStatement) xv = some s ∧
+        r = .statement s n) ∨
       (∃ xv claim, v = .constructor 2 [xv] ∧ r = .daClaim claim) ∨
       (∃ xv root, v = .constructor 3 [xv] ∧ r = .derivedDaClaim root) := by
   unfold decodeValue at h
@@ -174,8 +174,8 @@ theorem collisionRecord_inv {v : MachineValue} {r : CollisionRecord} (h : decode
     exact Or.inl ⟨_, _, rfl, hx, rfl⟩
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨x, hx, rfl⟩ := h
-    exact Or.inr (Or.inl ⟨_, _, rfl, hx, rfl⟩)
+    obtain ⟨x, hx, n, -, rfl⟩ := h
+    exact Or.inr (Or.inl ⟨_, _, _, _, rfl, hx, rfl⟩)
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨x, -, rfl⟩ := h
@@ -188,7 +188,7 @@ theorem collisionRecord_inv {v : MachineValue} {r : CollisionRecord} (h : decode
 
 theorem proofRecords_inv {v : MachineValue} {r : ProofRecords} (h : decodeValue v = some r) :
     ∃ lv pv, v = .constructor 0 [lv, pv] ∧ decodeValue (α := List Bytes) lv = some r.list ∧
-      decodeValue (α := List (NodeStatement × Proof)) pv = some r.proofs := by
+      decodeValue (α := List (NodeStatement × ℕ × Proof)) pv = some r.proofs := by
   unfold decodeValue at h
   unfold instMachineDecodingProofRecords at h
   dsimp only at h
@@ -200,7 +200,8 @@ theorem proofRecords_inv {v : MachineValue} {r : ProofRecords} (h : decodeValue 
   · simp at h
 
 theorem batchingRecord_inv {v : MachineValue} {r : BatchingRecord} (h : decodeValue v = some r) :
-    ∃ cv hv, v = .constructor 0 [cv, hv] ∧ decodeValue (α := List Child) cv = some r.children ∧
+    ∃ cv nv hv, v = .constructor 0 [cv, nv, hv] ∧
+      decodeValue (α := List Child) cv = some r.children ∧
       decodeValue (α := BatchingHints) hv = some r.hints := by
   unfold decodeValue at h
   unfold instMachineDecodingBatchingRecord at h
@@ -208,8 +209,8 @@ theorem batchingRecord_inv {v : MachineValue} {r : BatchingRecord} (h : decodeVa
   split at h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨c, hc, x, hx, rfl⟩ := h
-    exact ⟨_, _, rfl, hc, hx⟩
+    obtain ⟨c, hc, n, -, x, hx, rfl⟩ := h
+    exact ⟨_, _, _, rfl, hc, hx⟩
   · simp at h
 
 theorem matrixRecord_inv {v : MachineValue} {r : MatrixRecord} (h : decodeValue v = some r) :
@@ -286,8 +287,8 @@ def phasesWeight (phases : List (List Opening)) : ℕ :=
 def collisionsWeight (records : List CollisionRecord) : ℕ := (records.map CollisionRecord.weight).sum
 
 /-- The weight of statements and proofs. -/
-def pairsWeight (pairs : List (NodeStatement × Proof)) : ℕ :=
-  (pairs.map fun p ↦ statementWeight p.1 + proofWeight p.2).sum
+def pairsWeight (pairs : List (NodeStatement × ℕ × Proof)) : ℕ :=
+  (pairs.map fun p ↦ statementWeight p.1 + proofWeight p.2.2).sum
 
 /-- The weight of children. -/
 def childrenWeight (children : List Child) : ℕ :=
@@ -531,7 +532,7 @@ theorem checkerCollision_runs (v : MachineValue) (record : CollisionRecord)
     RunsBody Q (8 + k) [v, .nat acc] (.nat (acc + record.weight)) c ∧
       ∀ K L, limbCount (acc + record.weight) ≤ L → L + 40 ≤ K →
         c + K ≤ K * (2 * record.weight) := by
-  rcases collisionRecord_inv h with ⟨xv, inputs, rfl, hx, rfl⟩ | ⟨xv, st, rfl, hx, rfl⟩ |
+  rcases collisionRecord_inv h with ⟨xv, inputs, rfl, hx, rfl⟩ | ⟨xv, nv, st, n, rfl, hx, rfl⟩ |
     ⟨xv, claim, rfl, rfl⟩ | ⟨xv, root, rfl, rfl⟩
   · obtain ⟨zs, rfl, hzs⟩ := list_inv hx
     obtain ⟨c1, hr1, hc1⟩ := checkerInputs_runs hQ zs inputs hzs (acc + 2)
@@ -548,7 +549,7 @@ theorem checkerCollision_runs (v : MachineValue) (record : CollisionRecord)
     simp only [List.length_cons, List.length_nil]
     nlinarith
   · obtain ⟨c1, hr1, hc1⟩ := checkerStatement_runs hQ xv st hx (acc + 1)
-    have he : acc + 1 + statementWeight st = acc + (CollisionRecord.statement st).weight := by
+    have he : acc + 1 + statementWeight st = acc + (CollisionRecord.statement st n).weight := by
       simp only [CollisionRecord.weight]; ring
     rw [he] at hr1 hc1
     refine ⟨_, RunsBody.intro (hQ 8 _ rfl) (Runs.case (Runs.var rfl) rfl
@@ -608,7 +609,8 @@ theorem checkerCollisions_runs : ∀ (ys : List MachineValue) (records : List Co
     nlinarith
 
 /-- **The statements' and proofs' weight.** -/
-theorem checkerPairs_runs : ∀ (ys : List MachineValue) (pairs : List (NodeStatement × Proof)),
+theorem checkerPairs_runs : ∀ (ys : List MachineValue)
+    (pairs : List (NodeStatement × ℕ × Proof)),
     ys.mapM decodeValue = some pairs → ∀ acc, ∃ c,
     RunsBody Q (10 + k) [MachineValue.ofList ys, .nat acc] (.nat (acc + pairsWeight pairs)) c ∧
       ∀ K L, limbCount (acc + pairsWeight pairs) ≤ L → L + 40 ≤ K →
@@ -620,21 +622,22 @@ theorem checkerPairs_runs : ∀ (ys : List MachineValue) (pairs : List (NodeStat
       fun K L _ hK ↦ by simp only [List.length_nil]; omega⟩
   | y :: ys, pairs, h, acc => by
     obtain ⟨p, ps, hy, hys, rfl⟩ := mapM_cons_inv h
-    obtain ⟨sv, pv, rfl, hs, hp⟩ := pair_inv hy
+    obtain ⟨sv, rv, rfl, hs, hr⟩ := pair_inv hy
+    obtain ⟨nv, pv, rfl, -, hp⟩ := pair_inv hr
     obtain ⟨c1, hr1, hc1⟩ := checkerStatement_runs hQ sv p.1 hs acc
-    obtain ⟨c2, hr2, hc2⟩ := checkerProof_runs hQ pv p.2 hp (acc + statementWeight p.1)
+    obtain ⟨c2, hr2, hc2⟩ := checkerProof_runs hQ pv p.2.2 hp (acc + statementWeight p.1)
     obtain ⟨c3, hr3, hc3⟩ := checkerPairs_runs ys ps hys
-      (acc + statementWeight p.1 + proofWeight p.2)
-    have hw : pairsWeight (p :: ps) = statementWeight p.1 + proofWeight p.2 + pairsWeight ps := by
+      (acc + statementWeight p.1 + proofWeight p.2.2)
+    have hw : pairsWeight (p :: ps) = statementWeight p.1 + proofWeight p.2.2 + pairsWeight ps := by
       simp only [pairsWeight, List.map_cons, List.sum_cons]
-    have he : acc + statementWeight p.1 + proofWeight p.2 + pairsWeight ps =
+    have he : acc + statementWeight p.1 + proofWeight p.2.2 + pairsWeight ps =
         acc + pairsWeight (p :: ps) := by rw [hw]; ring
     rw [he] at hr3 hc3
     refine ⟨_, RunsBody.intro (hQ 10 _ rfl) (Runs.case (Runs.var rfl) rfl (Runs.case (Runs.var rfl)
-      rfl (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
+      rfl (Runs.case (Runs.var rfl) rfl (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
         (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
           (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)) hr1)
-          RunsList.nil)) hr2) RunsList.nil)) hr3))), fun K L hL hK ↦ ?_⟩
+          RunsList.nil)) hr2) RunsList.nil)) hr3)))), fun K L hL hK ↦ ?_⟩
     have hL0 := hL
     rw [hw] at hL
     have h1 := hc1 K L (limbs_le_of_le' (by omega) hL) hK
@@ -728,7 +731,7 @@ theorem checkerBatching_runs (v : MachineValue) (record : BatchingRecord)
     RunsBody Q (13 + k) [v, .nat acc] (.nat (acc + record.weight)) c ∧
       ∀ K L, limbCount (acc + record.weight) ≤ L → L + 40 ≤ K →
         c + K ≤ K * (2 * record.weight) := by
-  obtain ⟨cv, hv, rfl, hc, hh⟩ := batchingRecord_inv h
+  obtain ⟨cv, nv, hv, rfl, hc, hh⟩ := batchingRecord_inv h
   obtain ⟨mv, fv, rfl, hm⟩ := hints_inv hh
   obtain ⟨ms, rfl, hml⟩ := length_of_list hm
   obtain ⟨cs, rfl, hcs⟩ := list_inv hc

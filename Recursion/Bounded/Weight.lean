@@ -8,6 +8,7 @@ module
 
 public import Recursion.Bounded.Evaluations
 public import Recursion.Bounded.Tree
+public import Recursion.Salted.Tree
 public import Recursion.ErasureTree.Sizes
 public import RecursionStatement.Salted.TreeProgram
 public import Recursion.NodeExtractor.Accepted
@@ -17,7 +18,7 @@ public import Recursion.ErasureTree.DecodeRun
 /-!
 # The weight of a tree's records
 
-The records of a tree output `o` and of a list of distinct nodes of its tree (`treeRecords`) name
+The records of a tree output `o` and of the first nodes of its tree (`treeRecords`) name
 the output's list twice, the root's statement and proof, and for every node its statement, its
 proof and its decoding's statement, children, batching hints and matrix. Each weight is at most a
 size (`sz`, the size of the encoding):
@@ -32,9 +33,9 @@ size (`sz`, the size of the encoding):
   batching hints by `log₂ |bytecode| ≤ 34` rounds.
 
 A node's statement and proof are the root's, at level `0`, or a child's of a decoding in the tree,
-of at most `2^20` claims and a proof of size at most `acceptedProofSize`. So on a tree of at most
-`proofs` distinct nodes the weight is at most three times the output's size, `12` and `2^25` a node
-(**`treeRecords_weight_le`**).
+of at most `2^20` claims and a proof of size at most `acceptedProofSize`; only the first of the
+tree's nodes is at level `0`. So on the first `k` nodes of the tree the weight is at most three
+times the output's size, `12` and `7 · 2^22` a node (**`treeRecords_weight_le`**).
 -/
 
 namespace Recursion.Salted
@@ -95,13 +96,6 @@ theorem sz_witness (w : NodeWitness) :
       sz w.batchingHints + 1 := by
   show (MachineValue.constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
     encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]).size = _
-  simp only [MachineValue.size, MachineValue.sizeList, sz]
-  omega
-
-theorem sz_decoding (d : SeedStatementAndWitness) :
-    sz d = sz d.seed + sz d.statement + sz d.witness + 1 := by
-  show (MachineValue.constructor 0 [encodeValue d.seed, encodeValue d.statement,
-    encodeValue d.witness]).size = _
   simp only [MachineValue.size, MachineValue.sizeList, sz]
   omega
 
@@ -192,10 +186,10 @@ theorem sz_output_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = so
   unfold decodeValue instMachineDecodingTreeOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s c p l d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, k, -, π, hπ, L, hL, r, hr, rfl⟩ := h
     have h1 := shrink_statement s st hst
     have h2 := shrink_proof p π hπ
     have h3 := shrink_list (shrink_list shrink_UInt8) l L hL
@@ -205,32 +199,47 @@ theorem sz_output_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = so
 
 /-! ## The nodes of a tree -/
 
-variable {decode : NodeStatement → Proof → Option SeedStatementAndWitness}
+variable {decode : NodeStatement → ℕ → Proof → Option SaltedDecoding}
 
-theorem extractNodes_decoding : ∀ {depth level : ℕ} {s : NodeStatement} {π : Proof} {n : TreeNode},
-    n ∈ extractNodes decode level depth s π → n.decoding = decode n.statement n.proof
-  | 0, level, s, π, n, h => by
+theorem extractNodes_level_le : ∀ {depth level : ℕ} {s : NodeStatement} {n : ℕ} {π : Proof}
+    {m : TreeNode}, m ∈ extractNodes decode level depth s n π → level ≤ m.level
+  | 0, level, s, n, π, m, h => by
     simp only [extractNodes, List.mem_singleton] at h
-    subst h; rfl
-  | depth + 1, level, s, π, n, h => by
+    subst h; exact le_rfl
+  | depth + 1, level, s, n, π, m, h => by
     simp only [extractNodes, List.mem_cons] at h
     rcases h with rfl | h
-    · rfl
+    · exact le_rfl
     · split at h
       · obtain ⟨child, -, hc⟩ := List.mem_flatMap.mp h
-        exact extractNodes_decoding hc
+        exact (Nat.le_succ level).trans (extractNodes_level_le hc)
       · simp at h
 
-/-- **A node is the root, or a child of a decoding in the tree** at a deeper level. -/
-theorem extractNodes_origin : ∀ {depth level : ℕ} {s : NodeStatement} {π : Proof} {n : TreeNode},
-    n ∈ extractNodes decode level depth s π →
-      (n.level = level ∧ n.statement = s ∧ n.proof = π) ∨
-      (level < n.level ∧ ∃ m ∈ extractNodes decode level depth s π, ∃ d, m.decoding = some d ∧
-        ∃ c ∈ d.witness.children, c.statement = n.statement ∧ c.proof = n.proof)
-  | 0, level, s, π, n, h => by
+/-- **Only the root is at the root's level**: the tree is its root followed by nodes below it. -/
+theorem extractNodes_eq_root_cons (level depth : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) :
+    ∃ rest, extractNodes decode level depth s n π = ⟨level, s, n, π, decode s n π⟩ :: rest ∧
+      ∀ m ∈ rest, level < m.level := by
+  cases depth with
+  | zero => exact ⟨[], rfl, by simp⟩
+  | succ depth =>
+    refine ⟨_, rfl, fun m hm ↦ ?_⟩
+    split at hm
+    · obtain ⟨child, -, hc⟩ := List.mem_flatMap.mp hm
+      exact Nat.lt_of_succ_le (extractNodes_level_le hc)
+    · simp at hm
+
+/-- **A node is the root, or a child of a decoding in the tree** at a deeper level, with the node
+count the decoding gives it. -/
+theorem extractNodes_origin : ∀ {depth level : ℕ} {s : NodeStatement} {n : ℕ} {π : Proof}
+    {m : TreeNode}, m ∈ extractNodes decode level depth s n π →
+      (m.level = level ∧ m.statement = s ∧ m.proof = π) ∨
+      (level < m.level ∧ ∃ m' ∈ extractNodes decode level depth s n π, ∃ d,
+        m'.decoding = some d ∧ ∃ c ∈ d.witness.children, c.statement = m.statement ∧
+          c.proof = m.proof)
+  | 0, level, s, n, π, m, h => by
     simp only [extractNodes, List.mem_singleton] at h
     subst h; exact Or.inl ⟨rfl, rfl, rfl⟩
-  | depth + 1, level, s, π, n, h => by
+  | depth + 1, level, s, n, π, m, h => by
     simp only [extractNodes, List.mem_cons] at h
     rcases h with rfl | h
     · exact Or.inl ⟨rfl, rfl, rfl⟩
@@ -238,25 +247,25 @@ theorem extractNodes_origin : ∀ {depth level : ℕ} {s : NodeStatement} {π : 
       · next decoding hd =>
         obtain ⟨child, hchild, hc⟩ := List.mem_flatMap.mp h
         have hle := extractNodes_level_le hc
-        have hmem : ∀ m ∈ extractNodes decode (level + 1) depth child.statement child.proof,
-            m ∈ extractNodes decode level (depth + 1) s π := fun m hm ↦ by
+        have hmem : ∀ m' ∈ extractNodes decode (level + 1) depth child.1.statement child.2
+            child.1.proof, m' ∈ extractNodes decode level (depth + 1) s n π := fun m' hm ↦ by
           simp only [extractNodes, hd, List.mem_cons]
           exact Or.inr (List.mem_flatMap.mpr ⟨child, hchild, hm⟩)
         refine Or.inr ⟨by omega, ?_⟩
-        rcases extractNodes_origin hc with ⟨-, hs, hp⟩ | ⟨-, m, hm, d, hmd, c, hcm, hcs, hcp⟩
-        · exact ⟨⟨level, s, π, decode s π⟩, by simp [extractNodes], decoding, hd, child, hchild,
-            hs.symm, hp.symm⟩
-        · exact ⟨m, hmem m hm, d, hmd, c, hcm, hcs, hcp⟩
+        rcases extractNodes_origin hc with ⟨-, hs, hp⟩ | ⟨-, m', hm, d, hmd, c, hcm, hcs, hcp⟩
+        · exact ⟨⟨level, s, n, π, decode s n π⟩, by simp [extractNodes], decoding, hd, child.1,
+            (List.of_mem_zip hchild).1, hs.symm, hp.symm⟩
+        · exact ⟨m', hmem m' hm, d, hmd, c, hcm, hcs, hcp⟩
       · simp at h
 
 variable (G : SaltedGuest)
 
 /-- **A node's decoding is the decoder's output on an execution.** -/
-theorem nodeDecoding_output {seed : Digest} {L : List Bytes} {s : NodeStatement} {π : Proof}
-    {d : SeedStatementAndWitness} (h : nodeDecodingAt G seed L s π = some d) :
+theorem nodeDecoding_output {seed : Digest} {L : List Bytes} {s : NodeStatement} {n : ℕ}
+    {π : Proof} {d : SaltedDecoding} (h : nodeDecodingAt G seed L s n π = some d) :
     ∃ t v, Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget t)
         (Cost.encodeGuestWitnessDecoderInput G.program t) = some v ∧
-      Cost.decodeDecoded v = some d := by
+      Cost.decodeValue v = some d := by
   unfold nodeDecodingAt at h
   obtain ⟨t, -, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨v, hv, hd⟩ := Option.bind_eq_some_iff.mp h
@@ -275,7 +284,7 @@ def nodeWeight (n : TreeNode) : ℕ :=
 statement's weight at most `2^20 + 44`, at most `16` children, each with its claims' points of at
 most `34` coordinates and its proof of size at most `acceptedProofSize`, batching hints of at most
 `34` rounds, and a matrix of at most `2^10` rows. -/
-def DecodingBounds (d : SeedStatementAndWitness) : Prop :=
+def DecodingBounds (d : SaltedDecoding) : Prop :=
   statementWeight d.statement ≤ 2 ^ 20 + 44 ∧ d.witness.children.length ≤ 16 ∧
     (∀ c ∈ d.witness.children, statementWeight c.statement ≤ 2 ^ 20 + 44 ∧
       c.freshClaim.bytecodePoint.length ≤ 34 ∧ c.statement.deferredClaim.bytecodePoint.length ≤ 34 ∧
@@ -288,30 +297,31 @@ valid execution, so knowledge soundness makes it a witness of the node relation,
 children, their shapes and proofs, and the matrix; the guest's bounds give the claims and the
 hints. -/
 theorem decodingBounds (hG : G.Correct) {seed : Digest} {L : List Bytes} {s : NodeStatement}
-    {π : Proof} {d : SeedStatementAndWitness} (h : nodeDecodingAt G seed L s π = some d) :
+    {n : ℕ} {π : Proof} {d : SaltedDecoding} (h : nodeDecodingAt G seed L s n π = some d) :
     DecodingBounds d := by
   unfold nodeDecodingAt at h
-  rcases ht : nodeExecutionAt G seed L s π with _ | t
+  rcases ht : nodeExecutionAt G seed L s n π with _ | t
   · rw [ht] at h; cases h
   rw [ht, Option.bind_some] at h
-  have hv : SecondDigest.ValidExecution₂ G.program (nodeInputAt seed s) t :=
+  have hv : SecondDigest.ValidExecution₂ G.program (nodeInputAt seed s n) t :=
     extractE_valid₂ (by unfold nodeExecutionAt at ht; exact ht)
   obtain ⟨dec, hout, hexp⟩ := hG.knowledgeSound _ t hv
   dsimp only at h
-  rw [hout, Option.bind_some, decodeDecoded_enc, Option.some.injEq] at h
+  rw [hout, Option.bind_some, Cost.decodeValue_encodeValue, Option.some.injEq] at h
   subst h
   obtain ⟨-, hclaims⟩ := hG.decodesWithin _ t hv
   obtain ⟨hown, hchildren⟩ := hclaims dec hout
   have hhints := hG.hintsWithinRounds _ t hv dec hout
   obtain ⟨-, -, hrel, h16⟩ := hexp
-  obtain ⟨-, hda, hch, hbat⟩ := hrel
+  obtain ⟨-, hda, hch, hbat, hcnt⟩ := hrel
   have hlog := ErasureTree.log2_bytecode_le G
   have hshape := saltedBatched_shape hbat
   unfold DeferredClaim.HasBytecodeShape at hshape
   refine ⟨?_, h16, fun c hc ↦ ?_, by omega, fun opened ho ↦ ?_⟩
   · unfold statementWeight
     omega
-  · obtain ⟨hcs, hacc⟩ := hch c hc
+  · obtain ⟨k, hk⟩ := exists_zip_of_mem (by rw [hcnt.1]) hc
+    obtain ⟨hcs, hacc⟩ := hch c k hk
     unfold DeferredClaim.HasBytecodeShape at hcs
     have hf := verifyDeferredWithHash_shaped hacc
     have hcl := hchildren c hc
@@ -379,20 +389,21 @@ theorem sum_map_le_one {α : Type} (P : α → Prop) [DecidablePred P] (X : ℕ)
       exact sum_map_le_one P X l hl fun x hx y hy ↦ hu x (List.mem_cons_of_mem a hx) y
         (List.mem_cons_of_mem a hy)
 
-/-- **The records of a tree's distinct nodes weigh at most three times the output's size, `12`
-and `2^25` a node**, for a correct guest. -/
+/-- **The records of the tree's first `k` nodes weigh at most three times the output's size, `12`
+and `7 · 2^22` a node**, for a correct guest. -/
 theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} {o : TreeOutput}
-    (hv : decodeValue v = some o) (proofs : ℕ) {distinct : List TreeNode}
-    (hdist : DistinctNodes (saltedTree G (seedOfSalt G.program salt) proofs o) distinct)
-    (hlen : distinct.length ≤ proofs) :
-    (treeRecords o distinct).weight ≤ 3 * v.size + 12 + proofs * 2 ^ 25 := by
+    (hv : decodeValue v = some o) (depth k : ℕ) :
+    (treeRecords o ((saltedTree G (seedOfSalt G.program salt) depth o).take k)).weight ≤
+      3 * v.size + 12 + k * (7 * 2 ^ 22) := by
   classical
   set seed := seedOfSalt G.program salt
-  set tree := saltedTree G seed proofs o
-  have hmem : ∀ n ∈ distinct, n ∈ tree := fun n hn ↦ (hdist.2 n).mp hn
+  set tree := saltedTree G seed depth o
+  set distinct := tree.take k
+  have hlen : distinct.length ≤ k := List.length_take_le _ _
+  have hmem : ∀ n ∈ distinct, n ∈ tree := fun n hn ↦ List.mem_of_mem_take hn
   have hdec : ∀ n ∈ tree, ∀ d, n.decoding = some d → DecodingBounds d := by
     intro n hn d hd
-    rw [extractNodes_decoding hn] at hd
+    rw [decoding_of_mem_extractNodes hn] at hd
     exact decodingBounds G hG hd
   have hown : ∀ n ∈ tree, 2 * statementWeight n.statement + 1 + proofWeight n.proof ≤
       2 ^ 21 + 732000 + (if n.level = 0 then sz o.statement + sz o.proof else 0) := by
@@ -411,7 +422,7 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
       rw [NodeExtractor.acceptedProofSize_eq] at hsz
       rw [← hcs, ← hcp]
       omega
-  have hnode : ∀ n ∈ distinct, nodeWeight n ≤ 2 ^ 25 +
+  have hnode : ∀ n ∈ distinct, nodeWeight n ≤ 7 * 2 ^ 22 +
       (if n.level = 0 then sz o.statement + sz o.proof else 0) := by
     intro n hn
     have h1 := nodeWeight_le n (hdec n (hmem n hn))
@@ -419,24 +430,28 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
     omega
   have hroot : (distinct.map fun n ↦ if n.level = 0 then sz o.statement + sz o.proof else 0).sum ≤
       sz o.statement + sz o.proof := by
-    refine sum_map_le_one (fun n : TreeNode ↦ n.level = 0) _ distinct hdist.1 ?_
-    intro a ha b hb hal hbl
-    have hda := extractNodes_decoding (hmem a ha)
-    have hdb := extractNodes_decoding (hmem b hb)
-    rcases extractNodes_origin (hmem a ha) with ⟨-, has, hap⟩ | ⟨hl, -⟩
-    · rcases extractNodes_origin (hmem b hb) with ⟨-, hbs, hbp⟩ | ⟨hl, -⟩
-      · cases a; cases b
-        simp only at hal hbl has hap hbs hbp hda hdb
-        subst hal hbl has hap hbs hbp
-        rw [hda, hdb]
-      · omega
-    · omega
-  have hsum : (distinct.map nodeWeight).sum ≤ distinct.length * 2 ^ 25 +
+    obtain ⟨rest, hT, hrest⟩ := extractNodes_eq_root_cons (decode := nodeDecodingAt G seed o.list)
+      0 depth o.statement o.nodeCount o.proof
+    have hT' : tree = _ := hT
+    have hz : ∀ j, ((rest.take j).map fun n ↦
+        if n.level = 0 then sz o.statement + sz o.proof else 0).sum = 0 := fun j ↦
+      List.sum_eq_zero fun x hx ↦ by
+        obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hx
+        have := hrest m (List.mem_of_mem_take hm)
+        simp [show m.level ≠ 0 by omega]
+    show ((tree.take k).map _).sum ≤ _
+    rw [hT']
+    cases k with
+    | zero => simp
+    | succ j =>
+      rw [List.take_succ_cons, List.map_cons, List.sum_cons, hz j]
+      split <;> omega
+  have hsum : (distinct.map nodeWeight).sum ≤ distinct.length * (7 * 2 ^ 22) +
       (sz o.statement + sz o.proof) := by
     have := sum_map_le (l := distinct) hnode
-    have hsplit : (distinct.map fun n ↦ 2 ^ 25 +
+    have hsplit : (distinct.map fun n ↦ 7 * 2 ^ 22 +
         (if n.level = 0 then sz o.statement + sz o.proof else 0)).sum =
-        distinct.length * 2 ^ 25 +
+        distinct.length * (7 * 2 ^ 22) +
           (distinct.map fun n ↦ if n.level = 0 then sz o.statement + sz o.proof else 0).sum := by
       rw [List.sum_map_add, List.map_const', List.sum_replicate, smul_eq_mul]
     omega
@@ -453,12 +468,13 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
           (distinct.map fun n ↦ statementWeight n.statement + proofWeight n.proof).sum +
           (distinct.map fun n ↦ ((nodeBatchings n).map BatchingRecord.weight).sum).sum +
           (distinct.map fun n ↦ ((nodeMatrices n).map MatrixRecord.weight).sum).sum := by
-      clear hmem hdec hown hnode hroot hsum hdist hlen hflat hb hm
+      clear_value distinct
+      clear hmem hdec hown hnode hroot hsum hlen hflat hb hm
       induction distinct with
       | nil => simp
       | cons n l ih => simp only [List.map_cons, List.sum_cons, ih, nodeWeight]; ring
-    have hpairs : ((distinct.map fun n ↦ (n.statement, n.proof)).map
-        fun p ↦ statementWeight p.1 + proofWeight p.2).sum =
+    have hpairs : ((distinct.map fun n ↦ (n.statement, n.nodeCount, n.proof)).map
+        fun p ↦ statementWeight p.1 + proofWeight p.2.2).sum =
         (distinct.map fun n ↦ statementWeight n.statement + proofWeight n.proof).sum := by
       rw [List.map_map]; rfl
     rcases hr : o.daRoot with _ | root
@@ -472,7 +488,7 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
       omega
   have hout := sz_output_le v o hv
   have hin := inputsWeight_le_sz o.list
-  have hl : distinct.length * 2 ^ 25 ≤ proofs * 2 ^ 25 := Nat.mul_le_mul_right _ hlen
+  have hl : distinct.length * (7 * 2 ^ 22) ≤ k * (7 * 2 ^ 22) := Nat.mul_le_mul_right _ hlen
   omega
 
 end

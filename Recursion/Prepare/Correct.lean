@@ -49,11 +49,11 @@ theorem listedInputs_eq : ∀ L : List Bytes,
 /-- **At Keccak-f[1600] the preparation's value is the prepared output** of the tree output the raw
 output parses as. -/
 theorem preparedWith_keccakF (seed : Digest) (r : RawOutput) (o : TreeOutput)
-    (hs : normStatement r.statement = o.statement) (hp : normProof r.proof = o.proof)
-    (hl : normList r.list = o.list) :
+    (hs : normStatement r.statement = o.statement) (hc : r.nodeCount = o.nodeCount)
+    (hp : normProof r.proof = o.proof) (hl : normList r.list = o.list) :
     preparedWith keccakF1600 seed r = preparedOutput seed o := by
-  have hn : normOf r = (o.statement, o.proof, o.list) := by
-    rw [normOf, hs, hp, hl]
+  have hn : normOf r = (o.statement, o.proof, o.list, o.nodeCount) := by
+    rw [normOf, hs, hp, hl, hc]
   have hst : spongeWith keccakF1600 (Vector.replicate 25 0) (keyBlocks seed) = keyState seed :=
     (keyState_eq_sponge seed).symm
   have hg : ∀ x, stateDigest (spongeWith keccakF1600 (keyState seed) (toBlocks x)) =

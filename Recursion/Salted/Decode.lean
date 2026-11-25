@@ -180,8 +180,8 @@ instance : DecodeFixed NodeStatement := ⟨by decode_fixed_tac instMachineDecodi
 instance : DecodeFixed Child := ⟨by decode_fixed_tac instMachineDecodingChild⟩
 instance : DecodeFixed BatchingHints := ⟨by decode_fixed_tac instMachineDecodingBatchingHints⟩
 instance : DecodeFixed NodeWitness := ⟨by decode_fixed_tac instMachineDecodingNodeWitness⟩
-instance : DecodeFixed SeedStatementAndWitness :=
-  ⟨by decode_fixed_tac instMachineDecodingSeedStatementAndWitness⟩
+instance : DecodeFixed SaltedDecoding :=
+  ⟨by decode_fixed_tac instMachineDecodingSaltedDecoding⟩
 instance : DecodeFixed TreeOutput := ⟨by decode_fixed_tac instMachineDecodingTreeOutput⟩
 instance : DecodeFixed TreeNode := ⟨by decode_fixed_tac instMachineDecodingTreeNode⟩
 

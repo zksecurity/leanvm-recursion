@@ -96,26 +96,26 @@ def collisionGameFor (G : SaltedGuest) : Game where
   Wins f salt records := WinsCollisionWith (spongeAnswers f) (stateAnswers f) G salt records
   evaluations records := seedEvaluations G + (records.map CollisionRecord.evaluations).sum
 
-/-- **The proof-challenge game** of the guest `G`. A player outputs a list of hash inputs and pairs
-of a statement and a proof. They win against `f` for a salt when the list has no collision under the
-keyed answers, the verifier with a second public digest accepts a proof with the answers the list
-explains, and a group of its challenges is bad or an unsupported codeword passes the queries of a
-completely listed level (`WinsProofWith`), with Keccak-256 the sponge over `f` and Keccak-f[1600]
-`f`. Checking them takes the seed's evaluations, the keyed hash of every listed input, and for each
-pair its statement's digest and a verifier run on its proof (`statementEvaluations`,
-`proofEvaluations`). -/
+/-- **The proof-challenge game** of the guest `G`. A player outputs a list of hash inputs and
+triples of a statement, a node count and a proof. They win against `f` for a salt when the list has
+no collision under the keyed answers, the verifier with a second public digest accepts a proof with
+the answers the list explains, and a group of its challenges is bad or an unsupported codeword
+passes the queries of a completely listed level (`WinsProofWith`), with Keccak-256 the sponge over
+`f` and Keccak-f[1600] `f`. Checking them takes the seed's evaluations, the keyed hash of every
+listed input, and for each triple its statement's digest with its count and a verifier run on its
+proof (`statementEvaluations`, `proofEvaluations`). -/
 def proofChallengeGameFor (G : SaltedGuest) : Game where
   Output := ProofRecords
   Wins f salt records := WinsProofWith (spongeAnswers f) (stateAnswers f) G salt records
   evaluations records := seedEvaluations G +
     (records.list.map fun x ↦ keccakBlocks (272 + x.length)).sum +
-    (records.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2).sum
-
-/-- **The batching game** of the guest `G`. A player outputs batching records, each children and
-batching hints. They win against `f` for a salt when a record has at most `16` children of the
-bytecode's shape and hints of `log₂ |bytecode|` rounds, and a batching challenge is bad in the
-transcript started at the batching's seed call under the seed (`WinsBatchingWith`), with Keccak-256
-the sponge over `f` and Keccak-f[1600] `f`. Checking them takes the seed's evaluations and each
+    (records.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum
+ /-- **The batching game** of the guest `G`. A player outputs batching records, each children, their
+node counts and batching hints. They win against `f` for a salt when a record has at most `16`
+children of the bytecode's shape and hints of `log₂ |bytecode|` rounds, and a batching challenge is
+bad in the transcript started at the batching's seed call under the seed (`WinsBatchingWith`), with
+Keccak-256 the sponge over `f` and Keccak-f[1600] `f`. Checking them takes the seed's evaluations
+and each
 record's (`BatchingRecord.evaluations`). -/
 def batchingGameFor (G : SaltedGuest) : Game where
   Output := List BatchingRecord

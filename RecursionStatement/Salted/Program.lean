@@ -106,15 +106,15 @@ abbrev nilTerm : Term := .constructor 0 []
 abbrev consTerm (head tail : Term) : Term := .constructor 1 [head, tail]
 
 /-- **The writer's entry** (function `0`), on a tree output's encoding (position `0`: its
-statement, proof, list and DA root) and a tree's encoding (position `1`): the records'
+statement, node count, proof, list and DA root) and a tree's encoding (position `1`): the records'
 constructor, its collision records the listed inputs, the derived DA claim of the DA root, if any,
 and the nodes' collision records (function `1`); its proof records the list and the nodes'
-statements and proofs (function `2`); its batching records (function `3`); its matrix records
-(function `4`). -/
+statements, node counts and proofs (function `2`); its batching records (function `3`); its matrix
+records (function `4`). -/
 def writerEntry : Term :=
-  let list := Term.field 2 (.position 0)
+  let list := Term.field 3 (.position 0)
   let collisions := consTerm (.constructor 0 [list])
-    (.case (.field 3 (.position 0))
+    (.case (.field 4 (.position 0))
       [.call 1 [.position 1], consTerm (.constructor 3 [.position 0]) (.call 1 [.position 2])])
   .constructor 0 [collisions, .constructor 0 [list, .call 2 [.position 1]],
     .call 3 [.position 1], .call 4 [.position 1]]
@@ -124,37 +124,41 @@ first node (function `5`) before those of the rest. -/
 def writerCollisions : Term :=
   .case (.position 0) [nilTerm, .call 5 [.position 0, .call 1 [.position 1]]]
 
-/-- **The proof records of the nodes** (function `2`): each node's statement and proof. -/
+/-- **The proof records of the nodes** (function `2`): each node's statement, node count and
+proof. -/
 def writerProofs : Term :=
   .case (.position 0) [nilTerm,
-    consTerm (.constructor 0 [.field 1 (.position 0), .field 2 (.position 0)])
+    consTerm (.constructor 0 [.field 1 (.position 0),
+        .constructor 0 [.field 2 (.position 0), .field 3 (.position 0)]])
       (.call 2 [.position 1])]
 
 /-- **The batching records of the nodes** (function `3`): for a decoded node, its witness's
-children and batching hints. -/
+children, the children's node counts and the witness's batching hints. -/
 def writerBatchings : Term :=
   .case (.position 0) [nilTerm,
-    .case (.field 3 (.position 0)) [.call 3 [.position 1],
+    .case (.field 4 (.position 0)) [.call 3 [.position 1],
       consTerm
-        (.constructor 0 [.field 0 (.field 2 (.position 0)), .field 4 (.field 2 (.position 0))])
+        (.constructor 0 [.field 0 (.field 3 (.position 0)), .field 4 (.position 0),
+          .field 4 (.field 3 (.position 0))])
         (.call 3 [.position 2])]]
 
 /-- **The matrix records of the nodes** (function `4`): for a decoded node with a matrix, the root
 of the DA claim it opens and the matrix. -/
 def writerMatrices : Term :=
   .case (.position 0) [nilTerm,
-    .case (.field 3 (.position 0)) [.call 4 [.position 1],
-      .case (.field 3 (.field 2 (.position 0))) [.call 4 [.position 2],
+    .case (.field 4 (.position 0)) [.call 4 [.position 1],
+      .case (.field 3 (.field 3 (.position 0))) [.call 4 [.position 2],
         consTerm (.constructor 0 [.field 0 (.field 0 (.position 0)), .field 1 (.position 0)])
           (.call 4 [.position 3])]]]
 
 /-- **A node's collision records before a list** (function `5`, on a node and the list): its
-statement; for a decoded node, the decoded statement and, for a matrix, the DA claim it opens. -/
+statement with its node count; for a decoded node, the decoded statement with the decoded node count
+and, for a matrix, the DA claim it opens. -/
 def writerNodeCollisions : Term :=
-  consTerm (.constructor 1 [.field 1 (.position 0)])
-    (.case (.field 3 (.position 0)) [.position 1,
-      consTerm (.constructor 1 [.field 1 (.position 0)])
-        (.case (.field 3 (.field 2 (.position 0))) [.position 2,
+  consTerm (.constructor 1 [.field 1 (.position 0), .field 2 (.position 0)])
+    (.case (.field 4 (.position 0)) [.position 1,
+      consTerm (.constructor 1 [.field 1 (.position 0), .field 2 (.position 0)])
+        (.case (.field 3 (.field 3 (.position 0))) [.position 2,
           consTerm (.constructor 2 [.field 0 (.position 0)]) (.position 3)])])
 
 /-- **The records writer**: its six functions. -/
@@ -193,7 +197,7 @@ def proofWeight (proof : Proof) : ℕ :=
 weight, or `9` for a DA claim. -/
 def CollisionRecord.weight : CollisionRecord → ℕ
   | .payloads inputs => inputsWeight inputs + 2
-  | .statement nodeStatement => statementWeight nodeStatement + 1
+  | .statement nodeStatement _ => statementWeight nodeStatement + 1
   | .daClaim _ => 9
   | .derivedDaClaim _ => 9
 
@@ -216,7 +220,7 @@ takes at most this many evaluations of Keccak-f[1600] besides those of the seed 
 input, which do not depend on the records. -/
 def Records.weight (records : Records) : ℕ :=
   (records.collisions.map CollisionRecord.weight).sum + inputsWeight records.proofs.list +
-    (records.proofs.proofs.map fun p ↦ statementWeight p.1 + proofWeight p.2).sum +
+    (records.proofs.proofs.map fun p ↦ statementWeight p.1 + proofWeight p.2.2).sum +
     (records.batchings.map BatchingRecord.weight).sum +
     (records.matrices.map MatrixRecord.weight).sum + 1
 
@@ -287,18 +291,18 @@ def checkerProof : Term :=
 its statement's weight, or `9`. -/
 def checkerCollision : Term :=
   .case (.position 0) [.call 3 [.position 0, addTerm (.position 2) (natTerm 2)],
-    .call 4 [.position 0, addTerm (.position 2) (natTerm 1)],
+    .call 4 [.position 0, addTerm (.position 3) (natTerm 1)],
     addTerm (.position 2) (natTerm 9), addTerm (.position 2) (natTerm 9)]
 
 /-- **The collision records' weight from `acc`** (function `9`). -/
 def checkerCollisions : Term :=
   .case (.position 0) [.position 1, .call 9 [.position 1, .call 8 [.position 0, .position 3]]]
 
-/-- **The statements' and proofs' weight from `acc`** (function `10`): for each pair, the
-statement's weight and the proof's. -/
+/-- **The statements' and proofs' weight from `acc`** (function `10`): for each statement, node
+count and proof, the statement's weight and the proof's. -/
 def checkerPairs : Term :=
-  .case (.position 0) [.position 1, .case (.position 0) [
-    .call 10 [.position 3, .call 7 [.position 1, .call 4 [.position 0, .position 5]]]]]
+  .case (.position 0) [.position 1, .case (.position 0) [.case (.position 1) [
+    .call 10 [.position 5, .call 7 [.position 1, .call 4 [.position 2, .position 7]]]]]]
 
 /-- **The proof records' weight from `acc`** (function `11`): the list's inputs' weight, then the
 statements' and proofs'. -/
@@ -316,8 +320,8 @@ def checkerChildren : Term :=
 /-- **A batching record's weight from `acc`** (function `13`): `16`, two for each sumcheck round,
 and its children's weight. -/
 def checkerBatching : Term :=
-  .case (.position 0) [.case (.position 1) [
-    .call 12 [.position 2, .call 2 [.position 0, addTerm (.position 5) (natTerm 16), natTerm 2]]]]
+  .case (.position 0) [.case (.position 2) [
+    .call 12 [.position 2, .call 2 [.position 0, addTerm (.position 6) (natTerm 16), natTerm 2]]]]
 
 /-- **The batching records' weight from `acc`** (function `14`). -/
 def checkerBatchings : Term :=

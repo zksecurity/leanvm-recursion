@@ -29,9 +29,9 @@
 \noindent leanVM~\cite{leanVM} is a hash-based zkVM whose main use is recursive aggregation of post-quantum signatures.
 Its authors proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
-We prove, in Lean~4 and on top of their formalization, a knowledge-soundness bound for leanVM's aggregation with Keccak-f the actual function, and with one change to the protocol: a random salt is published, and a seed derived from it keys every hash on data the adversary chooses.
+We prove, in Lean~4 and on top of their formalization, a knowledge-soundness bound for leanVM's aggregation with Keccak-f the actual function, and with two changes to the protocol: a random salt is published, and a seed derived from it keys every hash on data the adversary chooses; and every statement carries a node count, the number of proofs in the tree below it.
 The adversary is a program that is charged $c$ steps for each evaluation of Keccak-f it asks for.
-If it runs $t$ steps and outputs an accepted root proof with the hash inputs its proofs rely on, then for a tree of $n$ proofs and an output of size $s$ the extractor misses a witness with probability at most $((t + 2^{51} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-125}$ over the salt.
+If it runs $t$ steps and outputs an accepted root proof with the hash inputs its proofs rely on, then for a root that declares at most $n$ proofs and an output of size $s$ the extractor misses a witness with probability at most $((t + 2^{51} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-125}$ over the salt.
 The bound has no factor for the depth of the tree, and the extractor's running time is inside it.
 It rests on four hypotheses, one for each of four games about the salted hash: Keccak-f is at most twice as easy as the average permutation, up to $2^{-200}$, for programs of the same running time and length of at most $2^{64}$ bits.
 The rest is proved: the shares of bad challenges, the games against a random permutation with stored data, the extractor's running time and the correctness of the salted aggregation program.
@@ -55,14 +55,17 @@ A uniform 256-bit salt $\rho$ is published once; its seed is $\sigma=\Keccak(\rh
 The keyed hash is $H_\sigma(x)=\Keccak(\sigma\,\|\,0^{240}\,\|\,x)$; the key and the zeros fill two blocks.
 \begin{itemize}
 \item $H_\sigma$ hashes the Merkle leaves and nodes of every proof, the data-availability (DA) cells and nodes, the two digests of a statement's claim lists and the digest of a DA claim.
-\item A statement's digest is $D_\sigma(x)=\Keccak(\sigma\,\|\,d_1\,\|\,d_2\,\|\,d_{\mathrm{DA}}\,\|\,\text{cells})$.
-\item A transcript starts at $f(\sigma\,\|\,D_\sigma(x)\,\|\,\sigma\,\|\,0)$, the batching of child claims at $f(\sigma\,\|\,\Keccak(\text{label})\,\|\,0)$, and the membership challenge $z_\sigma(R)$ of a DA root $R$ is squeezed once from $f(\sigma\,\|\,R\,\|\,\Keccak(\text{label}')\,\|\,0)$.
+\item The digest of a statement $x$ with node count $k$ is $D_\sigma(x,k)=\Keccak(\sigma\,\|\,d_1\,\|\,d_2\,\|\,d_{\mathrm{DA}}\,\|\,\text{cells}\,\|\,g^k)$, with $g$ a generator of the field's multiplicative group.
+\item A transcript starts at $f(\sigma\,\|\,D_\sigma(x,k)\,\|\,\sigma\,\|\,0)$, the batching of child claims at $f(\sigma\,\|\,\Keccak(\text{label})\,\|\,0)$, and the membership challenge $z_\sigma(R)$ of a DA root $R$ is squeezed once from $f(\sigma\,\|\,R\,\|\,\Keccak(\text{label}')\,\|\,0)$.
 \item Signature verification uses the unsalted $\Keccak$.
 \end{itemize}
-A node's public input is two digests, $D_\sigma(x)$ and $\sigma$, and the verifier's public-input phase claims both with one challenge.
+A node's public input is two digests, $D_\sigma(x,k)$ and $\sigma$, and the verifier's public-input phase claims both with one challenge.
 An extracted execution is valid for its public input, so it holds $\sigma$ in memory, and every node of the tree runs under the published seed.
 This verifier has a round-by-round soundness certificate with every group's error at most $2^{-128}$ after the proof of work.
 The salted aggregation program, the \emph{guest}, also caps a node's signature claims at $2^{20}$.
+
+\textbf{The node count.} In leanVM's node relation nothing decreases from a node to its children, so a proof that verifies itself is not excluded, and it would justify a claim without a signature. The guest therefore checks that a node's count is one more than the sum of its children's counts, each at least $1$ and below $2^{60}$.
+A count then decreases from parent to child, no node is its own descendant, and a tree whose nodes satisfy the relation has at most as many nodes as its root's count.
 
 The running time counts all work done after the salt is published; earlier work counts only through the length of the adversary's program.
 A program built for the published salt is not ruled out: building it is work after the salt.
@@ -98,14 +101,14 @@ The slack $2^{-200}$ is for times so small that a game is won only by luck of th
 The \emph{tree} is extracted under $\sigma$: each node by the erasure-decoding extractor of Section~6, decoded by the guest's decoder, then its children, at every depth.
 The event is the conjunction of:
 \begin{itemize}
-\item \emph{accepted}: the outer verifier accepts the root proof for $(D_\sigma(x),\sigma)$, the claim about the bytecode that the statement leaves to the outer verifier holds, and the DA digest is $H_\sigma(R\,\|\,z_\sigma(R)\,\|\,0^8)$, or zero without $R$;
+\item \emph{accepted}: the outer verifier accepts the root proof for $(D_\sigma(x,k),\sigma)$ with $k\ge 1$ the root's node count, the claim about the bytecode that the statement leaves to the outer verifier holds, and the DA digest is $H_\sigma(R\,\|\,z_\sigma(R)\,\|\,0^8)$, or zero without $R$;
 \item \emph{aware}: $L$ covers what the proofs rely on (Section~4);
-\item the tree has at most $n$ distinct proofs, and the output has size at most $s$;
+\item the root's node count is at most $n$, and the output has size at most $s$;
 \item \emph{not extracted}: some signature claim of $x$ has no verifying raw signature in the tree, or no node opens $(R,z_\sigma(R))$ with a matrix of Reed--Solomon codewords.
 \end{itemize}
 
 \smallskip\noindent\textbf{Theorem} (\texttt{aggregationSoundness}).
-\emph{Let $c\ge 32$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ with $|\A|\le 2^{63}$ and all $t,n,s$ with $(t+2^{51}n+2^{12}s)/c+2^{25}n+2s\le 2^{100}$,}
+\emph{Let $c\ge 32$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ with $|\A|\le 2^{63}$ and all $t,n,s$ with $(t+2^{51}n+2^{12}s)/c+2^{25}n+2s\le 2^{88}$,}
 \[
 \Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{51}n+2^{12}s}{c}+2^{25}n+2s\Big)\cdot 2^{-125}.
 \]
@@ -115,7 +118,7 @@ The bound counts evaluations of $f$, each at $2^{-125}$: the $t/c$ that the adve
 The number of proofs enters only through these last two, and the depth of the tree does not enter at all: one extractor handles the whole tree and never reruns the adversary.
 The theorem is about the salted guest, which is proved correct, so it has no hypothesis about the aggregation program.
 
-\textbf{The exact bound.} The range hypothesis only rounds the exact bound (\texttt{aggregationSoundnessExact}), which holds at every $c\ge 1$: for $W\le 2^{117}$ and $|\A|\le 2^{63}$,
+\textbf{The exact bound.} The range hypothesis only rounds the exact bound (\texttt{aggregationSoundnessExact}), which holds at every $c\ge 1$: for $W\le 2^{88}$ and $|\A|\le 2^{63}$,
 \[
 \Pr_\rho[\text{event}] \;\le\; 4W\,(2^{-128}+2^{-177}) + 88\,W^2(2^{-256}+2^{-508}) + 200\,(|\A|+E+512)\,W\,2^{-256}.
 \]
@@ -123,7 +126,7 @@ The first term is the share of bad challenges, with $2^{-177}$ for the batching 
 The four slacks $2^{-200}$ of the hypotheses fit in the first term's $4W\cdot 2^{-177}$, since $W\ge 1$.
 $W=\lfloor T/c\rfloor$ bounds the reduction's calls and the evaluations of checking its output together, where the reduction's time is
 \[
-T \;=\; \underbrace{\tfrac{c+18}{c+1}\,t}_{\text{adversary}} \;+\; \underbrace{(2^{52}-2^{47})\,n + u\,s + 17}_{\text{extraction}} \;+\; c\cdot\underbrace{\big(2^{25}n+3s+2^{21}+\tfrac{s}{12}+19\big)}_{\text{evaluations}}.
+T \;=\; \underbrace{\tfrac{c+18}{c+1}\,t}_{\text{adversary}} \;+\; \underbrace{(2^{52}-2^{47})\,n + u\,s + 17}_{\text{extraction}} \;+\; c\cdot\underbrace{\big(7\cdot 2^{22}n+3s+2^{21}+\tfrac{s}{12}+19\big)}_{\text{evaluations}}.
 \]
 The adversary's time enters with the 17 steps at which the reduction passes on each of its calls.
 The extraction costs $2^{51}$ steps a proof for the extractor and $2^{51}$ for the guest's decoder, and $u\le 5158$ steps a unit of size.
@@ -212,7 +215,7 @@ Since the extractor's time is in the bound, its cost matters.
 leanVM's list-decoding extractor costs up to about $2^{82}$ steps a proof and is not used.
 The erasure-decoding extractor is a program of the cost machine, proved to compute what it defines, and costs at most $2^{51}$ steps on an accepted proof.
 Every execution it returns has at most $2^{30}$ steps.
-Over the tree it keeps the nodes met so far in a sorted map and finds a listed input by its digest in a sorted index, so a tree of $n$ distinct nodes costs at most $n$ times one node.
+Over the tree it finds a listed input by its digest in a sorted index, and it walks at most $n$ nodes and stops, so it costs at most $n$ times one node. If every node of the walk is as its parent declared, the tree has no more nodes than the root's count; otherwise a node met wins a game.
 Hashing the adversary's list and root statement is done by asking for $f$, one call a block.
 
 \textbf{The guest} is proved correct on the fork branch: it is knowledge sound in the form of leanVM's guest soundness theorem, with every hash and sponge under the decoded seed; on a valid execution of at most $2^{30}$ steps its decoder runs within $2^{51}$ steps; decoded statements have at most $2^{20}$ signature claims; its batching hints have at most $\log_2|\text{bytecode}|$ rounds; and its decoder program has at most $2^{26}$ bits.
@@ -235,7 +238,7 @@ The end theorem depends only on Lean's axioms \texttt{propext}, \texttt{Classica
 \item The hypothesis on the proof game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
 \item No lower bound is proved on what Keccak-f costs to compute; a choice of $c$, read as a statement about all computations, assumes that no program of at most $2^{64}$ bits computes it in fewer than $c$ steps. A program with tables can take fewer than the $13{,}196$ steps of the program without tables.
 \item Awareness is proved for a random permutation at the list read off the queries, for the records of one game; for Keccak, and at the list the adversary outputs, it is an assumption.
-\item The theorem says nothing about an adversary that knows or influences the salt, about trees with more than $n$ proofs, or about adversaries that are not aware.
+\item The theorem says nothing about an adversary that knows or influences the salt, or about adversaries that are not aware.
 \item The verifier and the aggregation program are Lean definitions. Their agreement with leanVM's Rust code is tested, not proved; for the salted guest by differential tests on the fork branch. Completeness is not claimed.
 \item The conclusion is that signatures verify; the security of the signature schemes is outside it. For data availability the theorem gives a matrix of codewords under the DA root, not that the root has only one matrix.
 \end{itemize}

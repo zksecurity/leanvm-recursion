@@ -84,9 +84,9 @@ theorem duplexP_proofRecordsCheck (guest : LeanIsaProgram) (seed : Digest) (r : 
   unfold ProofRecords.check
   refine ((hOnly_mapM _ (hOnly_keyedAnswerCall guest seed) _).duplexP h).bind fun _ h' _ ↦ ?_
   refine (duplexP_mapM _ (fun p h'' ↦ ?_) r.proofs h').bind fun _ _ _ ↦ trivial
-  refine ((hOnly_statementDigestCall seed p.1).duplexP h'').bind fun d h₃ hh ↦ ?_
+  refine ((hOnly_statementDigestCall seed p.1 p.2.1).duplexP h'').bind fun d h₃ hh ↦ ?_
   subst hh
-  exact ((duplexVm_iff_duplexP _ _).mp ((duplexVm_verifyKeyed guest seed _ p.2).of_subset
+  exact ((duplexVm_iff_duplexP _ _).mp ((duplexVm_verifyKeyed guest seed _ p.2.2).of_subset
     (List.nil_subset _)))
 
 theorem duplexVm_proofCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
@@ -158,9 +158,11 @@ theorem winsProofWith_mono {H H' : Bytes → Option Digest} {F F' : KeccakState 
   · rw [htab]
     exact accepted_mono (fun _ _ h ↦ h) hF hl
   · have hhist : listedHistory (SecondDigest.seededSecondDigest G.program
-        ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H' G σ) F' r.list p.2 =
+        ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H' G σ) F' r.list
+          p.2.2 =
         listedHistory (SecondDigest.seededSecondDigest G.program
-          ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H G σ) F r.list p.2 := by
+          ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H G σ) F r.list
+            p.2.2 := by
       unfold listedHistory
       rw [htab]
       exact (extractedHistory_mono hF hl).symm

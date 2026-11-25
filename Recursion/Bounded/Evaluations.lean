@@ -66,11 +66,11 @@ theorem length_paddedDeferredClaimCells (claim : DeferredClaim) :
     List.length_nil]
   split <;> simp
 
-theorem length_saltedStatementPreimage (seed : Digest) (s : NodeStatement) :
-    (saltedStatementPreimage seed s).length =
-      128 + 24 * (paddedDeferredClaimCells s.deferredClaim).length := by
+theorem length_saltedStatementPreimage (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    (saltedStatementPreimage seed s n).length =
+      144 + 24 * (paddedDeferredClaimCells s.deferredClaim).length := by
   simp [saltedStatementPreimage, statementPreimageFrom, length_digestBytes, List.length_flatMap,
-    length_E_toBytes]
+    length_E_toBytes, nodeCountBytes, K.toBytes]
   ring
 
 theorem length_daClaimPreimage (claim : DaClaim) : (daClaimPreimage claim).length = 64 := by
@@ -92,9 +92,6 @@ theorem statementEvaluations_le (s : NodeStatement) :
   unfold statementEvaluations statementWeight keccakBlocks
   omega
 
-theorem sum_map_le {α : Type} {l : List α} {f g : α → ℕ} (h : ∀ a ∈ l, f a ≤ g a) :
-    (l.map f).sum ≤ (l.map g).sum := List.sum_le_sum h
-
 theorem inputs_evaluations_le (inputs : List Bytes) :
     ((inputs.map (keyedInput zeroDigest)).map fun x ↦ keccakBlocks x.length).sum ≤
       inputsWeight inputs := by
@@ -112,7 +109,7 @@ theorem collisionRecord_evaluations_le (r : CollisionRecord) : r.evaluations ≤
     have := inputs_evaluations_le inputs
     simp only [CollisionRecord.evaluations, CollisionRecord.strings, CollisionRecord.weight]
     omega
-  | statement s =>
+  | statement s n =>
     have hp := length_paddedDeferredClaimCells s.deferredClaim
     simp only [CollisionRecord.evaluations, CollisionRecord.strings, CollisionRecord.weight,
       statementWeight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
@@ -165,37 +162,50 @@ theorem matrixRecord_evaluations_le (r : MatrixRecord) : r.evaluations ≤ r.wei
   norm_num
   omega
 
+/-- The cells of the count of children: at most `4`. -/
+theorem length_childCountCells_le (k : ℕ) : (Guest.Batch.childCountCells k).length ≤ 4 := by
+  unfold Guest.Batch.childCountCells
+  have := length_padToRate_le [Verifier.gpow k]
+  simpa using this
+
+/-- A child's cells: the points of its proof's claim and of its statement's deferred claim, and
+`7`. -/
+theorem length_childCells_le (d : Digest) (c : Child) :
+    (Guest.Batch.childCells ⟨d, c.freshClaim, c.statement.deferredClaim⟩).length ≤
+      c.freshClaim.bytecodePoint.length + c.statement.deferredClaim.bytecodePoint.length + 7 := by
+  have := length_padToRate_le (ChildClaims.words ⟨d, c.freshClaim, c.statement.deferredClaim⟩)
+  have hw : (ChildClaims.words ⟨d, c.freshClaim, c.statement.deferredClaim⟩).length =
+      c.freshClaim.bytecodePoint.length + c.statement.deferredClaim.bytecodePoint.length + 4 := by
+    simp only [ChildClaims.words, DeferredClaim.cells, List.length_append, List.length_cons,
+      List.length_nil]
+    omega
+  simp only [Guest.Batch.childCells]
+  omega
+
+/-- The cells of the children's claims under `zeroDigest`, each with its node count: at most the
+points of each child's claims and `7`. -/
+theorem length_childClaimsCells_le : ∀ (cs : List Child) (ns : List ℕ),
+    ((saltedChildClaims zeroDigest cs ns).flatMap Guest.Batch.childCells).length ≤
+      (cs.map fun c ↦ c.freshClaim.bytecodePoint.length +
+        c.statement.deferredClaim.bytecodePoint.length + 7).sum
+  | [], _ => by simp [saltedChildClaims]
+  | _ :: _, [] => by simp [saltedChildClaims]
+  | c :: cs, k :: ns => by
+    have ih := length_childClaimsCells_le cs ns
+    have hc := length_childCells_le (saltedStatementDigest zeroDigest c.statement k) c
+    simp only [saltedChildClaims, List.zip_cons_cons, List.map_cons, List.flatMap_cons,
+      List.length_append, List.sum_cons] at ih hc ⊢
+    omega
+
 theorem batchingRecord_evaluations_le (r : BatchingRecord) : r.evaluations ≤ r.weight := by
   rw [batchingRecord_weight_eq, BatchingRecord.evaluations, childrenWeight]
-  have hcells : (Guest.Batch.cellsBeforeChallenge (saltedChildClaims zeroDigest r.children)).length ≤
+  have hcells : (Guest.Batch.cellsBeforeChallenge (r.claims zeroDigest)).length ≤
       4 + (r.children.map fun c ↦ c.freshClaim.bytecodePoint.length +
         c.statement.deferredClaim.bytecodePoint.length + 7).sum := by
-    simp only [Guest.Batch.cellsBeforeChallenge, List.length_append, List.length_flatMap,
-      saltedChildClaims, List.map_map]
-    have h1 : (Guest.Batch.childCountCells (List.map (fun child ↦ (⟨saltedStatementDigest
-        zeroDigest child.statement, child.freshClaim, child.statement.deferredClaim⟩ :
-          ChildClaims)) r.children).length).length ≤ 4 := by
-      unfold Guest.Batch.childCountCells
-      have := length_padToRate_le [Verifier.gpow (List.map (fun child ↦ (⟨saltedStatementDigest
-        zeroDigest child.statement, child.freshClaim, child.statement.deferredClaim⟩ :
-          ChildClaims)) r.children).length]
-      simpa using this
-    have h2 := sum_map_le (l := r.children)
-      (f := fun c ↦ (Guest.Batch.childCells ⟨saltedStatementDigest zeroDigest c.statement,
-        c.freshClaim, c.statement.deferredClaim⟩).length)
-      (g := fun c ↦ c.freshClaim.bytecodePoint.length +
-        c.statement.deferredClaim.bytecodePoint.length + 7) fun c _ ↦ by
-      have := length_padToRate_le (ChildClaims.words ⟨saltedStatementDigest zeroDigest c.statement,
-        c.freshClaim, c.statement.deferredClaim⟩)
-      have hw : (ChildClaims.words ⟨saltedStatementDigest zeroDigest c.statement,
-          c.freshClaim, c.statement.deferredClaim⟩).length =
-          c.freshClaim.bytecodePoint.length + c.statement.deferredClaim.bytecodePoint.length + 4 := by
-        simp only [ChildClaims.words, DeferredClaim.cells, List.length_append, List.length_cons,
-          List.length_nil]
-        omega
-      simp only [Guest.Batch.childCells]
-      omega
-    simp only [Function.comp_def] at h2 ⊢
+    have h1 := length_childCountCells_le (r.claims zeroDigest).length
+    have h2 := length_childClaimsCells_le r.children r.childCounts
+    simp only [Guest.Batch.cellsBeforeChallenge, List.length_append, BatchingRecord.claims]
+      at h1 h2 ⊢
     omega
   have hst := sum_map_le (l := r.children) (f := fun c ↦ statementEvaluations c.statement)
     (g := fun c ↦ statementWeight c.statement) fun c _ ↦ by
@@ -218,7 +228,7 @@ theorem evaluations_parts (G : SaltedGuest) (c : List CollisionRecord) (p : Proo
     (Records.mk c p b m).evaluations G = seedEvaluations G +
       (c.map CollisionRecord.evaluations).sum +
       (p.list.map fun x ↦ keccakBlocks (272 + x.length)).sum +
-      (p.proofs.map fun q ↦ statementEvaluations q.1 + proofEvaluations q.2).sum +
+      (p.proofs.map fun q ↦ statementEvaluations q.1 + proofEvaluations q.2.2).sum +
       (b.map BatchingRecord.evaluations).sum + (m.map MatrixRecord.evaluations).sum := by
   simp only [Records.evaluations, seedEvaluations, List.map_cons, List.sum_cons]
   omega
@@ -231,9 +241,9 @@ theorem evaluations_le_weight (G : SaltedGuest) (r : Records) :
       inputsWeight r.proofs.list :=
     sum_map_le fun x _ ↦ keccakBlocks_keyed_le x.length
   have h3 := sum_map_le (l := r.proofs.proofs)
-    (f := fun p ↦ statementEvaluations p.1 + proofEvaluations p.2)
-    (g := fun p ↦ statementWeight p.1 + proofWeight p.2) fun p _ ↦ by
-      have := statementEvaluations_le p.1; have := proofEvaluations_le p.2; omega
+    (f := fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2)
+    (g := fun p ↦ statementWeight p.1 + proofWeight p.2.2) fun p _ ↦ by
+      have := statementEvaluations_le p.1; have := proofEvaluations_le p.2.2; omega
   have h4 := sum_map_le (l := r.batchings) fun b _ ↦ batchingRecord_evaluations_le b
   have h5 := sum_map_le (l := r.matrices) fun m _ ↦ matrixRecord_evaluations_le m
   simp only [Records.evaluations, Records.weight, seedEvaluations, List.map_cons, List.sum_cons]

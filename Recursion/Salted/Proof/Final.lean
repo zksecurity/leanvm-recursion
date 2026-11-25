@@ -132,7 +132,7 @@ theorem one_le_pot_of_event (prog : LeanIsaProgram) (input : SecondDigest.Public
 theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r : ProofRecords)
     (hw : WinsProofWith (lookH ℓ) (lookF ℓ) G salt r) :
     1 ≤ derivedPot (digestBytes salt ++ ivInput G.program) (ivInput G.program) ℓ := by
-  obtain ⟨σ, hσ, hall, hcol, ⟨stmt, π⟩, hmem, d, hd, hl, hev⟩ := hw
+  obtain ⟨σ, hσ, hall, hcol, ⟨stmt, cnt, π⟩, hmem, d, hd, hl, hev⟩ := hw
   set s₀ := digestBytes salt ++ ivInput G.program with hs₀
   set iv := ivInput G.program with hiv
   have hσ' : lookH ℓ s₀ = some σ := hσ

@@ -20,22 +20,21 @@ public import Recursion.Prepare.Price
 # The extraction time
 
 For a correct guest's decoder bounds (`decoderBound` steps, `2^20` claims a child), the node
-extractor of the guest, a depth and a number of nodes `1 ≤ proofs < 2^92` and a raw output of
-size `s ≤ size < 2^124`, the preparation's price besides its calls' charges, the salted tree
-extractor's budget, the records writer's, the records checker's at the records' bound
-`recordsBound proofs size = 2^25 · proofs + 3 · size + 12` and the finish's `40` are together at
-most `extractionTime proofs size`, that is
+extractor of the guest, a number of proofs `0 < proofs < 2^92`, a walk of at most `proofs` nodes and
+a raw output of size `s ≤ size < 2^124`, the preparation's price besides its calls' charges, the
+salted tree extractor's budget, the records writer's, the records checker's at the records' bound
+`recordsBound proofs size = 7 · 2^22 · proofs + 3 · size + 12` and the finish's `40` are together
+at most `extractionTime proofs size`, that is
 `(decoderBound + 2^51 - 2^47) · proofs + sizeUnitPrice (indexLevels size) · size`
 (**`extraction_le`**):
 
 * the node extractor's price at an index of at most `2^125` entries is at most `2^51 - 2^49` and
   `1589` a unit of the proof's size (`nodeBudget_le_deep`, the price at the largest program by
   `decide`);
-* a visit of the walk, its key, a lookup in the sorted set of the nodes met and an insertion, is
-  at most `2^44` in a tree of fewer than `2^92` nodes (`visitPrice_le`);
-* a node costs the guest decoder's `decoderBound`, the node extractor's `2^51 - 2^49`, `16`
-  visits of its children and less than `2^41` more; the root costs its `17` visits instead of a
-  child's `16`, and its other terms at most a child's;
+* a step of the walk, the node's entry and its children's visits, is at most `2800`;
+* a node costs the guest decoder's `decoderBound`, the node extractor's `2^51 - 2^49`, a step of
+  the walk and less than `2^41` more; the root costs its decoding at the output's size, its other
+  terms at most a child's;
 * a unit of the output's size costs at most `sizeUnitPrice D` at an index of at most `2^D`
   entries: a listed input's share of the index built in one go, and `4900` for the preparation's
   steps (`preparationPrice_le`, at most `2700`), the node extractor on the root proof (`1589`) and
@@ -104,10 +103,10 @@ theorem indexLevels_mono {s t : ℕ} (h : s ≤ t) : indexLevels s ≤ indexLeve
   simp only [Nat.log2_eq_log_two]
   exact Nat.add_le_add_right (Nat.log_mono_right (by omega)) 1
 
-/-- **The records' bound** at `proofs` proofs and an output of size `size`: the records of a tree
-of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 12`
+/-- **The records' bound** at `proofs` proofs and an output of size `size`: the records of the
+first `proofs` nodes of a tree weigh at most `7 · 2^22 · proofs + 3 · size + 12`
 (`treeRecords_weight_le`). -/
-def recordsBound (proofs size : ℕ) : ℕ := 2 ^ 25 * proofs + 3 * size + 12
+def recordsBound (proofs size : ℕ) : ℕ := 7 * 2 ^ 22 * proofs + 3 * size + 12
 
 /-- **A unit of the output's size** at an index of at most `2^D` entries: a listed input's share of the index
 built in one go, `210·D + 11858` per `128` of the size, and `4900` for the preparation's steps
@@ -120,35 +119,17 @@ def sizeUnitPrice (D : ℕ) : ℕ := (210 * D + 11858) / 128 + 4900
 `size / 12 + 7` (`preparationCalls_le`). -/
 def preparationCallsBound (size : ℕ) : ℕ := size / 12 + 7
 
-/-- **The extraction time** at `proofs` proofs and an output of size `size`: the guest decoder's
-bound and `2^51 - 2^47` a proof, the node extractor's price on a proof of at most `2^20` bytes,
-the visits of a node's children and the rest of a node's visit; `sizeUnitPrice` at the index's
-levels a unit of the output's size, for the preparation, the index of its listed pairs, the node
-extractor on the root proof and the checker's walk. -/
+/-- **The extraction time** at `proofs` proofs and an output of size `size`, for a walk of at most
+`proofs` nodes: the guest decoder's bound and `2^51 - 2^47` a node, the node extractor's price
+on a proof of at most `2^20` bytes, a step of the walk and the rest of a node's share;
+`sizeUnitPrice` at the index's levels a unit of the output's size, for the preparation, the index
+of its listed pairs, the node extractor on the root proof and the checker's walk. -/
 def extractionTime (proofs size : ℕ) : ℕ :=
   (decoderBound + 2 ^ 51 - 2 ^ 47) * proofs + sizeUnitPrice (indexLevels size) * size
 
 theorem nodeConstDeep_le : nodeConstDeep ≤ 2 ^ 51 - 2 ^ 49 := by
   unfold nodeConstDeep
   decide
-
-/-- **A visit of the walk** in a tree of fewer than `2^92` nodes, children's statements and proofs
-of size at most `12241100` together and levels of at most `2` limbs: at most `2^44`. -/
-theorem visitPrice_le {N K Ld : ℕ} (hN : N < 2 ^ 92) (hK : K ≤ 12241100) (hLd : Ld ≤ 2) :
-    visitPrice N K Ld ≤ 2 ^ 44 := by
-  have hD : seenLevels N ≤ 92 := by
-    unfold seenLevels
-    rcases Nat.eq_zero_or_pos N with rfl | hpos
-    · simp
-    · have := (Nat.log2_lt (by omega)).mpr hN
-      omega
-  have hW : seenLimbs N ≤ 2 := by unfold seenLimbs; omega
-  have hL : seenKeySize K Ld ≤ 36723302 := by unfold seenKeySize; omega
-  calc visitPrice N K Ld ≤ 220 * 12241100 + 92 * (20 + (40 + 52 * 36723302 + 9 * 2) * (92 + 2)) +
-        (52 * 36723302 + 37) * 92 + (32 + 2 * 2) * (92 + 1) + 18 * 2 + 600 := by
-        unfold visitPrice
-        gcongr
-    _ ≤ 2 ^ 44 := by norm_num
 
 /-- **A child's decoding**: at most the guest decoder's bound and `2^51 - 2^49 + 2^40`. -/
 theorem childDecodingPrice_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
@@ -186,58 +167,49 @@ theorem sizePart_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
   omega
 
 /-- **The extraction time bounds the extractor's work**: the preparation's price on a raw output
-of size at most `size`, the salted tree extractor's budget at depth and nodes `proofs`, from `1`
-on, the records writer's, the records checker's at the records' bound and `40`. -/
+of size at most `size`, the salted tree extractor's budget at `proofs` nodes, the records writer's
+on as many nodes, the records checker's at the records' bound and `40`, from one proof on. -/
 theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.ErasureTree.RawOutput)
-    (hp1 : 1 ≤ proofs) (hp : proofs < 2 ^ 92) (hs : (encodeValue r).size ≤ size)
+    (hp1 : 0 < proofs) (hp : proofs < 2 ^ 92) (hs : (encodeValue r).size ≤ size)
     (hsize : size < 2 ^ 124)
     (hprep : Prepare.preparationPrice r ≤ 2700 * (encodeValue r).size + 300000) :
     Prepare.preparationPrice r +
-        saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) proofs proofs
+        saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) proofs
           (encodeValue r).size +
         writerBudget proofs + checkerBudget (recordsBound proofs size) + 40 ≤
       extractionTime proofs size := by
   set s := (encodeValue r).size
   have hsz := sizePart_le G (lt_of_le_of_lt hs hsize)
   have hch := childDecodingPrice_le G (lt_of_le_of_lt hs hsize)
-  have hK : childKeySize G (nodeExtractorOf G acceptedProofSize) (2 ^ 20) ≤ 12241100 := by
-    have hb := log2_bytecode_le G
-    have ha := acceptedProofSize_eq
-    unfold childKeySize
-    rw [nodeExtractorOf_acceptedSize]
-    omega
-  have hLd : limbCount proofs ≤ 2 := by
-    rw [limbs_le_iff (by norm_num)]
-    calc proofs < 2 ^ 92 := hp
-      _ ≤ 2 ^ (64 * 2) := Nat.pow_le_pow_right (by norm_num) (by norm_num)
-  have hv := visitPrice_le hp hK hLd
   have hW : limbCount (recordsBound proofs size) ≤ 2 := by
     rw [limbs_le_iff (by norm_num)]
     unfold recordsBound
-    have h1 : 2 ^ 25 * proofs ≤ 2 ^ 25 * 2 ^ 92 := Nat.mul_le_mul_left _ hp.le
-    have e1 : (2 : ℕ) ^ 25 * 2 ^ 92 = 2 ^ 117 := by rw [← pow_add]
+    have h1 : 7 * 2 ^ 22 * proofs ≤ 7 * 2 ^ 22 * 2 ^ 92 := Nat.mul_le_mul_left _ hp.le
     have e2 : (2 : ℕ) ^ (64 * 2) = 16 * 2 ^ 124 := by
       rw [show (16 : ℕ) = 2 ^ 4 from rfl, ← pow_add]
-    have e3 : (2 : ℕ) ^ 124 = 128 * 2 ^ 117 := by
-      rw [show (128 : ℕ) = 2 ^ 7 from rfl, ← pow_add]
+    have e3 : (7 : ℕ) * 2 ^ 22 * 2 ^ 92 ≤ 2 ^ 124 := by norm_num
     omega
-  have hc : checkerBudget (recordsBound proofs size) ≤
-      192 * (2 ^ 25 * proofs + 3 * size + 12 + 5) := by
+  have hc : checkerBudget (recordsBound proofs size) ≤ 192 * (recordsBound proofs size + 5) := by
     unfold checkerBudget
-    generalize hR : recordsBound proofs size = W at hW ⊢
+    generalize recordsBound proofs size = W at hW ⊢
     calc 64 * (W + 5) * (limbCount W + 1) ≤ 64 * (W + 5) * 3 :=
           Nat.mul_le_mul_left _ (by omega)
       _ = 192 * (W + 5) := by ring
-      _ = _ := by rw [← hR]; rfl
-  generalize hVd : visitPrice proofs (childKeySize G (nodeExtractorOf G acceptedProofSize) (2 ^ 20))
-    (limbCount proofs) = v at hv
+  have hws : walkStepPrice proofs ≤ 2800 := by
+    have : limbCount proofs ≤ 2 := by
+      rw [limbs_le_iff (by norm_num)]
+      calc proofs < 2 ^ 92 := hp
+        _ < 2 ^ (64 * 2) := Nat.pow_lt_pow_right (by norm_num) (by norm_num)
+    unfold walkStepPrice
+    omega
+  have hwm : walkStepPrice proofs * proofs ≤ 2800 * proofs :=
+    Nat.mul_le_mul_right _ hws
   generalize hCd : childDecodingPrice G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) s
     = c at hch
   have hB : decoderBound = 2 ^ 51 := rfl
   rw [hB] at hch
-  have hm : (16 * v + c) * (proofs - 1) ≤
-      (16 * 2 ^ 44 + 2 ^ 51 + (2 ^ 51 - 2 ^ 49) + 2 ^ 40) * (proofs - 1) :=
-    Nat.mul_le_mul_right _ (by omega)
+  have hm : c * (proofs - 1) ≤ (2 ^ 51 + (2 ^ 51 - 2 ^ 49) + 2 ^ 40) * (proofs - 1) :=
+    Nat.mul_le_mul_right _ hch
   have hroot : rootDecodingPrice (nodeExtractorOf G acceptedProofSize) decoderBound s =
       (nodeExtractorOf G acceptedProofSize).price (indexLevels s) s + decoderBound + 43 := by
     simp only [rootDecodingPrice]
@@ -251,24 +223,23 @@ theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.Erasu
       _ = U * size + 1590 * size := by ring
   have hunit : sizeUnitPrice (indexLevels size) * size = U * size + 4900 * size := by
     unfold sizeUnitPrice; ring
-  unfold saltedTreeBudget writerBudget extractionTime
-  rw [hroot, hVd, hCd, hunit]
-  have hlin : (decoderBound + 2 ^ 51 - 2 ^ 47) * proofs =
-      4362862139015168 * (proofs - 1) + 4362862139015168 := by
-    rw [hB]
-    obtain ⟨q, rfl⟩ : ∃ q, proofs = q + 1 := ⟨proofs - 1, by omega⟩
-    simp only [Nat.add_sub_cancel]
-    ring
+  have hET : extractionTime proofs size =
+      4362862139015168 * proofs + (U * size + 4900 * size) := by
+    rw [extractionTime, hunit, hB]
+    norm_num
+  have hTB : saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
+      proofs s = listIndexPrice s (indexLevels s) +
+        rootDecodingPrice (nodeExtractorOf G acceptedProofSize) decoderBound s +
+        childDecodingPrice G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) s *
+          (proofs - 1) + walkStepPrice proofs * proofs + 140 := rfl
+  have hrb : recordsBound proofs size = 7 * 2 ^ 22 * proofs + 3 * size + 12 := rfl
+  obtain ⟨p, rfl⟩ : ∃ p, proofs = p + 1 := ⟨proofs - 1, by omega⟩
+  rw [hET, hTB, hCd, hroot, hB, writerBudget]
+  simp only [Nat.add_sub_cancel] at hm ⊢
   have e : (2 : ℕ) ^ 51 - 2 ^ 49 + 2 ^ 30 = 1688850934005760 := by norm_num
   rw [e] at hsz
-  rw [hlin, hB]
-  have e2 : (16 * 2 ^ 44 + 2 ^ 51 + (2 ^ 51 - 2 ^ 49) + 2 ^ 40 : ℕ) = 4223224162287616 := by
-    norm_num
+  have e2 : (2 ^ 51 + (2 ^ 51 - 2 ^ 49) + 2 ^ 40 : ℕ) = 3941749185576960 := by norm_num
   rw [e2] at hm
-  have hp' : 192 * (2 ^ 25 * proofs) = 6442450944 * (proofs - 1) + 6442450944 := by
-    obtain ⟨q, rfl⟩ : ∃ q, proofs = q + 1 := ⟨proofs - 1, by omega⟩
-    simp only [Nat.add_sub_cancel]
-    ring
   omega
 
 end

@@ -123,18 +123,19 @@ theorem hashCollides_of_collision {ℓ : Log} {G : SaltedGuest} {salt : Salt}
   · exact Or.inl ⟨x, y, d, hne, hx, hy⟩
   · exact Or.inr ⟨x, hx⟩
 
-theorem take_statementPreimageFrom (seed a b : Digest) (s : NodeStatement) :
-    (statementPreimageFrom seed a b s).take 32 = digestBytes seed := by
+theorem take_statementPreimageFrom (seed a b : Digest) (s : NodeStatement) (n : ℕ) :
+    (statementPreimageFrom seed a b s n).take 32 = digestBytes seed := by
   simp only [statementPreimageFrom, List.append_assoc]
   rw [List.take_append_of_le_length (by rw [digestBytes_length]), List.take_of_length_le
     (by rw [digestBytes_length])]
 
 theorem take_statementPreimageWith {H : Bytes → Option Digest} {seed : Digest} {s : NodeStatement}
-    {x : Bytes} (h : statementPreimageWith H seed s = some x) : x.take 32 = digestBytes seed := by
+    {n : ℕ} {x : Bytes} (h : statementPreimageWith H seed s n = some x) :
+    x.take 32 = digestBytes seed := by
   simp only [statementPreimageWith, keyedHashWith, bind, Option.bind_eq_some_iff, pure,
     Option.some.injEq] at h
   obtain ⟨a, -, b, -, rfl⟩ := h
-  exact take_statementPreimageFrom seed a b s
+  exact take_statementPreimageFrom seed a b s n
 
 end
 end Recursion.Salted

@@ -18,7 +18,7 @@
 | `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs at a price of a call, their run and output. |
 | `RecursionStatement/Salted/Comparison.lean` | `Game`, the four games (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`), the checked output, `Game.advantageFor`, `𝔼[f \| …]`, `KeccakAsHardAsRandomFor`; the local games on whole records (`LocalGame`), `IdealAdversary`, `LocalGame.idealAdvantage`. |
 | `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The games' records and checks, and the counts of checking evaluations (`seedEvaluations`, `Records.evaluations`). |
-| `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `proofCountFor`, `WitnessesExtractedFor`. |
+| `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`. |
 | `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt and the tree extracted to a depth. |
 | `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean` | The node extractor, `SaltedGuest.Correct`, `extractedStepCap`, `decoderBound`, the tree extractor's budget and the prices of its parts, among them the index of the listed pairs (`listIndexPrice`). |
 | `RecursionStatement/Salted/Statement.lean`, `Program.lean` | The prepared output, the reduction and its bits (`oracleReductionBits`), its records writer and checker, `birthday`, `storedData` and the bounds against a random permutation. |

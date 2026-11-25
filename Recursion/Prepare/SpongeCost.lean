@@ -18,7 +18,7 @@ public import Recursion.ErasureTree.DigestCost
 * `toBlocks_cost`: the blocks of `n` bytes, `6818` a whole block and `11351` for the last;
 * `normOf_cost`: the normalization, `250` a unit of the raw output's size;
 * `jobsOf_cost`: the hashing's inputs, `24` a unit of the normalized list's size and `3201` a claim;
-* `rootBlocksOf_cost`: the root statement's preimage and its blocks;
+* `rootBlocksOf_cost`: the root statement's preimage with its node count, and its blocks;
 * `preparedOf_cost`: the prepared output, `11` an entry of the accumulator.
 -/
 
@@ -33,11 +33,11 @@ public section
 variable (P : MachineProgram)
 
 /-- A lane read from an array byte by byte, lane `i ≤ 16`: at most `163`. -/
-theorem laneAt_cost (hP : Includes P Auto.Recursion.Prepare.laneAt.c1186.costDeps)
+theorem laneAt_cost (hP : Includes P Auto.Recursion.Prepare.laneAt.c1187.costDeps)
     (bytes : Array UInt8) (i : ℕ) (hi : i ≤ 16) :
-    machineCost P Auto.Recursion.Prepare.laneAt.c1186.costIdx [encodeValue bytes, encodeValue i] ≤
+    machineCost P Auto.Recursion.Prepare.laneAt.c1187.costIdx [encodeValue bytes, encodeValue i] ≤
       163 := by
-  rw [Auto.Recursion.Prepare.laneAt.c1186.costEq P hP]
+  rw [Auto.Recursion.Prepare.laneAt.c1187.costEq P hP]
   simp only [limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
     limbs_of_lt (by omega : 8 * i + 1 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 2 < 2 ^ 64),
     limbs_of_lt (by omega : 8 * i + 3 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 4 < 2 ^ 64),
@@ -190,16 +190,16 @@ theorem length_listedInputs_le : ∀ L : List Bytes, (listedInputs L).length ≤
 
 /-- **The hashing's inputs**: the listed inputs, `30` a unit of the list's size, and the claim
 lists' bytes, `3201` a claim. -/
-theorem jobsOf_cost (hP : Includes P jobsOfC.costDeps) (n : NodeStatement × Proof × List Bytes) :
+theorem jobsOf_cost (hP : Includes P jobsOfC.costDeps) (n : NormOutput) :
     machineCost P jobsOfC.costIdx [encodeValue n] ≤
-      41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35 := by
+      41 * sz n.2.2.1 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 50 := by
   rw [jobsOfC.costEq P hP]
-  have h1 := listedInputs_cost P (by includes) n.2.2
+  have h1 := listedInputs_cost P (by includes) n.2.2.1
   have h2 := xmssListBytes_cost P (by includes) n.1.claims.xmss
   have h3 := sphincsListBytes_cost P (by includes) n.1.claims.sphincs
-  have h4 := append_cost P (by includes) (listedInputs n.2.2) (claimJobs n.1)
-  have h5 := length_listedInputs_le n.2.2
-  have h6 := length_le_sz n.2.2
+  have h4 := append_cost P (by includes) (listedInputs n.2.2.1) (claimJobs n.1)
+  have h5 := length_listedInputs_le n.2.2.1
+  have h6 := length_le_sz n.2.2.1
   omega
 
 theorem rootBytes_length (seed : Digest) (s : NodeStatement) (acc : List (Bytes × Digest)) :
@@ -210,19 +210,29 @@ theorem rootBytes_length (seed : Digest) (s : NodeStatement) (acc : List (Bytes 
   simp only [List.length_append, length_digestBytes']
   omega
 
-/-- **The root statement's blocks**: its preimage, `1856` a deferred cell, and its blocks. -/
+theorem rootBytes_length' (seed : Digest) (s : NodeStatement) (k : ℕ)
+    (acc : List (Bytes × Digest)) :
+    (digestBytes seed ++ digestBytes (headDigest acc.tail) ++ digestBytes (headDigest acc) ++
+      digestBytes s.claims.daDigest ++ deferredBytes s.deferredClaim ++ countBytes k).length ≤
+      24 * s.deferredClaim.cells.length + 168 := by
+  have := rootBytes_length seed s acc
+  rw [List.length_append, length_countBytes]
+  omega
+
+/-- **The root statement's blocks**: its preimage with its node count, `2120` a deferred cell and
+the count's limbs, and its blocks. -/
 theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Digest)
-    (n : NodeStatement × Proof × List Bytes) (acc : List (Bytes × Digest)) :
+    (n : NormOutput) (acc : List (Bytes × Digest)) :
     machineCost P rootBlocksOfC.costIdx [encodeValue seed, encodeValue n, encodeValue acc] ≤
-      1856 * n.1.deferredClaim.cells.length +
-        (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351 := by
-  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1194.costEq P (by includes)]
+      2120 * n.1.deferredClaim.cells.length +
+        (24 * n.1.deferredClaim.cells.length + 168) / 136 * 6818 + limbCount n.2.2.2 + 33500 := by
+  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1195.costEq P (by includes)]
   have d1 := digestPart_cost P (by includes) (by includes) (by includes) seed
   have d2 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc.tail)
   have d3 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc)
   have d4 := digestPart_cost P (by includes) (by includes) (by includes) n.1.claims.daDigest
-  have hh1 := Auto.Recursion.Prepare.headDigest.c1195.costEq P (by includes) acc.tail
-  have hh2 := Auto.Recursion.Prepare.headDigest.c1195.costEq P (by includes) acc
+  have hh1 := Auto.Recursion.Prepare.headDigest.c1196.costEq P (by includes) acc.tail
+  have hh2 := Auto.Recursion.Prepare.headDigest.c1196.costEq P (by includes) acc
   have hd := deferredBytes_cost P (by includes) n.1.deferredClaim
   have a1 := append_cost P (by includes) (digestBytes seed) (digestBytes (headDigest acc.tail))
   have a2 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail))
@@ -231,14 +241,22 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
     digestBytes (headDigest acc)) (digestBytes n.1.claims.daDigest)
   have a4 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail) ++
     digestBytes (headDigest acc) ++ digestBytes n.1.claims.daDigest) (deferredBytes n.1.deferredClaim)
+  have a5 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail) ++
+    digestBytes (headDigest acc) ++ digestBytes n.1.claims.daDigest ++
+      deferredBytes n.1.deferredClaim) (countBytes n.2.2.2)
+  have hcb := countBytesC_cost P (by includes) n.2.2.2
   have ht := toBlocks_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail) ++
-    digestBytes (headDigest acc) ++ digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim)
+    digestBytes (headDigest acc) ++ digestBytes n.1.claims.daDigest ++
+      deferredBytes n.1.deferredClaim ++ countBytes n.2.2.2)
   have hl := rootBytes_length seed n.1 acc
+  have hl' := rootBytes_length' seed n.1 n.2.2.2 acc
   have hq : (digestBytes seed ++ digestBytes (headDigest acc.tail) ++ digestBytes (headDigest acc) ++
-      digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim).length / 136 * 6818 ≤
-      (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 :=
-    Nat.mul_le_mul_right _ (Nat.div_le_div_right hl)
-  simp only [List.length_append, length_digestBytes'] at a1 a2 a3 a4
+      digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim ++
+        countBytes n.2.2.2).length / 136 * 6818 ≤
+      (24 * n.1.deferredClaim.cells.length + 168) / 136 * 6818 :=
+    Nat.mul_le_mul_right _ (Nat.div_le_div_right hl')
+  have hdl := length_deferredBytes_le n.1.deferredClaim
+  simp only [List.length_append, length_digestBytes'] at a1 a2 a3 a4 a5
   have hc : (List.casesOn acc 1 fun _ _ ↦ 3 : ℕ) ≤ 3 := by cases acc <;> simp
   have hc1 : (List.casesOn acc.tail 22 fun _ _ ↦ 4 : ℕ) ≤ 22 := by cases acc.tail <;> simp
   have hc2 : (List.casesOn acc 22 fun _ _ ↦ 4 : ℕ) ≤ 22 := by cases acc <;> simp
@@ -254,11 +272,11 @@ theorem revOnto_cost (hP : Includes P revOntoC.costDeps) :
     simp only [List.length_cons]
     omega
 
-/-- **The prepared output**: `11` an entry of the accumulator and `65`. -/
-theorem preparedOf_cost (hP : Includes P preparedOfC.costDeps) (n : NodeStatement × Proof × List Bytes)
+/-- **The prepared output**: `11` an entry of the accumulator and `80`. -/
+theorem preparedOf_cost (hP : Includes P preparedOfC.costDeps) (n : NormOutput)
     (st : KeccakState) (acc : List (Bytes × Digest)) (rootSt : KeccakState) :
     machineCost P preparedOfC.costIdx [encodeValue n, encodeValue st, encodeValue acc,
-      encodeValue rootSt] ≤ 11 * acc.length + 65 := by
+      encodeValue rootSt] ≤ 11 * acc.length + 80 := by
   rw [preparedOfC.costEq P hP, listedOfC.costEq P (by includes), stateDigestC.costEq P (by includes)]
   rcases acc with _ | ⟨a, _ | ⟨b, rest⟩⟩
   · simp

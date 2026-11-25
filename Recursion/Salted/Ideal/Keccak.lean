@@ -30,11 +30,11 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest.Batch
 theorem seedWith_keccak (G : SaltedGuest) (salt : Salt) :
     seedWith keccakAnswers G salt = some (seedOfSalt G.program salt) := rfl
 
-theorem statementPreimageWith_keccak (seed : Digest) (s : NodeStatement) :
-    statementPreimageWith keccakAnswers seed s = some (saltedStatementPreimage seed s) := rfl
+theorem statementPreimageWith_keccak (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    statementPreimageWith keccakAnswers seed s n = some (saltedStatementPreimage seed s n) := rfl
 
-theorem statementDigestWith_keccak (seed : Digest) (s : NodeStatement) :
-    statementDigestWith keccakAnswers seed s = some (saltedStatementDigest seed s) := rfl
+theorem statementDigestWith_keccak (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    statementDigestWith keccakAnswers seed s n = some (saltedStatementDigest seed s n) := rfl
 
 theorem membershipChallengeWith_keccak (seed root : Digest) :
     membershipChallengeWith keccakPermAnswers seed root = some (membershipChallenge seed root) := by
@@ -48,7 +48,7 @@ theorem stringsWith_keccak (seed : Digest) (r : CollisionRecord) :
     r.stringsWith keccakAnswers keccakPermAnswers seed = some (r.strings seed) := by
   cases r with
   | payloads inputs => rfl
-  | statement s => rfl
+  | statement s n => rfl
   | daClaim claim => rfl
   | derivedDaClaim root =>
     simp only [CollisionRecord.stringsWith, membershipChallengeWith_keccak, bind, Option.bind_some,
@@ -65,15 +65,17 @@ theorem mapM_stringsWith_keccak (seed : Digest) :
     rw [stringsWith_keccak, mapM_stringsWith_keccak seed rs]
     rfl
 
-theorem childClaimsWith_keccak (seed : Digest) :
-    ∀ children : List Child,
-      childClaimsWith keccakAnswers seed children = some (saltedChildClaims seed children)
-  | [] => rfl
-  | child :: children => by
-    have h := childClaimsWith_keccak seed children
-    simp only [childClaimsWith, List.mapM_cons, statementDigestWith_keccak, bind, Option.bind_some,
-      pure] at h ⊢
-    rw [h]
+theorem childClaimsWith_keccak (seed : Digest) (children : List Child) (counts : List ℕ) :
+    childClaimsWith keccakAnswers seed children counts =
+      some (saltedChildClaims seed children counts) := by
+  unfold childClaimsWith saltedChildClaims
+  generalize children.zip counts = ps
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    obtain ⟨c, k⟩ := p
+    simp only [List.mapM_cons, statementDigestWith_keccak, bind, Option.bind_some, pure] at ih ⊢
+    rw [ih]
     rfl
 
 theorem batchingSeedWith_keccak (seed : Digest) :
@@ -158,7 +160,7 @@ theorem winsBatchingWith_keccak (G : SaltedGuest) (salt : Salt) (records : List 
     WinsBatchingWith keccakAnswers keccakPermAnswers G salt records ↔
       WinsBatching G salt records := by
   simp only [WinsBatchingWith, seedWith_keccak, childClaimsWith_keccak, batchingSeedWith_keccak,
-    Option.some.injEq, batchBadFromWith_keccak, WinsBatching]
+    Option.some.injEq, batchBadFromWith_keccak, WinsBatching, BatchingRecord.claims]
   constructor
   · rintro ⟨_, rfl, r, hr, _, rfl, h16, hs, hn, _, rfl, hb⟩
     exact ⟨r, hr, h16, hs, hn, hb⟩

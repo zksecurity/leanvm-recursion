@@ -8,17 +8,16 @@ module
 
 public import Recursion.ErasureTree.Normalize
 public import RecursionStatement.Salted.Statement
-public import Recursion.ErasureTree.Seen
+public import Recursion.ErasureTree.Walk
 
 /-!
 # Once for the tree
 
-`setupOf p`: from a prepared output `p`, the root statement and proof, the key's state, the index
-of the listed pairs built in one go (`buildIndex`) and the root statement's digest (`Setup`).
-
-`treeParts` names the compiled functions the tree extractor's program calls (the setup, the walk
-from a decoded root with the sorted set of the nodes met, `walkFromIn`, and a statement's digest
-under the seed), so that one list of bodies holds them all (`treePartsC.costDeps`).
+`setupOf p`: from a prepared output `p`, the root statement, its node count and the root proof,
+the key's state, the index of the listed pairs built in one go (`buildIndex`) and the root
+statement's digest (`Setup`). `treeParts` names the compiled functions the tree extractor's program
+calls (the setup, the walk from a decoded root, `walkFrom`, and a statement's digest under the seed
+with a node count), so that one list of bodies holds them all (`treePartsC.costDeps`).
 -/
 
 namespace Recursion.ErasureTree
@@ -30,11 +29,13 @@ public section
 
 attribute [local instance] lexOrd
 
-/-- **What the tree extractor computes once**: the root statement and proof, the key's state, the
-index of the listed pairs and the root statement's digest. -/
+/-- **What the tree extractor computes once**: the root statement, its node count and the root
+proof, the key's state, the index of the listed pairs and the root statement's digest. -/
 structure Setup where
   /-- The root statement. -/
   statement : NodeStatement
+  /-- The root statement's node count. -/
+  nodeCount : ℕ
   /-- The root proof. -/
   proof : Proof
   /-- The key's state. -/
@@ -46,17 +47,17 @@ structure Setup where
 
 cost_enc Setup
 
-/-- **Once for the tree**, from a prepared output: the root statement and proof, the key's state,
-the index of the listed pairs and the root statement's digest. -/
+/-- **Once for the tree**, from a prepared output: the root statement, its node count and the root
+proof, the key's state, the index of the listed pairs and the root statement's digest. -/
 @[expose] def setupOf (p : PreparedOutput) : Setup :=
-  ⟨p.1, p.2.1, p.2.2.1, ErasureCost.buildIndex p.2.2.2.1, p.2.2.2.2⟩
+  ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, ErasureCost.buildIndex p.2.2.2.2.1, p.2.2.2.2.2⟩
 
 /-- The compiled functions the tree extractor's program calls, together. -/
 @[expose] def treeParts (p : PreparedOutput)
-    (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
-    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    (decode : NodeStatement → ℕ → Proof → Option SaltedDecoding)
+    (dec₀ : Option SaltedDecoding) (nodes : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof)
     (seed : Digest) (st : KeccakState) : Setup × List TreeNode × Digest :=
-  (setupOf p, walkFromIn decode dec₀ depth s π, saltedDigestOf seed st s)
+  (setupOf p, walkFrom decode dec₀ nodes s n π, saltedDigestOf seed st s n)
 
 cost_compile setupOfC := setupOf
 cost_compile treePartsC := treeParts
