@@ -9,6 +9,7 @@ module
 
 public import Recursion.Seg.KeccakSpec
 public import Recursion.Doom.Pub
+public import LeanVM.SecondDigest.Assemble
 
 /-!
 # The verifier at two segment functions
@@ -147,10 +148,11 @@ section Phases
 
 variable (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
 
-/-- **The Keccak reduction, ring switching and the stacked opening at `σ`** (`keccakPart`). -/
+/-- **The Keccak reduction, ring switching and the stacked opening at `σ`** (`keccakPart`), from
+at most `n ≤ 551` claims: the opening batches at most `n + 2`. -/
 noncomputable def keccakPart (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
-    (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)
-    (hcl : cl.length ≤ 549) :
+    (hlb : LayoutBounds (verifierLayout prog s)) (n : ℕ) (hn : n ≤ 551)
+    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ n) :
     GroupSpec (Doom.keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
       (fun h ↦ KeccakPre σ prog s (Cs prog s ρ) cl h ∧
         StackShape (verifierLayout prog s).stackLog ρ h)
@@ -160,11 +162,12 @@ noncomputable def keccakPart (hw : Whir.Admissible (verifierLayout prog s).stack
   (GroupSpec.frame (GroupSpec.retInv (keccakPhaseSpec σ prog s (Cs prog s ρ) (cs_stable prog s ρ)
       (cs_ncard prog s ρ hw)
       (T := (∑ _i ∈ Finset.range 6, (L₀ : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞)) +
-        eBatch 551 (code₀ (verifierLayout prog s).stackLog ρ))
-      (he.2.2.2.2.2.2.2.2.1 551 _ le_rfl (listMax_le hw)) he.2.2.2.2.2.2.2.2.2 cl)
+        eBatch (n + 2) (code₀ (verifierLayout prog s).stackLog ρ))
+      (SecondDigest.openingError_le₂ (n + 2) _ (by omega) (listMax_le hw))
+      he.2.2.2.2.2.2.2.2.2 cl)
       (fun r ↦ r.1.length ≤ cl.length + 1) (retOK_keccakPhase _ cl))
     _ (stackShape_keep (movesOK_keccakPhase _ cl) _ _)).bind' fun r ↦
-    if hr : r.1.length ≤ 550 then
+    if hr : r.1.length ≤ n + 1 then
       ((ringPart hw r.1 r.2.1 r.2.2).mono (fun _ hp ↦ ⟨hp.1.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl
         (add_le_add le_rfl (eBatch_le_of_le _ (by omega))) le_rfl).toGroup
     else (Spec.dead.mono (fun _ hp ↦ hr (by have := hp.1.2; omega)) (fun _ _ h ↦ h) le_rfl
@@ -189,7 +192,8 @@ noncomputable def pubPartAt (hw : Whir.Admissible (verifierLayout prog s).stackL
         StackShape (verifierLayout prog s).stackLog ρ h)
       (fun _ hp ↦ ⟨hp.1.2, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun pc ↦
       if hpc : pc.length ≤ 3 then
-        (keccakPart σ prog hw hlb (cl ++ pc) (by rw [List.length_append]; omega)).mono
+        (keccakPart σ prog hw hlb 549 (by norm_num) (cl ++ pc)
+            (by rw [List.length_append]; omega)).mono
           (fun _ hp ↦ ⟨⟨pt, fun l ↦ (hout l).imp fun _ hv ↦ List.mem_append_left _ hv,
             hp.1.1⟩, hp.2⟩)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
