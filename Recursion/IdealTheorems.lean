@@ -8,6 +8,7 @@
 import Recursion.Split.SegTest
 import RecursionStatement.SplitGuest
 import Recursion.Split.Salted
+import Recursion.Split.PairStored
 import RecursionStatement.SplitSaltedGuest
 import Recursion.Salted.Ideal.Rpm
 import Recursion.Salted.Ideal.Keccak
@@ -85,7 +86,10 @@ queries per group. The axioms are Lean's three.
 salted verifier with a second public digest, `SaltedSplitProofBound` of
 `RecursionStatement.SplitSalted`: the seed and the keyed hash over `V ∘ U`, the adversary on a
 uniform salt and its seed, doom at the two halves. `Split.guestSaltedSplitProofBound` is its form
-for the salted guest (`GuestSaltedSplitProofBound`). The axioms are Lean's three.
+for the salted guest (`GuestSaltedSplitProofBound`). `Split.saltedSplitStoredBound` is the bound
+against data stored about the two halves before the salt is drawn (`SaltedSplitStoredBound`): the
+transfer of Coretti, Dodis and Guo for a pair of permutations, at `γ = 2^-256`, to the bound from
+preset edges of the halves. The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -151,6 +155,8 @@ example : Split.SaltedSplitProofBound := Split.saltedSplitProofBound
 
 example : Split.GuestSaltedSplitProofBound := Split.guestSaltedSplitProofBound
 
+example : Split.SaltedSplitStoredBound := Split.saltedSplitStoredBound
+
 end Recursion
 
 /-- info: 'Recursion.Split.splitGroupEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -172,6 +178,10 @@ end Recursion
 /-- info: 'Recursion.Split.guestSaltedSplitProofBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Split.guestSaltedSplitProofBound
+
+/-- info: 'Recursion.Split.saltedSplitStoredBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Split.saltedSplitStoredBound
 
 /-- info: 'Recursion.saltedIdealTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

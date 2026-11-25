@@ -87,6 +87,23 @@ theorem add_final {oa : OracleComp spec α} {w : ι → ℕ} {f : α → ℕ} {Q
     exact ⟨h.1.trans (Nat.le_add_right _ _),
       fun u ↦ (ih u (h.2 u)).mono (by have := h.1; omega)⟩
 
+/-- **The last charge scaled**, and the budget: queries within the budget less the charge stay
+within the scaled budget less the scaled charge. -/
+theorem mul_final {oa : OracleComp spec α} {w : ι → ℕ} {f : α → ℕ} {Q : ℕ}
+    (h : QueryCostThenAtMost oa w f Q) {c : ℕ} (hc : 1 ≤ c) :
+    QueryCostThenAtMost oa w (fun a ↦ c * f a) (c * Q) := by
+  induction oa using OracleComp.inductionOn generalizing Q with
+  | pure a => exact Nat.mul_le_mul_left c h
+  | query_bind t k ih =>
+    rw [queryCostThen_query_bind_iff] at h ⊢
+    refine ⟨h.1.trans (Nat.le_mul_of_pos_left _ hc), fun u ↦ (ih u (h.2 u)).mono ?_⟩
+    have h1 := h.1
+    have : c * (Q - w t) + w t ≤ c * Q := by
+      calc c * (Q - w t) + w t ≤ c * (Q - w t) + c * w t := by
+            have := Nat.le_mul_of_pos_left (w t) hc; omega
+        _ = c * Q := by rw [← Nat.mul_add, Nat.sub_add_cancel h1]
+    omega
+
 /-- **Two bounds make one**: queries of weight at most `Q` and a last charge of at most `R`. -/
 theorem of_queryCostAtMost {oa : OracleComp spec α} {w : ι → ℕ} {f : α → ℕ} {Q R : ℕ}
     (h : Common.QueryCostAtMost oa w Q) (hf : ∀ a, f a ≤ R) :

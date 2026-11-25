@@ -133,6 +133,22 @@ theorem segmentKeys_mono {h₀ h : List Ev} (hf : ReadsFewer h₀ h) :
       generalize stackCands prog s a.2 W = L at hsub ⊢
       exact candKeys_subset prog hsub k hk
 
+/-- **The keys of a prefix are keys of the history.** -/
+theorem segmentKeys_prefix {h H : List Ev} (hp : h <+: H) :
+    ∀ k ∈ segmentKeys prog h, k ∈ segmentKeys prog H := by
+  obtain ⟨t, rfl⟩ := hp
+  intro k hk
+  unfold segmentKeys announcedOf at hk ⊢
+  rcases hr : (readAnnouncedSizes (bytecodeWords prog)).retSplit h with _ | ⟨a, l₁, l₂⟩
+  · simp [hr] at hk
+  · rw [hr] at hk
+    rw [VerifierProgram.retSplit_append t hr]
+    rcases hw : firstWord h with _ | W
+    · simp [hw] at hk
+    · rw [hw] at hk
+      rw [firstWord_append hw]
+      exact hk
+
 /-! ## The test -/
 
 variable (input : PublicInput₂)
@@ -183,12 +199,11 @@ theorem proofTestD_boundary {T : Tables} {h : List Ev} (hb : Boundary h) :
 
 /-! ## Reads -/
 
-/-- **A bad end reads the tables only at the half queries of its boundary.** -/
-theorem proofEnd₂_congr {h h₂ : List Ev} (T T' : Tables)
+/-- **A bad group's challenges read the tables only at the half queries of its boundary.** -/
+theorem badChallenges₂_congr {h h₂ : List Ev} (T T' : Tables)
     (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) (hn : NoBnd h h₂) :
-    proofEnd₂ prog input T h h₂ ↔ proofEnd₂ prog input T' h h₂ := by
-  unfold proofEnd₂
-  refine or_congr ?_ Iff.rfl
+    BadChallenges (seededAt₂ (tableSegments T) prog input) h h₂ ↔
+      BadChallenges (seededAt₂ (tableSegments T') prog input) h h₂ := by
   have hseg : ∀ k ∈ segmentKeys prog h, tableSegments T k.1 k.2 = tableSegments T' k.1 k.2 :=
     fun k hk ↦ by
       rw [← ans_segmentQuery, ← ans_segmentQuery]
@@ -208,6 +223,12 @@ theorem proofEnd₂_congr {h h₂ : List Ev} (T T' : Tables)
     doomAt₂ _ prog input h₀ = true ∧ ¬ doomAt₂ _ prog input _ = true
   rw [doomAt₂_readsKeys prog input _ _ h₀ h₀ (List.prefix_refl _) (noBnd_refl _) hseg₀,
     doomAt₂_readsKeys prog input _ _ h₀ _ (List.prefix_append _ _) hn₀ hseg₀]
+
+/-- **A bad end reads the tables only at the half queries of its boundary.** -/
+theorem proofEnd₂_congr {h h₂ : List Ev} (T T' : Tables)
+    (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) (hn : NoBnd h h₂) :
+    proofEnd₂ prog input T h h₂ ↔ proofEnd₂ prog input T' h h₂ :=
+  or_congr (badChallenges₂_congr T T' hT hn) Iff.rfl
 
 /-- **Along the group from a boundary, the test reads the tables only at the boundary's half
 queries.** -/

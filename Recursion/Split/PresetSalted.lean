@@ -501,23 +501,6 @@ theorem sum_ext_fpStep_le (ℓ₀ ℓ : SplitLog) (named : Bytes → Bytes) (K :
         rw [Finset.sum_add_distrib, add_mul]
         exact add_le_add (sum_ext_badStep_le named _ ℓ q) (sum_ext_presetBad_le ℓ₀ ℓ _ q)
 
-/-- The cost of a preset step's root of the seed after `p` preset edges and `n` half queries. -/
-noncomputable def pSeedRoot (p n : ℕ) : ℝ≥0∞ :=
-  p * 2 ^ 1344 / (2 ^ 1600 - ((p + n : ℕ) : ℝ≥0∞))
-
-/-- The cost of a flag or a preset step off the seed's root after `p` preset edges and `n` half
-queries. -/
-noncomputable def pFlagPreset (p n : ℕ) : ℝ≥0∞ :=
-  pFlagAt n (p + n) + p * (2 ^ 1088 + 1) / (2 ^ 1600 - ((p + n : ℕ) : ℝ≥0∞))
-
-/-- **The bound from preset edges**: the salt a digest of one of `p` preset inputs, the flags and
-the preset steps of `n` half queries, the roots of the seed among the `2k` calls of the seed, the
-aliases and the trials. -/
-noncomputable def presetProofBound (k n p : ℕ) : ℝ≥0∞ :=
-  p * 2⁻¹ ^ 256 + n * pFlagPreset p n + 2 * k * pSeedRoot p n +
-    n * (aDisc (p + n + 2 ^ 37) +
-      ((2 : ℝ≥0∞)⁻¹ ^ 128 + eCouple groupStates (p + n + 2 ^ 37 + 2 * groupStates + 2)) / 2)
-
 theorem pPreset_mono {p m m' : ℕ} (h : m ≤ m') (seedPhase : Prop) [Decidable seedPhase] :
     pPreset p m seedPhase ≤ pPreset p m' seedPhase := by
   unfold pPreset

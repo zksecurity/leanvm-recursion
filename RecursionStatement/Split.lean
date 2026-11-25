@@ -238,6 +238,11 @@ noncomputable def eOrd (n : ℕ) : ℝ≥0∞ :=
   2 * n ^ 2 / (2 ^ 1600 - n) +
     2 ^ 1600 / (2 ^ 1600 - n) * ((3 * n ^ 2 + 2 * n) / 2 ^ 512 + (8 * n ^ 2 + n) / 2 ^ 256)
 
+/-- The bound on one half query's flags read on a log of `n` entries, the answer fresh after `m`
+entries. -/
+noncomputable def pFlagAt (n m : ℕ) : ℝ≥0∞ :=
+  (n + (2 * n + 1) * 2 ^ 1088 + (8 * n + 1) * 2 ^ 1344) / (2 ^ 1600 - m)
+
 /-- The cost of comparing a group of at most `g` states on tables of at most `M` entries with
 independent uniform states. -/
 noncomputable def eCouple (g M : ℕ) : ℝ≥0∞ := g * (2 * M / (2 ^ 1600 - M) + M / 2 ^ 576)

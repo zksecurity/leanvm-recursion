@@ -40,10 +40,6 @@ open scoped ENNReal
 /- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-- The bound on one step's flags read on a log of `n` entries, the answer fresh after `m`. -/
-noncomputable def pFlagAt (n m : ℕ) : ℝ≥0∞ :=
-  (n + (2 * n + 1) * 2 ^ 1088 + (8 * n + 1) * 2 ^ 1344) / (2 ^ 1600 - m)
-
 /-- The bound on one step's flags after `n` half queries. -/
 noncomputable def pFlag (n : ℕ) : ℝ≥0∞ := pFlagAt n n
 

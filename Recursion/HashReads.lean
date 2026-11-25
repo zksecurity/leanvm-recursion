@@ -602,5 +602,77 @@ theorem batchBadWith_congr {hash' : Bytes → Option Digest}
 
 end Batching
 
+
+/-! ## Any seeded verifier -/
+
+section Verifier
+
+variable (V : SeededVerifier)
+
+/-- **The inputs the verifier `V` evaluates** under the answers. -/
+def runInputsOf (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (π : Proof) : List (Bytes ⊕ KeccakState) :=
+  queriesUnder (answersImpl hash perm) (verifierComp V.seed V.program π)
+
+/-- **The answers agree where the listed run reads them**: at the listed inputs and the IV input,
+and at the inputs the verifier's run evaluates under the answers the list explains. -/
+def AgreeListed (hash hash' : Bytes → Option Digest) (perm perm' : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) : Prop :=
+  (∀ x ∈ ivInput V.prog :: L, hash' x = hash x) ∧
+    ∀ t ∈ runInputsOf V (listedTable V.prog hash L) perm π,
+      answersImpl (listedTable V.prog hash L) perm' t =
+        answersImpl (listedTable V.prog hash L) perm t
+
+variable {V}
+
+/-- The seeded run reads the answers only at the inputs it evaluates. -/
+theorem xverifyM_congr' (Hx : Bytes → Option Digest) {σ : Seed} {P : VerifierProgram Bool}
+    {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
+    {π : Proof} (h : ∀ t ∈ queriesUnder (answersImpl hash perm) (verifierComp σ P π),
+      answersImpl hash' perm' t = answersImpl hash perm t) :
+    xverifyM (m := Option) Hx hash' perm' σ P π = xverifyM (m := Option) Hx hash perm σ P π := by
+  rw [xverifyM_eq_simulateQ, xverifyM_eq_simulateQ]
+  refine simulateQ_congr _ fun t ht ↦ h t ?_
+  rw [verifierComp, verify_eq_map Hx, queriesUnder_map]
+  exact ht
+
+theorem accepted_congrOf {hash hash' : Bytes → Option Digest}
+    {perm perm' : KeccakState → Option KeccakState} {π : Proof}
+    (h : ∀ t ∈ runInputsOf V hash perm π, answersImpl hash' perm' t = answersImpl hash perm t) :
+    Accepted V hash' perm' π ↔ Accepted V hash perm π := by
+  simp only [Accepted, verify_eq_map (fun _ ↦ none), xverifyM_congr' _ h]
+
+variable {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
+  {L : List Bytes} {π : Proof}
+
+theorem listedHistory_congrOf (h : AgreeListed V hash hash' perm perm' L π) :
+    listedHistory V hash' perm' L π = listedHistory V hash perm L π := by
+  simp only [listedHistory, listedTable_congr h.1, extractedHistory_eq, xverifyM_congr' _ h.2]
+
+theorem listedRoots_congrOf (h : AgreeListed V hash hash' perm perm' L π) :
+    listedRoots V hash' perm' L π = listedRoots V hash perm L π := by
+  have key : ∀ perm₀ : KeccakState → Option KeccakState,
+      listedRoots V hash perm₀ L π = rootsOf (xverifyM (m := Option)
+        (fun _ ↦ none) (listedTable V.prog hash L) perm₀ V.seed V.program π) := by
+    intro perm₀
+    unfold listedRoots xverifyM
+    rcases V.seed.run (listedTable V.prog hash L) perm₀ with _ | seed
+    · rfl
+    · simp only [Option.bind_eq_bind, Option.bind_some]
+      rw [runWithHash_eq_map (fun _ ↦ none) _ _ _ _ []]
+      rcases xrunM (m := Option) (fun _ ↦ none) (listedTable V.prog hash L) perm₀ V.program
+        ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with _ | _ | ⟨_, _, _⟩ <;> rfl
+  have hL : listedRoots V hash' perm' L π = listedRoots V hash perm' L π := by
+    simp only [listedRoots, listedTable_congr h.1]
+  rw [hL, key, key, xverifyM_congr' _ h.2]
+
+theorem accepted_listed_congrOf (h : AgreeListed V hash hash' perm perm' L π) :
+    Accepted V (listedTable V.prog hash' L) perm' π ↔
+      Accepted V (listedTable V.prog hash L) perm π := by
+  rw [listedTable_congr h.1]
+  exact accepted_congrOf h.2
+
+end Verifier
+
 end
 end Recursion

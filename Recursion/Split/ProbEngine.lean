@@ -248,14 +248,12 @@ theorem sum_ext_prEvent_le {α : Type} (L : ℕ)
 
 /-! ## The experiment as an average over tables -/
 
-/-- **The split experiment is an average over the tables.** -/
-theorem prEvent_splitExperiment {β : Type} (A : OracleComp SplitOracles β)
-    (P : Tables × β × SplitLog → Prop) :
-    Pr{let r ← splitExperiment A}[P r] =
-      (∑ T : Tables, Pr{let z ← (simulateQ (loggedSplit T) A).run []}[P (T, z.1, z.2)]) /
-        Fintype.card Tables := by
+/-- **A computation after uniform tables is the average over the tables.** -/
+theorem prEvent_uniformTables_bind {β : Type} (k : Tables → ProbComp β) (P : β → Prop) :
+    Pr{let r ← uniformTables >>= k}[P r] =
+      (∑ T : Tables, Pr{let r ← k T}[P r]) / Fintype.card Tables := by
   set c : ℝ≥0∞ := (Fintype.card (Equiv.Perm KeccakState) : ℝ≥0∞)
-  unfold splitExperiment uniformTables
+  unfold uniformTables
   simp only [bind_assoc, pure_bind]
   rw [prEvent_bind_eq_sum_fintype]
   simp only [prEvent_bind_eq_sum_fintype, SampleableType.prEvent_uniformSample_eq_singleton]
@@ -267,7 +265,17 @@ theorem prEvent_splitExperiment {β : Type} (A : OracleComp SplitOracles β)
   rw [Finset.mul_sum, Finset.mul_sum]
   refine Finset.sum_congr rfl fun V _ ↦ ?_
   rw [← mul_assoc, mul_comm c⁻¹ c⁻¹]
+
+/-- **The split experiment is an average over the tables.** -/
+theorem prEvent_splitExperiment {β : Type} (A : OracleComp SplitOracles β)
+    (P : Tables × β × SplitLog → Prop) :
+    Pr{let r ← splitExperiment A}[P r] =
+      (∑ T : Tables, Pr{let z ← (simulateQ (loggedSplit T) A).run []}[P (T, z.1, z.2)]) /
+        Fintype.card Tables := by
+  unfold splitExperiment
+  rw [prEvent_uniformTables_bind]
   congr 1
+  refine Finset.sum_congr rfl fun T _ ↦ ?_
   rw [bind_pure_comp, prEvent_map]
 
 /-- A bound on the sum over the completions of the empty log bounds the experiment. -/

@@ -168,5 +168,52 @@ def SaltedSplitProofBound : Prop :=
         n * ((2 : ℝ≥0∞)⁻¹ ^ 128 +
           eCouple (verifierQueries + 1) (n + 2 ^ 37 + 2 * (verifierQueries + 1) + 2)) / 2)
 
+/-! ## The bound against stored data -/
+
+/-- The cost of a forward `V` answer at the seed's root after `p` preset edges and `n` half
+queries: its digest that of one of the `p` preset inputs. -/
+noncomputable def pSeedRoot (p n : ℕ) : ℝ≥0∞ :=
+  p * 2 ^ 1344 / (2 ^ 1600 - ((p + n : ℕ) : ℝ≥0∞))
+
+/-- The cost of a half query's flags and preset steps off the seed's root after `p` preset edges
+and `n` half queries: the flags, and a forward answer with the `cap8` of a preset input of `U` or
+equal to a preset input of `V`. -/
+noncomputable def pFlagPreset (p n : ℕ) : ℝ≥0∞ :=
+  pFlagAt n (p + n) + p * (2 ^ 1088 + 1) / (2 ^ 1600 - ((p + n : ℕ) : ℝ≥0∞))
+
+/-- **The bound from `p` preset edges** at `n` half queries and `k` blocks of the salt's string:
+the salt a preset input's digest, the flags and the preset steps, the seed's root among the `2k`
+half queries of the seed, and the aliases and the trials. -/
+noncomputable def presetProofBound (k n p : ℕ) : ℝ≥0∞ :=
+  p * 2⁻¹ ^ 256 + n * pFlagPreset p n + 2 * k * pSeedRoot p n +
+    n * (aDisc (p + n + 2 ^ 37) + ((2 : ℝ≥0∞)⁻¹ ^ 128 +
+      eCouple (verifierQueries + 1) (p + n + 2 ^ 37 + 2 * (verifierQueries + 1) + 2)) / 2)
+
+variable {S : ℕ}
+
+/-- **The salted split experiment with stored data**: uniform tables, `S` bits computed from all of
+them, a uniform salt, then the seeded adversary on the bits. The tables, the salt, the adversary's
+output and its log. -/
+noncomputable def storedSplitExperiment (f : Tables → BitVec S)
+    (A : BitVec S → SaltedSplitAdversary) : ProbComp (Tables × Salt × SaltedOutput × SplitLog) :=
+  do
+  let T ← uniformTables
+  let salt ← $ᵗ Salt
+  let z ← (simulateQ (loggedSplit T) (seededSplit G (A (f T)) salt)).run []
+  pure (T, salt, z)
+
+/-- **The split-permutation bound on the proof game's events against stored data.** For a salted
+guest, `S` bits computed from the whole pair of halves before the salt is drawn, and an adversary
+on them whose half queries and the cost of its output are together at most `Q` on every advice,
+salt and seed, a salted proof escape has probability at most twice the bound from
+`6 (S + 512) (4k + (2^23 + 2) Q)` preset edges at `Q + 4k` half queries, and `2 · 2^-256`. -/
+def SaltedSplitStoredBound : Prop :=
+  ∀ (G : SaltedGuest) (S : ℕ) (f : Tables → BitVec S) (A : BitVec S → SaltedSplitAdversary)
+    (Q : ℕ), (∀ a salt seed, QueryCostThenAtMost (A a salt seed) halfCost outputCost Q) →
+    Pr{let r ← storedSplitExperiment G f A}[SaltedProofEscape G r.2.1 r.1 r.2.2.1] ≤
+      2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)
+          (6 * (S + 512) * (4 * saltBlocks G + (2 ^ 23 + 2) * Q)) +
+        2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
 end
 end Recursion.Split

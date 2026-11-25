@@ -258,6 +258,12 @@ theorem pcalls_foldr (f : KeccakState → KeccakState) {α : Type} (g : α → O
   | a :: l => by
     rw [List.foldr_cons, pcalls_bind, pcalls_foldr f g l, List.flatMap_cons]
 
+/-- **A verification's calls on the tables** are the verifier's calls under the hash. -/
+theorem pcalls_refereeRun (f : KeccakState → KeccakState) (H : Bytes → Option Digest)
+    (v : Seed × VerifierProgram Bool × Proof) :
+    pcalls f (refereeRun H v) = verifyCalls H f (verifierComp v.1 v.2.1 v.2.2) := by
+  rw [refereeRun_eq, pcalls_bind, pcalls_refImpl, pcalls_pure, List.append_nil]
+
 /-- **The referee's calls on the tables**: the block inputs of `s₀`, then, for each verification,
 the permutation queries of the verifier under the hash, at the digest of `s₀` over the
 permutation. -/
@@ -281,8 +287,7 @@ theorem refereeCalls_eq (T : Tables) (s₀ : Bytes) (H : Digest → Bytes → Op
     exact ⟨rfl, rfl⟩
   rw [hk.1, hk.2]
   congr 1
-  refine List.flatMap_congr fun v _ ↦ ?_
-  rw [refereeRun_eq, pcalls_bind, pcalls_refImpl, pcalls_pure, List.append_nil]
+  exact List.flatMap_congr fun v _ ↦ pcalls_refereeRun _ _ v
 
 /-! ## The verifier's calls keep the capacity -/
 

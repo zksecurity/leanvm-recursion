@@ -507,11 +507,6 @@ section Proof
 
 variable (V : SeededVerifier)
 
-/-- **The inputs the verifier `V` evaluates** under the answers. -/
-def runInputsOf (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
-    (π : Proof) : List (Bytes ⊕ KeccakState) :=
-  queriesUnder (answersImpl hash perm) (verifierComp V.seed V.program π)
-
 /-- **The answers agree where `V`'s events read them** (`AgreeOnRuns`, for any seeded verifier). -/
 def AgreeOn (hash hash' : Bytes → Option Digest) (perm perm' : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
@@ -522,60 +517,21 @@ def AgreeOn (hash hash' : Bytes → Option Digest) (perm perm' : KeccakState →
 
 variable {V}
 
-theorem xverifyM_congrOf (Hx : Bytes → Option Digest) {hash hash' : Bytes → Option Digest}
-    {perm perm' : KeccakState → Option KeccakState} {π : Proof}
-    (h : ∀ t ∈ runInputsOf V hash perm π, answersImpl hash' perm' t = answersImpl hash perm t) :
-    xverifyM (m := Option) Hx hash' perm' V.seed V.program π =
-      xverifyM (m := Option) Hx hash perm V.seed V.program π := by
-  rw [xverifyM_eq_simulateQ, xverifyM_eq_simulateQ]
-  refine simulateQ_congr _ fun t ht ↦ h t ?_
-  rw [runInputsOf, verifierComp, verify_eq_map Hx, queriesUnder_map]
-  exact ht
-
-theorem accepted_congrOf {hash hash' : Bytes → Option Digest}
-    {perm perm' : KeccakState → Option KeccakState} {π : Proof}
-    (h : ∀ t ∈ runInputsOf V hash perm π, answersImpl hash' perm' t = answersImpl hash perm t) :
-    Accepted V hash' perm' π ↔ Accepted V hash perm π := by
-  simp only [Accepted, verify_eq_map (fun _ ↦ none), xverifyM_congrOf _ h]
-
 variable {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
   {L : List Bytes} {π : Proof}
 
-theorem listedHistory_congrOf (h : AgreeOn V hash hash' perm perm' L π) :
-    listedHistory V hash' perm' L π = listedHistory V hash perm L π := by
-  simp only [listedHistory, listedTable_congr h.1, extractedHistory_eq, xverifyM_congrOf _ h.2.2]
-
-theorem listedRoots_congrOf (h : AgreeOn V hash hash' perm perm' L π) :
-    listedRoots V hash' perm' L π = listedRoots V hash perm L π := by
-  have key : ∀ perm₀ : KeccakState → Option KeccakState,
-      listedRoots V hash perm₀ L π = rootsOf (xverifyM (m := Option)
-        (fun _ ↦ none) (listedTable V.prog hash L) perm₀ V.seed V.program π) := by
-    intro perm₀
-    unfold listedRoots xverifyM
-    rcases V.seed.run (listedTable V.prog hash L) perm₀ with _ | seed
-    · rfl
-    · simp only [Option.bind_eq_bind, Option.bind_some]
-      rw [runWithHash_eq_map (fun _ ↦ none) _ _ _ _ []]
-      rcases xrunM (m := Option) (fun _ ↦ none) (listedTable V.prog hash L) perm₀ V.program
-        ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with _ | _ | ⟨_, _, _⟩ <;> rfl
-  have hL : listedRoots V hash' perm' L π = listedRoots V hash perm' L π := by
-    simp only [listedRoots, listedTable_congr h.1]
-  rw [hL, key, key, xverifyM_congrOf _ h.2.2]
-
-theorem accepted_listed_congrOf (h : AgreeOn V hash hash' perm perm' L π) :
-    Accepted V (listedTable V.prog hash' L) perm' π ↔
-      Accepted V (listedTable V.prog hash L) perm π := by
-  rw [listedTable_congr h.1]
-  exact accepted_congrOf h.2.2
+theorem AgreeOn.listed (h : AgreeOn V hash hash' perm perm' L π) :
+    AgreeListed V hash hash' perm perm' L π :=
+  ⟨h.1, h.2.2⟩
 
 theorem badGroup_congrOf (h : AgreeOn V hash hash' perm perm' L π) :
     BadGroup V hash' perm' L π ↔ BadGroup V hash perm L π := by
-  simp only [BadGroup, accepted_congrOf h.2.1, listedHistory_congrOf h]
+  simp only [BadGroup, accepted_congrOf h.2.1, listedHistory_congrOf h.listed]
 
 theorem queryPassComplete_congrOf (h : AgreeOn V hash hash' perm perm' L π) :
     QueryPassComplete V hash' perm' L π ↔ QueryPassComplete V hash perm L π := by
   simp only [QueryPassComplete, QueryPassAt, WordComplete, accepted_congrOf h.2.1,
-    listedHistory_congrOf h, listedRoots_congrOf h, listedTable_congr h.1]
+    listedHistory_congrOf h.listed, listedRoots_congrOf h.listed, listedTable_congr h.1]
 
 end Proof
 
@@ -717,7 +673,7 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
     (hagree (.inl (digestBytes salt ++ ivInput G.program)) (by rw [hq]; exact List.mem_cons_self)).trans
       hseed
   refine ⟨seed, hseedH, fun x hx ↦ ?_, fun hc ↦ hncoll ?_, p, hp, digest, hdig',
-    (accepted_listed_congrOf hagr).mpr hacc,
+    (accepted_listed_congrOf hagr.listed).mpr hacc,
     hbad.imp (badGroup_congrOf hagr).mpr (queryPassComplete_congrOf hagr).mpr⟩
   · exact fun h ↦ hlisted x hx ((h1 x (List.mem_cons_of_mem _ hx)).symm.trans h)
   · obtain ⟨x, hx, y, hy, hxy, d, hxd, hyd⟩ := hc

@@ -33,17 +33,6 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 variable {named : Bytes → Bytes} (V : SeededVerifier) (hash : Bytes → Option Digest)
   (L : List Bytes) (π : Proof)
 
-/-- The seeded run reads the answers only at the inputs it evaluates. -/
-theorem xverifyM_congr' (Hx : Bytes → Option Digest) {σ : Seed} {P : VerifierProgram Bool}
-    {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
-    (h : ∀ t ∈ queriesUnder (answersImpl hash perm) (verifierComp σ P π),
-      answersImpl hash' perm' t = answersImpl hash perm t) :
-    xverifyM (m := Option) Hx hash' perm' σ P π = xverifyM (m := Option) Hx hash perm σ P π := by
-  rw [xverifyM_eq_simulateQ, xverifyM_eq_simulateQ]
-  refine simulateQ_congr _ fun t ht ↦ h t ?_
-  rw [verifierComp, verify_eq_map Hx, queriesUnder_map]
-  exact ht
-
 /-- The listed verifier's permutation calls on the tables. -/
 noncomputable def listedCalls (T : Tables) : List KeccakState :=
   verifyCalls (listedTable V.prog hash L) T.perm (verifierComp V.seed V.program π)
@@ -106,7 +95,7 @@ theorem xverifyM_derived {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Un
     xverifyM (m := Option) Hx (lookH (derivedLog rd (mainLog T r ℓA)))
         (lookF (derivedLog rd (mainLog T r ℓA))) V.seed V.program π =
       xverifyM (m := Option) Hx (listedTable V.prog hash L) (splitPerm T) V.seed V.program π :=
-  xverifyM_congr' π Hx (agree_derived hcA hf hsub hdup hlook)
+  xverifyM_congr' Hx (agree_derived hcA hf hsub hdup hlook)
 
 /-! ## The listed run accepts -/
 
@@ -156,7 +145,7 @@ theorem listed_accepted {T : Tables}
       · rfl
       · rename_i hx'; simp [hx'] at this
     · rfl
-  have e := xverifyM_congr' π H hag
+  have e := xverifyM_congr' H hag
   unfold Accepted at hacc
   rw [verify_eq_map H, e, ← verify_eq_map H] at hacc
   exact hacc
