@@ -160,7 +160,7 @@ theorem forward_run {time : ℕ} {x w : MachineValue} {cF : ℕ} {out : MachineV
   | @call query fn us q value price _ _ hq hb h =>
     have hfix : MachineValue.shift a query = query := DecodeFixed.fixed _ hq
     rw [shift_constructor, List.map_cons, List.map_cons, List.map_nil, hfix, shift_closure] at hcall
-    obtain ⟨tR, hR, hineq⟩ := forward_continues A E T depth bound part c f (Continues.call hq hb h)
+    obtain ⟨tR, hR, hineq⟩ := forward_continues A E T depth bound part c f (ContinuesWith.call hq hb h)
       (sR := p₀ + 14) rfl hfin
     refine ⟨_, _, tR, RunsBody.intro (oracle_entry A E T depth bound part)
       ((Runs.case hcall rfl (Runs.ctor (RunsList.cons (Runs.var rfl) (RunsList.cons

@@ -16,6 +16,8 @@ public import Recursion.ErasureTree.Extracts
 public import Recursion.Salted.Records
 public import Recursion.Salted.Ideal.Keccak
 public import RecursionStatement.Salted.Comparison
+public import Recursion.Bounded.HalvesEvent
+public import Recursion.Seg.Perm
 
 /-!
 # The event at Keccak-f[1600]
@@ -29,8 +31,11 @@ bound `decoderBound` and `2^20` claims), for `proofs` nodes, the records' bound
 **`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time` steps
 against Keccak-f[1600] has an accepted root, is aware, its root's node count is at most
 `proofs < 2^64 - 2`, its size is at most `size < 2^124` and the extracted witnesses are not valid,
-one of the four games is won against Keccak-f[1600] by the checked output, within
-`reductionTime G c time proofs size` steps, of the reduction at that game's part of the records. The
+one of the four games is won by the checked output, within `reductionTime G c time proofs size`
+steps, of the reduction at that game's part of the records: the collision, batching and membership
+games against Keccak-f[1600], the proof-challenge game over Keccak's halves (`keccakTables`), where
+the reduction's run is its run against Keccak-f[1600] (`halvesOutputFor_of_run`) and a won proof
+game is won over the pair (`winsProofAt_of_winsProof`). The
 reduction forwards the adversary's run (`forward_run`), then finishes on its output, the preparation
 asking for Keccak-f[1600], within the extraction time and `c` steps for each of the preparation's
 calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`, `extraction_le`); the records
@@ -82,14 +87,12 @@ def reductionTime (G : SaltedGuest) (callPrice time proofs size : ℕ) : ℕ :=
 theorem won_keccak (G : SaltedGuest) (salt : Salt) (records : Records) :
     ((collisionGameFor G).Wins keccakF salt records.collisions ↔
         WinsCollision G salt records.collisions) ∧
-      ((proofChallengeGameFor G).Wins keccakF salt records.proofs ↔
-        WinsProof G salt records.proofs) ∧
       ((batchingGameFor G).Wins keccakF salt records.batchings ↔
         WinsBatching G salt records.batchings) ∧
       ((membershipGameFor G).Wins keccakF salt records.matrices ↔
         WinsMembership G salt records.matrices) := by
-  obtain ⟨h1, h2, h3, h4⟩ := saltedGamesWithAnswersAtKeccak G salt records
-  exact ⟨h1, h4, h2, h3⟩
+  obtain ⟨h1, h2, h3, -⟩ := saltedGamesWithAnswersAtKeccak G salt records
+  exact ⟨h1, h2, h3⟩
 
 /-! ## The seed's evaluations -/
 
@@ -114,12 +117,12 @@ theorem seedEvaluations_le_of_logSize (G : SaltedGuest) (h : G.program.logSize �
 /-- **Checking a game's part of the records takes at most checking the records.** -/
 theorem evaluations_part_le (G : SaltedGuest) (r : Records) :
     (collisionGameFor G).evaluations r.collisions ≤ r.evaluations G ∧
-      (proofChallengeGameFor G).evaluations r.proofs ≤ r.evaluations G ∧
+      proofEvaluationsFor G r.proofs ≤ r.evaluations G ∧
       (batchingGameFor G).evaluations r.batchings ≤ r.evaluations G ∧
       (membershipGameFor G).evaluations r.matrices ≤ r.evaluations G := by
   obtain ⟨c, p, b, m⟩ := r
   have h := evaluations_parts G c p b m
-  dsimp only [collisionGameFor, proofChallengeGameFor, batchingGameFor, membershipGameFor]
+  dsimp only [collisionGameFor, proofEvaluationsFor, batchingGameFor, membershipGameFor]
   omega
 
 /-! ## The adversary's output -/
@@ -133,26 +136,26 @@ theorem adversaryOutput_decode {v : MachineValue} {output : AdversaryOutput}
 
 /-! ## The event -/
 
-/-- **A part of the records in the reduction's checked output**: where the reduction at the part
-`k` runs on the salt's input against Keccak-f[1600] to the field `k` of a value read as records
-`r`, within `tR` steps, and checking the game's part takes at most `time - tR` steps at `c` steps an
-evaluation, the checked output in the game is that part. -/
+/-- **A part of the records in the reduction's checked output**: where the reduction runs on the
+salt's input against Keccak-f[1600] within `time` steps to a value read as the output, in `tR`
+steps, and checking the output takes at most `time - tR` steps at `c` steps an evaluation, the
+checked output in the game is that output. -/
 theorem checkedOutput_part {R : OracleProgram} {game : Game} {G : SaltedGuest} {c : ℕ}
     {salt : Salt} {time tR : ℕ} {v : MachineValue} {output : game.Output}
-    (hrun : ∀ time', tR ≤ time' →
-      OracleProgram.run R c keccakF time' (encodeValue (salt, seedUnder G keccakF salt)) =
-        some (v, tR))
+    (hrun : OracleProgram.run R c keccakF time (encodeValue (salt, seedUnder G keccakF salt)) =
+      some (v, tR))
     (hdec : decodeValue v = some output) (ht : tR + c * game.evaluations output ≤ time) :
     R.checkedOutputFor G game c keccakF salt time = some output := by
   unfold OracleProgram.checkedOutputFor
   dsimp only
-  rw [hrun _ (by omega)]
+  rw [hrun]
   simp only [Option.bind_eq_bind, Option.bind_some, hdec]
   simp only [guard, ht, ↓reduceIte]
   rfl
 
-/-- **On the event, one of the four games is won** against Keccak-f[1600] by the checked output of
-the reduction at that game's part of the records, within the reduction's time. -/
+/-- **On the event, one of the four games is won** by the checked output of the reduction at that
+game's part of the records, within the reduction's time: the proof-challenge game over Keccak's
+halves, the others against Keccak-f[1600]. -/
 theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     {c time proofs size : ℕ} (hp : proofs < 2 ^ 64 - 2) (hs : size < 2 ^ 124)
     (salt : Salt)
@@ -163,8 +166,8 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     let time' := reductionTime G c time proofs size
     (∃ r ∈ (aggregationReduction G A proofs size 0).checkedOutputFor G (collisionGameFor G) c
         keccakF salt time', (collisionGameFor G).Wins keccakF salt r) ∨
-      (∃ r ∈ (aggregationReduction G A proofs size 1).checkedOutputFor G (proofChallengeGameFor G)
-        c keccakF salt time', (proofChallengeGameFor G).Wins keccakF salt r) ∨
+      (∃ r ∈ (aggregationReduction G A proofs size 1).halvesOutputFor G c Seg.keccakTables salt
+        time', WinsProofAt G Seg.keccakTables salt r) ∨
       (∃ r ∈ (aggregationReduction G A proofs size 2).checkedOutputFor G (batchingGameFor G) c
         keccakF salt time', (batchingGameFor G).Wins keccakF salt r) ∨
       (∃ r ∈ (aggregationReduction G A proofs size 3).checkedOutputFor G (membershipGameFor G) c
@@ -215,13 +218,14 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
   have hx' := extraction_le G rr (proofs := proofs) hp1 (by omega) hres hs hprep
   have hev := evaluations_le_weight G records
   -- The reduction at a part, run.
-  have hpart : ∀ (part : ℕ) (game : Game) (sel : Records → game.Output),
-      game.evaluations (sel records) ≤ records.evaluations G →
+  have hpart : ∀ (part : ℕ) {α : Type} [MachineDecoding α] (sel : α) (evals : ℕ),
+      evals ≤ records.evaluations G →
       (∀ fs, decodeValue (α := Records) (.constructor 0 fs) = some records →
-        ∃ v, fs[part]? = some v ∧ decodeValue v = some (sel records)) →
-      (aggregationReduction G A proofs size part).checkedOutputFor G game c keccakF salt time' =
-        some (sel records) := by
-    intro part game sel hsel hfield
+        ∃ v, fs[part]? = some v ∧ decodeValue v = some sel) →
+      ∃ v tR, OracleProgram.run (aggregationReduction G A proofs size part) c keccakF time'
+          (encodeValue (salt, seedUnder G keccakF salt)) = some (v, tR) ∧
+        decodeValue v = some sel ∧ tR + c * evals ≤ time' := by
+    intro part α _ sel evals hsel hfield
     obtain ⟨fs, hfs, hfin⟩ := finish_records (T := aggregationTree G) (part := part)
       (callPrice := c) A ho hrs hrc hrp hrl hext hlen hwd
     obtain ⟨v, hv, hdv⟩ := hfield fs hfs
@@ -237,7 +241,6 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
           proofs (encodeValue rr).size + writerBudget proofs +
           checkerBudget (recordsBound proofs size) + 31 := hcF
       omega
-    refine checkedOutput_part hrunR hdv ?_
     have hF : tR ≤ (c + 18) * time / (c + 1) + cF + 26 := by
       have h1 : (c + 1) * tR ≤ (c + 18) * time + (c + 1) * (cF + 26) := by
         have : (c + 18) * tA ≤ (c + 18) * time := Nat.mul_le_mul_left _ htA
@@ -249,13 +252,15 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
       have h3 : tR - (cF + 26) ≤ (c + 18) * time / (c + 1) :=
         (Nat.le_div_iff_mul_le (Nat.succ_pos c)).mpr (by rw [Nat.mul_comm]; exact h2)
       omega
-    have hchk : c * game.evaluations (sel records) + c * preparationCallsBound size ≤
+    have hchk : c * evals + c * preparationCallsBound size ≤
         c * (recordsBound proofs size + seedEvaluations G + preparationCallsBound size) := by
       rw [← Nat.mul_add]
       exact Nat.mul_le_mul_left _ (by omega)
-    show _ ≤ reductionTime G c time proofs size
-    unfold reductionTime
-    omega
+    have hT : tR + c * evals ≤ time' := by
+      show _ ≤ reductionTime G c time proofs size
+      unfold reductionTime
+      omega
+    exact ⟨v, tR, hrunR _ (by omega), hdv, hT⟩
   obtain ⟨e0, e1, e2, e3⟩ := evaluations_part_le G records
   have hdecs : ∀ fs, decodeValue (α := Records) (.constructor 0 fs) = some records →
       ∃ vc vp vb vm, fs = [vc, vp, vb, vm] ∧ decodeValue vc = some records.collisions ∧
@@ -265,23 +270,26 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     obtain ⟨vc, vp, vb, vm, he, h1, h2, h3, h4⟩ := records_decode_inv h
     cases he
     exact ⟨vc, vp, vb, vm, rfl, h1, h2, h3, h4⟩
-  have r0 := hpart 0 (collisionGameFor G) Records.collisions e0 fun fs h ↦ by
+  obtain ⟨v0, t0, hr0, hd0, ht0⟩ := hpart 0 records.collisions _ e0 fun fs h ↦ by
     obtain ⟨vc, -, -, -, rfl, h1, -⟩ := hdecs fs h; exact ⟨vc, rfl, h1⟩
-  have r1 := hpart 1 (proofChallengeGameFor G) Records.proofs e1 fun fs h ↦ by
+  obtain ⟨v1, t1, hr1, hd1, ht1⟩ := hpart 1 records.proofs _ e1 fun fs h ↦ by
     obtain ⟨-, vp, -, -, rfl, -, h2, -⟩ := hdecs fs h; exact ⟨vp, rfl, h2⟩
-  have r2 := hpart 2 (batchingGameFor G) Records.batchings e2 fun fs h ↦ by
+  obtain ⟨v2, t2, hr2, hd2, ht2⟩ := hpart 2 records.batchings _ e2 fun fs h ↦ by
     obtain ⟨-, -, vb, -, rfl, -, -, h3, -⟩ := hdecs fs h; exact ⟨vb, rfl, h3⟩
-  have r3 := hpart 3 (membershipGameFor G) Records.matrices e3 fun fs h ↦ by
+  obtain ⟨v3, t3, hr3, hd3, ht3⟩ := hpart 3 records.matrices _ e3 fun fs h ↦ by
     obtain ⟨-, -, -, vm, rfl, -, -, -, h4⟩ := hdecs fs h; exact ⟨vm, rfl, h4⟩
   -- The games.
   have hwin := saltedTreeRecordsWin G hG.knowledgeSound salt proofs output.toTreeOutput
     hcount (by omega) hacc' hnh hna
-  obtain ⟨k1, k2, k3, k4⟩ := won_keccak G salt records
+  obtain ⟨k1, k3, k4⟩ := won_keccak G salt records
   rcases hwin with h | h | h | h
-  · exact Or.inl ⟨_, r0, k1.mpr h⟩
-  · exact Or.inr (Or.inl ⟨_, r1, k2.mpr h⟩)
-  · exact Or.inr (Or.inr (Or.inl ⟨_, r2, k3.mpr h⟩))
-  · exact Or.inr (Or.inr (Or.inr ⟨_, r3, k4.mpr h⟩))
+  · exact Or.inl ⟨_, checkedOutput_part (game := collisionGameFor G) hr0 hd0 ht0, k1.mpr h⟩
+  · exact Or.inr (Or.inl ⟨_, halvesOutputFor_of_run Seg.keccakTables_halves hr1 hd1 ht1,
+      winsProofAt_of_winsProof Seg.keccakTables_halves G salt _ h⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨_, checkedOutput_part (game := batchingGameFor G) hr2 hd2 ht2,
+      k3.mpr h⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨_, checkedOutput_part (game := membershipGameFor G) hr3 hd3
+      ht3, k4.mpr h⟩))
 
 end
 

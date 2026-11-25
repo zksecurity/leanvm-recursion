@@ -174,24 +174,27 @@ theorem programOfBits_programBits {bits : ℕ} {P : MachineProgram} (h : P.bits 
 theorem finite_programs (bits : ℕ) : {P : OracleProgram | P.bits ≤ bits}.Finite :=
   (List.finite_length_le Bool bits).preimage programCode_injective.injOn
 
+/-- **A supremum over the programs of at most `bits` bits is attained**, when there is one. -/
+theorem iSup_programs_attained (F : OracleProgram → ℝ≥0∞) (bits : ℕ)
+    (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
+    ∃ P : OracleProgram, P.bits ≤ bits ∧ (⨆ P : OracleProgram, ⨆ _ : P.bits ≤ bits, F P) = F P := by
+  set T := (finite_programs bits).toFinset
+  have hT : T.Nonempty := by
+    obtain ⟨P, hP⟩ := hne
+    exact ⟨P, (finite_programs bits).mem_toFinset.mpr hP⟩
+  obtain ⟨P, hP, hmax⟩ := T.exists_max_image F hT
+  have hP' : P.bits ≤ bits := (finite_programs bits).mem_toFinset.mp hP
+  refine ⟨P, hP', le_antisymm ?_ ?_⟩
+  · exact iSup₂_le fun P'' hP'' ↦ hmax P'' ((finite_programs bits).mem_toFinset.mpr hP'')
+  · exact le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ bits) ↦ F P) P hP'
+
 /-- **The advantage at a permutation is attained** by a program of at most `bits` bits, when there
 is one. -/
 theorem advantageFor_attained (game : Game) (G : SaltedGuest) (c : ℕ) (f : Permutation)
     (time bits : ℕ) (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
     ∃ P : OracleProgram, P.bits ≤ bits ∧ game.advantageFor G c f time bits =
-      Pr[salt | ∃ output ∈ P.checkedOutputFor G game c f salt time, game.Wins f salt output] := by
-  set T := (finite_programs bits).toFinset
-  have hT : T.Nonempty := by
-    obtain ⟨P, hP⟩ := hne
-    exact ⟨P, (finite_programs bits).mem_toFinset.mpr hP⟩
-  obtain ⟨P, hP, hmax⟩ := T.exists_max_image
-    (fun P : OracleProgram ↦
-      Pr[salt | ∃ output ∈ P.checkedOutputFor G game c f salt time, game.Wins f salt output]) hT
-  have hP' : P.bits ≤ bits := (finite_programs bits).mem_toFinset.mp hP
-  refine ⟨P, hP', le_antisymm ?_ ?_⟩
-  · exact iSup₂_le fun P'' hP'' ↦ hmax P'' ((finite_programs bits).mem_toFinset.mpr hP'')
-  · exact le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ bits) ↦
-      Pr[salt | ∃ output ∈ P.checkedOutputFor G game c f salt time, game.Wins f salt output]) P hP'
+      Pr[salt | ∃ output ∈ P.checkedOutputFor G game c f salt time, game.Wins f salt output] :=
+  iSup_programs_attained _ bits hne
 
 /-! ## The ideal adversary -/
 
@@ -315,7 +318,7 @@ theorem bestAdversary_wins (embedding : GameOnRecords G game localGame) {c : ℕ
     split at hguard
     · assumption
     · cases hguard
-  unfold OracleProgram.run at hrun
+  unfold OracleProgram.run OracleProgram.runWith at hrun
   obtain ⟨first, hfirst, hrest⟩ := Option.bind_eq_some_iff.mp hrun
   have hcont := continues_of_continueRun P c (⇑π) time (time + 1) first _ hrest
   -- the checked output's evaluations are at least the seed's, so its run ends within

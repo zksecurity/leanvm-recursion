@@ -10,16 +10,17 @@ import Recursion.Bounded.Assembly
 /-!
 # Soundness of aggregation for a general correct guest
 
-For a salted guest `G` that is correct (`SaltedGuest.Correct`), at a call price `c`, under the
-hypotheses on Keccak at `G` for its four games (`KeccakAsHardAsRandomFor G c`):
+For a salted guest `G` that is correct (`SaltedGuest.Correct`) and whose seed takes at most `2^21`
+evaluations, at a call price `c`, under the hypotheses on Keccak at `G` for its collision, batching
+and membership games (`KeccakAsHardAsRandomFor G c`) and on Keccak-f's halves for its
+proof-challenge game (`KeccakHalvesAsHardAsRandomFor G c`):
 
 * `aggregationSoundnessExact_of_correct`: at `c ≥ 1`, for an adversary of at most `2^63` bits and
   a work of at most `2^88`, the event has probability at most
-  `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
-  8 · storedData (A.bits + extractorBitsFor G) work`, with
+  `4 · work · (2^-128 + 2^-177) + 320 · birthday work +
+  2^48 · storedData (A.bits + extractorBitsFor G) work`, with
   `work = aggregationWorkFor G c time proofs size`;
-* `aggregationSoundness_of_correct`: at `c ≥ 32`, for a guest whose seed takes at most `2^21`
-  evaluations, under the range hypotheses, at most
+* `aggregationSoundness_of_correct`: at `c ≥ 32`, under the range hypotheses, at most
   `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`;
 * `aggregationFigures_of_correct`: an adversary of `2^12 · 2^60` steps at `c = 2^12`, for `40`,
   `273` and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`: at most `2^-65`
@@ -62,19 +63,19 @@ theorem extractorBitsFor_le (G : SaltedGuest) (hG : G.Correct) : extractorBitsFo
   omega
 
 /-- **Soundness of aggregation for a correct guest, the exact bound.** For a correct salted guest
-`G`, at a call price `c ≥ 1`, under the hypotheses on Keccak at `G`, for every adversary `A` of at
-most `2^63` bits and every running time, number of proofs and size whose work
-(`aggregationWorkFor`, the reduction's time divided by `c`) is at most `2^88`, the
-event has probability at most `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
-8 · storedData (A.bits + extractorBitsFor G) work`.
+`G` whose seed takes at most `2^21` evaluations, at a call price `c ≥ 1`, under the hypotheses on
+Keccak at `G`, for every adversary `A` of at most `2^63` bits and every running time, number of
+proofs and size whose work (`aggregationWorkFor`, the reduction's time divided by `c`) is at most
+`2^88`, the event has probability at most `4 · work · (2^-128 + 2^-177) + 320 · birthday work +
+2^48 · storedData (A.bits + extractorBitsFor G) work`.
 
 The proof leaves slack that a sharper argument could recover: the reduction's `17` steps a call to
 forward the adversary's calls, which make the adversary's time count `(c + 18) / (c + 1)` times in
 the reduction's, and the rounding of a node's extraction to `2^51` steps. -/
-theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) (c : ℕ)
-    (hc : 1 ≤ c)
+theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct)
+    (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
-    (hProof : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G))
+    (hProof : KeccakHalvesAsHardAsRandomFor G c)
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
@@ -84,19 +85,22 @@ theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) 
         output.nodeCount ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
       4 * (aggregationWorkFor G c time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
-        88 * birthday (aggregationWorkFor G c time proofs size) +
-        8 * storedData (A.bits + extractorBitsFor G) (aggregationWorkFor G c time proofs size) := by
+        320 * birthday (aggregationWorkFor G c time proofs size) +
+        2 ^ 48 * storedData (A.bits + extractorBitsFor G)
+          (aggregationWorkFor G c time proofs size) := by
   have hrw := recordsBound_le_work G hc time proofs size
   have hp : proofs < 2 ^ 64 - 2 := by
     unfold recordsBound at hrw
     omega
-  exact event_le_exact G hG c hc hCollision hProof hBatching hMembership A time proofs size
+  exact event_le_exact G hG hSeed c hc hCollision hProof hBatching hMembership A time proofs size
     (hWork.trans (by norm_num)) hp hBits
 
 /-- **Soundness of aggregation for a correct guest.** For a correct salted guest `G` whose seed
-takes at most `2^21` evaluations, at a call price `c ≥ 32`: if in each of the four games at `G`, for
-every running time and number of bits up to `2^64`, Keccak-f[1600] is at most twice as easy as the
-average permutation up to `2^-200`, then for every adversary `A` of at most `2^63` bits, running
+takes at most `2^21` evaluations, at a call price `c ≥ 32`: if in each of the collision, batching
+and membership games at `G`, for every running time and number of bits up to `2^64`,
+Keccak-f[1600] is at most twice as easy as the average permutation up to `2^-200`, and in the
+proof-challenge game Keccak-f's halves are at most twice as easy as the average pair of
+permutations up to `2^-200`, then for every adversary `A` of at most `2^63` bits, running
 time, number of proofs and size within the range hypothesis, the event has probability at most
 `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
@@ -104,7 +108,7 @@ preparation's calls for the permutation, at most a `12`th of the size and `7`, c
 theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
-    (hProof : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G))
+    (hProof : KeccakHalvesAsHardAsRandomFor G c)
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
@@ -124,7 +128,7 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     have hp : proofs < 2 ^ 64 - 2 := by
       have := Nat.zero_le ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c)
       omega
-    refine (event_le_exact G hG c (by omega) hCollision hProof hBatching
+    refine (event_le_exact G hG hSeed c (by omega) hCollision hProof hBatching
       hMembership A time proofs size (hW.trans (by norm_num)) hp hBits).trans ?_
     exact exact_le_line G hc hp1 hSeed hWork (by omega)
 
@@ -136,7 +140,7 @@ likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21)
     (hCollision : KeccakAsHardAsRandomFor G (2 ^ 12) (collisionGameFor G))
-    (hProof : KeccakAsHardAsRandomFor G (2 ^ 12) (proofChallengeGameFor G))
+    (hProof : KeccakHalvesAsHardAsRandomFor G (2 ^ 12))
     (hBatching : KeccakAsHardAsRandomFor G (2 ^ 12) (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G (2 ^ 12) (membershipGameFor G))
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :
@@ -160,8 +164,8 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 65 := by
     intro proofs size hp hs
     have hW := figures_work_le G hSeed hp hs
-    refine (aggregationSoundnessExact_of_correct G hG (2 ^ 12) (by norm_num) hCollision hProof
-      hBatching hMembership A (2 ^ 12 * 2 ^ 60) proofs size (by omega) hBits).trans ?_
+    refine (aggregationSoundnessExact_of_correct G hG hSeed (2 ^ 12) (by norm_num) hCollision
+      hProof hBatching hMembership A (2 ^ 12 * 2 ^ 60) proofs size (by omega) hBits).trans ?_
     exact exact_le_figures G hSeed hp hs (by omega)
   exact ⟨row 40 (2 ^ 45) (by norm_num) (by norm_num), row 273 (2 ^ 48) (by norm_num) (by norm_num),
     row 1300 (2 ^ 50) (by norm_num) (by norm_num)⟩

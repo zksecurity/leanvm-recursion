@@ -2,7 +2,7 @@
   Recursion.AggregationSoundness
 
   The end statement: soundness of recursive aggregation for the salted leanVM, under four hypotheses
-  on Keccak, one a game.
+  on Keccak, one a game each.
 -/
 
 import Recursion.Bounded.Soundness
@@ -21,14 +21,19 @@ Keccak-f[1600] is not computed on the machine in fewer than `c` steps.
 **The theorem** (`aggregationSoundness`). The guest is the salted aggregation program
 (`saltedGuest`), which is correct (`saltedGuest_correct`); the names of the statement are the
 definitions for a general guest at it (`RecursionStatement/AggregationSoundness.lean`). Assume that
-in each of the four games (`collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame`)
-Keccak-f[1600] is at most twice as easy as the average permutation (`KeccakAsHardAsRandom c`): for
-every running time and every number of bits up to `2^64`, the advantage against Keccak-f[1600]
-(`game.advantage c keccakF`: the most a program of at most that many bits wins the game within that
-time, its output's check included) is at most twice the average advantage against a uniformly
-random permutation, and `2^-200`. The cap of `2^64` bits keeps out programs that hold tables large
-enough to compute Keccak-f[1600] in fewer steps; the `2^-200` covers times so short that a game is
-won only by luck of the permutation.
+in each of three games (`collisionGame`, `batchingGame`, `membershipGame`) Keccak-f[1600] is at
+most twice as easy as the average permutation (`KeccakAsHardAsRandom c`): for every running time
+and every number of bits up to `2^64`, the advantage against Keccak-f[1600] (`game.advantage c
+keccakF`: the most a program of at most that many bits wins the game within that time, its
+output's check included) is at most twice the average advantage against a uniformly random
+permutation, and `2^-200`. Assume the same of Keccak-f's two twelve-round halves `U` and `V` in the
+proof-challenge game against a pair of permutations (`KeccakHalvesAsHardAsRandom c`): there
+Keccak-256 is the sponge over `V ∘ U`, a challenge group is bad for the doom at the two halves, and
+a program may ask for `V ∘ U` at `c` steps a call and for each half at `(c + 1) / 2` steps
+(`proofAdvantage c T`); at Keccak's halves (`KeccakHalves`) the advantage is at most twice the
+average over the pairs of permutations, and `2^-200`. The cap of `2^64` bits keeps out programs
+that hold tables large enough to compute Keccak-f[1600] in fewer steps; the `2^-200` covers times
+so short that a game is won only by luck of the permutations.
 
 Then at every call price `c ≥ 32`, for every adversary `A` of at most `2^63` bits, running time,
 number of proofs and size, under a range hypothesis on them, the probability over the salt that
@@ -47,11 +52,15 @@ guest's seed takes at most `2^21` evaluations (`seedEvaluations_saltedGuest`), w
 **The exact bound** (`aggregationSoundnessExact`): at every call price `c ≥ 1`, under the same
 hypotheses on Keccak, for an adversary of at most `2^63` bits and a work of at most `2^88`, the
 probability is at most
-`4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + extractorBits) work`,
+`4 · work · (2^-128 + 2^-177) + 320 · birthday work +
+2^48 · storedData (A.bits + extractorBits) work`,
 with `work = aggregationWork c time proofs size`, the reduction's time divided by `c`. The
 reduction has at most `A.bits + extractorBits + 439` bits, below `2^64`, and the four `2^-200` of
-the hypotheses fit in the gap below `4 · work · 2^-177` (`bounds_sum_le`). The end theorem is its
-rounding.
+the hypotheses fit in the gap below `4 · work · 2^-177` (`bounds_sum_le`). The proof-challenge
+game's part is the bound against stored data about a pair of halves (`SaltedSplitStoredBound`):
+its trials at the forward completions, at most half of the `2 · work` half queries, give the main
+term, and its preset edges, `6 (bits + 512) (4k + 2^23 · queries)` with `k` the salt string's
+blocks, give the stored-data term. The end theorem is its rounding.
 
 **The figures** (`aggregationFigures`): at `c = 2^12`, an adversary of at most `2^63` bits that
 affords `2^60` calls, `2^12 · 2^60` steps, passes the event with at most `2^-65` for `40` proofs
@@ -110,15 +119,15 @@ theorem seedEvaluations_saltedGuest : seedEvaluations saltedGuest ≤ 2 ^ 21 :=
 on Keccak of `aggregationSoundness`, for every adversary `A` of at most `2^63` bits and every
 running time, number of proofs and size whose work (`aggregationWork`, the reduction's time divided
 by `c`) is at most `2^88`, the event of `aggregationSoundness` has probability at
-most `4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + extractorBits)
-work`.
+most `4 · work · (2^-128 + 2^-177) + 320 · birthday work +
+2^48 · storedData (A.bits + extractorBits) work`.
 
 The proof leaves slack that a sharper argument could recover: the reduction's `17` steps a call to
 forward the adversary's calls, which make the adversary's time count `(c + 18) / (c + 1)` times in
 the reduction's, and the rounding of a node's extraction to `2^51` steps. -/
 theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakAsHardAsRandom c proofChallengeGame)
+    (hProof : KeccakHalvesAsHardAsRandom c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -128,24 +137,26 @@ theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
         output.nodeCount ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
       4 * (aggregationWork c time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
-        88 * birthday (aggregationWork c time proofs size) +
-        8 * storedData (A.bits + extractorBits) (aggregationWork c time proofs size) :=
-  aggregationSoundnessExact_of_correct saltedGuest saltedGuest_correct c hc hCollision hProof
-    hBatching hMembership A time proofs size hWork hBits
+        320 * birthday (aggregationWork c time proofs size) +
+        2 ^ 48 * storedData (A.bits + extractorBits) (aggregationWork c time proofs size) :=
+  aggregationSoundnessExact_of_correct saltedGuest saltedGuest_correct seedEvaluations_saltedGuest
+    c hc hCollision hProof hBatching hMembership A time proofs size hWork hBits
 
-/-- **Soundness of aggregation.** At a call price `c ≥ 32`: if in each of the four games, for every
-running time and number of bits up to `2^64`, Keccak-f[1600] is at most twice as easy as the
-average permutation up to `2^-200`, then for every adversary `A` of at most `2^63` bits, running
+/-- **Soundness of aggregation.** At a call price `c ≥ 32`: if in each of the collision, batching
+and membership games, for every running time and number of bits up to `2^64`, Keccak-f[1600] is at
+most twice as easy as the average permutation up to `2^-200`, and in the proof-challenge game
+Keccak-f's halves are at most twice as easy as the average pair of permutations up to `2^-200`,
+then for every adversary `A` of at most `2^63` bits, running
 time, number of proofs and size within the range hypothesis, the root of `A`'s output is
 accepted for its statement and node count, `A` is aware, the root's node count is at most `proofs`,
 the output has size at most `size` and the extracted witnesses are not valid with probability at
 most `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. -/
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
-    -- Keccak-f is at most twice as easy as the average permutation in each of the four games,
-    -- up to `2^-200`, for programs of the same running time and length of at most `2^64` bits,
-    -- at `c` steps a call.
+    -- Keccak-f is at most twice as easy as the average permutation in three games, and its halves
+    -- as the average pair of permutations in the proof-challenge game, up to `2^-200`, for
+    -- programs of the same running time and length of at most `2^64` bits, at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakAsHardAsRandom c proofChallengeGame)
+    (hProof : KeccakHalvesAsHardAsRandom c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -165,7 +176,7 @@ root node count of at most `40` and an output of size at most `2^45` with probab
 `2^-65`, and likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures
     (hCollision : KeccakAsHardAsRandom (2 ^ 12) collisionGame)
-    (hProof : KeccakAsHardAsRandom (2 ^ 12) proofChallengeGame)
+    (hProof : KeccakHalvesAsHardAsRandom (2 ^ 12))
     (hBatching : KeccakAsHardAsRandom (2 ^ 12) batchingGame)
     (hMembership : KeccakAsHardAsRandom (2 ^ 12) membershipGame)
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :

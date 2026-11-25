@@ -89,40 +89,60 @@ continuation a closure of the program). A program that never asks returns its re
 constructor `0`. -/
 abbrev OracleProgram : Type := MachineProgram
 
-/-- **The rest of an oracle program's run** against the permutation `f`, from the value a round
-ends with and the steps so far. On a result, the result and the steps. On a call, the permutation's
-answer to the query, then the next round: the continuation applied to the answer, that is, function
-`function` of the program run on the continuation's captured values followed by the answer; then
-the rest of the run from the value that round ends with. A call adds to the steps the next round's
-price on the machine, one step for each captured value and `callPrice` steps for the call. The
-first two are what the machine charges for applying a closure, which puts its captured values in
-front of the arguments at one step each; charging the captured values keeps a continuation from
-carrying data into every round for free. `fuel` (the nested calls in a round) and `rounds` (the
-round ends) are bounds for termination only; `run` sets both from the time, so that they never cut
-a run of at most `time` steps. -/
-noncomputable def OracleProgram.continueRun (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
-    (fuel : ℕ) : ℕ → MachineValue × ℕ → Option (MachineValue × ℕ)
+/-- **The rest of an oracle program's run** with an oracle, from the value a round ends with and
+the steps so far: the oracle's queries `Q`, read off the call's value, answered by `answer`, a query
+`q` at `price q` steps. On a result, the result and the steps. On a call, the oracle's answer to the
+query, then the next round: the continuation applied to the answer, that is, function `function` of
+the program run on the continuation's captured values followed by the answer; then the rest of the
+run from the value that round ends with. A call adds to the steps the next round's price on the
+machine, one step for each captured value and the query's price. The first two are what the
+machine charges for applying a closure, which puts its captured values in front of the arguments
+at one step each; charging the captured values keeps a continuation from carrying data into every
+round for free. `fuel` (the nested calls in a round) and `rounds` (the round ends) are bounds for
+termination only; `runWith` sets both from the time, so that they never cut a run of at most
+`time` steps. -/
+noncomputable def OracleProgram.continueRunWith (P : OracleProgram) {Q : Type} [MachineDecoding Q]
+    (answer : Q → KeccakState) (price : Q → ℕ) (fuel : ℕ) :
+    ℕ → MachineValue × ℕ → Option (MachineValue × ℕ)
   | 0, _ => none
   | rounds + 1, (value, steps) =>
     match value with
     | .constructor 0 [result] => some (result, steps)
     | .constructor 1 [query, .closure function captured] => do
-      let query : PermutationQuery KeccakState ← decodeValue query
-      let answer := encodeValue (permutationAnswer f query)
-      let (value, price) ← evaluateFunctionBody P (fuel + 1) function (captured ++ [answer])
-      P.continueRun callPrice f fuel rounds (value, steps + price + captured.length + callPrice)
+      let query : Q ← decodeValue query
+      let (value, cost) ← evaluateFunctionBody P (fuel + 1) function
+        (captured ++ [encodeValue (answer query)])
+      P.continueRunWith answer price fuel rounds
+        (value, steps + cost + captured.length + price query)
     | _ => none
 
-/-- **An oracle program's run** on an input against the permutation `f`, a call at `callPrice`
-steps: the first round, function `0` of the program run on the input on leanVM's cost machine, then
-each call answered by `f` and the next round run (`continueRun`); the result and the steps, the sum
-of the rounds' prices and of the calls' charges. `time` only bounds the run's length for
-termination: a round's price is at least the nested calls in it and at least one step, so a run of
-at most `time` steps nests at most `time` calls in a round and has at most `time + 1` round ends. -/
-noncomputable def OracleProgram.run (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
-    (time : ℕ) (input : MachineValue) : Option (MachineValue × ℕ) := do
+/-- **An oracle program's run** with an oracle on an input: the first round, function `0` of the
+program run on the input on leanVM's cost machine, then each call answered by the oracle and the
+next round run (`continueRunWith`); the result and the steps, the sum of the rounds' prices and of
+the calls' charges. `time` only bounds the run's length for termination: a round's price is at
+least the nested calls in it and at least one step, so a run of at most `time` steps nests at most
+`time` calls in a round and has at most `time + 1` round ends. -/
+noncomputable def OracleProgram.runWith (P : OracleProgram) {Q : Type} [MachineDecoding Q]
+    (answer : Q → KeccakState) (price : Q → ℕ) (time : ℕ) (input : MachineValue) :
+    Option (MachineValue × ℕ) := do
   let firstRound ← runMachineProgram P time input
-  P.continueRun callPrice f time (time + 1) firstRound
+  P.continueRunWith answer price time (time + 1) firstRound
+
+/-- **The rest of an oracle program's run** against the permutation `f`, a call at `callPrice`
+steps: the rest of its run with the queries forward or backward at a state (`PermutationQuery`),
+answered by `f`, each at `callPrice` steps (`continueRunWith`). -/
+noncomputable def OracleProgram.continueRun (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
+    (fuel : ℕ) : ℕ → MachineValue × ℕ → Option (MachineValue × ℕ) :=
+  P.continueRunWith (Q := PermutationQuery KeccakState) (permutationAnswer f) (fun _ ↦ callPrice)
+    fuel
+
+/-- **An oracle program's run** on an input against the permutation `f`, a call at `callPrice`
+steps: its run with the queries forward or backward at a state answered by `f`, each at
+`callPrice` steps (`runWith`). -/
+noncomputable def OracleProgram.run (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
+    (time : ℕ) (input : MachineValue) : Option (MachineValue × ℕ) :=
+  P.runWith (Q := PermutationQuery KeccakState) (permutationAnswer f) (fun _ ↦ callPrice) time
+    input
 
 /-- **The salt's seed under the permutation `f`**: Keccak-256 with Keccak-f[1600] replaced by `f`
 of the salt's bytes and the guest's IV input. At `keccakF` it is `seedOfSalt`. -/

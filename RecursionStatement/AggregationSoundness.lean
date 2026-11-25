@@ -8,6 +8,7 @@
 module
 
 public import RecursionStatement.Salted.Comparison
+public import RecursionStatement.Salted.Halves
 public import RecursionStatement.Salted.Event
 public import LeanVM.SaltedGuest.EndDecoder
 
@@ -23,12 +24,16 @@ at `saltedGuest`:
 
 * `P.output c f salt time`: a program's output against the permutation `f`, a call at `c` steps
   (`OracleProgram.outputFor`);
-* `collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame`: the four games
-  (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`);
+* `collisionGame`, `batchingGame`, `membershipGame`: three of the four games (`collisionGameFor`,
+  `batchingGameFor`, `membershipGameFor`);
 * `P.checkedOutput game c f salt time`: a program's output in a game with its check counted
   (`OracleProgram.checkedOutputFor`);
 * `game.advantage c f time bits`: the advantage in a game (`Game.advantageFor`);
 * `KeccakAsHardAsRandom c game`: the hypothesis on Keccak for a game (`KeccakAsHardAsRandomFor`);
+* `proofAdvantage c T time bits`: the advantage in the proof-challenge game over a pair of
+  permutations `T`, whose programs may ask for each half (`proofAdvantageFor`);
+* `KeccakHalvesAsHardAsRandom c`: the hypothesis on Keccak-f's halves for the proof-challenge game
+  (`KeccakHalvesAsHardAsRandomFor`);
 * `RootAccepted salt output`, `Aware salt output`, `WitnessesExtracted salt output`: the event's
   parts (`RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`); the event's bound on the number of
   proofs is on the root's node count, `output.nodeCount`, which the root is accepted for.
@@ -36,7 +41,7 @@ at `saltedGuest`:
 
 namespace Recursion.Salted
 
-open LeanVM LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Cost
+open LeanVM LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Cost Recursion.Split
 open LeanVM.SaltedGuest.End (saltedGuest)
 open scoped ENNReal
 
@@ -54,10 +59,6 @@ noncomputable def OracleProgram.output {α : Type} [MachineDecoding α] (P : Ora
 /-- **The collision game**: two different salted hash inputs with one digest. It is
 `collisionGameFor` at the salted guest. -/
 noncomputable def collisionGame : Game := collisionGameFor saltedGuest
-
-/-- **The proof-challenge game**: an accepted proof with a group of Fiat–Shamir challenges that is
-bad for the data committed before it. It is `proofChallengeGameFor` at the salted guest. -/
-noncomputable def proofChallengeGame : Game := proofChallengeGameFor saltedGuest
 
 /-- **The batching game**: child claims for which the challenge that combines them is bad. It is
 `batchingGameFor` at the salted guest. -/
@@ -90,6 +91,21 @@ programs of the same running time and length of at most `2^64` bits, at `c` step
 def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
+
+/-- **The advantage in the proof-challenge game over a pair** `T` of permutations, a call of
+`V ∘ U` at `callPrice` steps and a half query at `(callPrice + 1) / 2`: the most any oracle program
+of at most `bits` bits wins with its checked output against `T`, over a uniformly random salt: an
+accepted proof with a group of Fiat–Shamir challenges that is bad, for the doom at the two halves,
+for the data committed before it. It is `proofAdvantageFor` at the salted guest. -/
+noncomputable def proofAdvantage (callPrice : ℕ) (T : Tables) (time bits : ℕ) : ℝ≥0∞ :=
+  proofAdvantageFor saltedGuest callPrice T time bits
+
+/-- Keccak-f's halves are at most twice as easy as the average pair of permutations in the
+proof-challenge game, up to `2^-200`, for programs of the same running time and length of at most
+`2^64` bits, at `c` steps a call. -/
+def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
 
 /-- **The root is accepted** for a salt: with `seed` the salt's seed, the root's node count is
 positive, the verifier with a second public digest, with the IV `seed` and the keyed hash, accepts

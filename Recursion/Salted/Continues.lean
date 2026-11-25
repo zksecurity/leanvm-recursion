@@ -13,10 +13,12 @@ public import Recursion.Salted.Reduction
 # The rest of a run
 
 * `price_pos`: every run of the machine has price at least `1`.
-* `Continues P c f s out`: the rest of an oracle program's run from the value a round ends with
-  and the steps so far, a call at `c` steps, without fuel; `continues_of_continueRun` and `continueRun_of_continues` relate
-  it to `OracleProgram.continueRun` at a fuel and a number of rounds at least the run's steps.
-* `Continues.shift`: the rest of a run from more steps.
+* `ContinuesWith P answer price s out`: the rest of an oracle program's run with an oracle from
+  the value a round ends with and the steps so far, without fuel; `continuesWith_of_runWith` and
+  `runWith_of_continuesWith` relate it to `OracleProgram.runWith` at a time at least the run's
+  steps. `Continues P c f` is the rest of the run against `f`, a call at `c` steps.
+* `ContinuesWith.shift`: the rest of a run from more steps; `ContinuesWith.map`: the rest of a run
+  with another oracle that reads the same queries and answers them alike.
 * `BodyContinues P callPrice f i args out c`: function `i` on `args` ends a round with a value
   whose rest, a call at `callPrice` steps, reaches `out`, at `c` steps from the body's start.
 -/
@@ -138,51 +140,55 @@ theorem runsBody_price_pos {P : MachineProgram} {f : ℕ} {vs : List MachineValu
 
 /-! ## The rest of a run, without fuel -/
 
-/-- **The rest of an oracle program's run** against `f`, a call at `callPrice` steps, from the value
-a round ends with and the steps so far, to the result and the steps in all: on a result, the result;
-on a call, the permutation's answer, the next round on the continuation's captured values and the
-answer, and the rest from the value it ends with, the round's price, one step a captured value and
-`callPrice` steps for the call added. -/
-inductive Continues (P : OracleProgram) (callPrice : ℕ) (f : Permutation) :
+section
+variable {Q : Type} [MachineDecoding Q]
+
+/-- **The rest of an oracle program's run** with an oracle, its queries `Q` answered by `answer`, a
+query `q` at `price q` steps, from the value a round ends with and the steps so far, to the result
+and the steps in all: on a result, the result; on a call, the oracle's answer, the next round on
+the continuation's captured values and the answer, and the rest from the value it ends with, the
+round's price, one step a captured value and the query's price added. -/
+inductive ContinuesWith (P : OracleProgram) (answer : Q → KeccakState) (price : Q → ℕ) :
     MachineValue × ℕ → MachineValue × ℕ → Prop
   | done (result : MachineValue) (steps : ℕ) :
-      Continues P callPrice f (.constructor 0 [result], steps) (result, steps)
+      ContinuesWith P answer price (.constructor 0 [result], steps) (result, steps)
   | call {query : MachineValue} {function : ℕ} {captured : List MachineValue}
-      {q : PermutationQuery KeccakState} {value : MachineValue} {price steps : ℕ}
+      {q : Q} {value : MachineValue} {cost steps : ℕ}
       {out : MachineValue × ℕ} (hq : decodeValue query = some q)
-      (hb : RunsBody P function (captured ++ [encodeValue (permutationAnswer f q)]) value price)
-      (h : Continues P callPrice f (value, steps + price + captured.length + callPrice) out) :
-      Continues P callPrice f (.constructor 1 [query, .closure function captured], steps) out
+      (hb : RunsBody P function (captured ++ [encodeValue (answer q)]) value cost)
+      (h : ContinuesWith P answer price (value, steps + cost + captured.length + price q) out) :
+      ContinuesWith P answer price (.constructor 1 [query, .closure function captured], steps) out
 
-theorem Continues.le {P : OracleProgram} {c : ℕ} {f : Permutation} {s out : MachineValue × ℕ}
-    (h : Continues P c f s out) : s.2 ≤ out.2 := by
+theorem ContinuesWith.le {P : OracleProgram} {answer : Q → KeccakState} {price : Q → ℕ}
+    {s out : MachineValue × ℕ} (h : ContinuesWith P answer price s out) : s.2 ≤ out.2 := by
   induction h with
   | done => exact le_rfl
   | call _ _ _ ih => simp only at ih ⊢; omega
 
-theorem continues_of_continueRun (P : OracleProgram) (c : ℕ) (f : Permutation) (fuel : ℕ) :
-    ∀ (rounds : ℕ) (s out : MachineValue × ℕ), P.continueRun c f fuel rounds s = some out →
-      Continues P c f s out
-  | 0, _, _, h => by simp [OracleProgram.continueRun] at h
+theorem continuesWith_of_continueRunWith (P : OracleProgram) (answer : Q → KeccakState)
+    (price : Q → ℕ) (fuel : ℕ) :
+    ∀ (rounds : ℕ) (s out : MachineValue × ℕ),
+      P.continueRunWith answer price fuel rounds s = some out → ContinuesWith P answer price s out
+  | 0, _, _, h => by simp [OracleProgram.continueRunWith] at h
   | rounds + 1, (value, steps), out, h => by
-    unfold OracleProgram.continueRun at h
+    unfold OracleProgram.continueRunWith at h
     split at h
     · cases h; exact .done _ _
     · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨q, hq, ⟨v, p⟩, hb, h⟩ := h
-      exact .call hq ⟨_, hb⟩ (continues_of_continueRun P c f fuel rounds _ _ h)
+      exact .call hq ⟨_, hb⟩ (continuesWith_of_continueRunWith P answer price fuel rounds _ _ h)
     · cases h
 
-theorem continueRun_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation}
-    {s out : MachineValue × ℕ} (h : Continues P c f s out) :
+theorem continueRunWith_of_continuesWith {P : OracleProgram} {answer : Q → KeccakState}
+    {price : Q → ℕ} {s out : MachineValue × ℕ} (h : ContinuesWith P answer price s out) :
     ∀ fuel rounds, out.2 ≤ fuel → out.2 - s.2 < rounds →
-      P.continueRun c f fuel rounds s = some out := by
+      P.continueRunWith answer price fuel rounds s = some out := by
   induction h with
   | done result steps =>
     intro fuel rounds _ hr
     obtain ⟨r, rfl⟩ : ∃ r, rounds = r + 1 := ⟨rounds - 1, by omega⟩
-    simp [OracleProgram.continueRun]
-  | @call query function captured q value price steps out hq hb h ih =>
+    simp [OracleProgram.continueRunWith]
+  | @call query function captured q value cost steps out hq hb h ih =>
     intro fuel rounds hf hr
     obtain ⟨r, rfl⟩ : ∃ r, rounds = r + 1 := ⟨rounds - 1, by omega⟩
     have hle := h.le
@@ -190,37 +196,36 @@ theorem continueRun_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation}
     simp only at hle hr
     obtain ⟨n, hn⟩ := hb
     have h1 := (eval_fuel P).2.2 _ _ _ _ _ hn
-    have h2 := evalBody_le (show price + 1 ≤ fuel + 1 by omega) h1
-    simp only [OracleProgram.continueRun, hq, Option.bind_eq_bind, Option.bind_some, h2]
+    have h2 := evalBody_le (show cost + 1 ≤ fuel + 1 by omega) h1
+    simp only [OracleProgram.continueRunWith, hq, Option.bind_eq_bind, Option.bind_some, h2]
     exact ih fuel r hf (by simp only; omega)
 
-/-- **An oracle program's run, without fuel**: its first round and the rest. -/
-theorem continues_of_run {P : OracleProgram} {c : ℕ} {f : Permutation} {time : ℕ}
-    {x : MachineValue} {out : MachineValue × ℕ} (h : P.run c f time x = some out) :
-    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ Continues P c f (v₀, p₀) out := by
-  unfold OracleProgram.run runMachineProgram at h
+/-- **An oracle program's run with an oracle, without fuel**: its first round and the rest. -/
+theorem continuesWith_of_runWith {P : OracleProgram} {answer : Q → KeccakState}
+    {price : Q → ℕ} {time : ℕ} {x : MachineValue} {out : MachineValue × ℕ}
+    (h : P.runWith answer price time x = some out) :
+    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ ContinuesWith P answer price (v₀, p₀) out := by
+  unfold OracleProgram.runWith runMachineProgram at h
   obtain ⟨⟨v₀, p₀⟩, h0, h⟩ := Option.bind_eq_some_iff.mp h
-  exact ⟨v₀, p₀, ⟨_, h0⟩, continues_of_continueRun P c f time _ _ _ h⟩
+  exact ⟨v₀, p₀, ⟨_, h0⟩, continuesWith_of_continueRunWith P answer price time _ _ _ h⟩
 
-theorem run_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation} {x : MachineValue}
-    {v₀ : MachineValue} {p₀ : ℕ} {out : MachineValue × ℕ} (h0 : RunsBody P 0 [x] v₀ p₀)
-    (h : Continues P c f (v₀, p₀) out) {time : ℕ} (ht : out.2 ≤ time) :
-    P.run c f time x = some out := by
+theorem runWith_of_continuesWith {P : OracleProgram} {answer : Q → KeccakState}
+    {price : Q → ℕ} {x : MachineValue} {v₀ : MachineValue} {p₀ : ℕ} {out : MachineValue × ℕ}
+    (h0 : RunsBody P 0 [x] v₀ p₀) (h : ContinuesWith P answer price (v₀, p₀) out) {time : ℕ}
+    (ht : out.2 ≤ time) : P.runWith answer price time x = some out := by
   have hle := h.le
   simp only at hle
   obtain ⟨n, hn⟩ := h0
   have h1 := (eval_fuel P).2.2 _ _ _ _ _ hn
   have h2 := evalBody_le (show p₀ + 1 ≤ time + 1 by omega) h1
-  unfold OracleProgram.run runMachineProgram
+  unfold OracleProgram.runWith runMachineProgram
   rw [h2]
-  exact continueRun_of_continues h time (time + 1) ht (by simp only; omega)
-
-/-! ## More steps -/
+  exact continueRunWith_of_continuesWith h time (time + 1) ht (by simp only; omega)
 
 /-- **The rest of a run from more steps** reaches the same value, the steps raised alike. -/
-theorem Continues.shift {P : OracleProgram} {c : ℕ} {f : Permutation} {v o : MachineValue}
-    {s t : ℕ} (h : Continues P c f (v, s) (o, t)) (d : ℕ) :
-    Continues P c f (v, s + d) (o, t + d) := by
+theorem ContinuesWith.shift {P : OracleProgram} {answer : Q → KeccakState} {price : Q → ℕ}
+    {v o : MachineValue} {s t : ℕ} (h : ContinuesWith P answer price (v, s) (o, t)) (d : ℕ) :
+    ContinuesWith P answer price (v, s + d) (o, t + d) := by
   generalize hs : (v, s) = st at h
   generalize ho : (o, t) = ot at h
   induction h generalizing v s with
@@ -228,12 +233,53 @@ theorem Continues.shift {P : OracleProgram} {c : ℕ} {f : Permutation} {v o : M
     cases hs
     cases ho
     exact .done _ _
-  | @call query function captured q value price steps out hq hb h ih =>
+  | @call query function captured q value cost steps out hq hb h ih =>
     cases hs
     refine .call hq hb ?_
-    have := ih (v := value) (s := steps + price + captured.length + c) rfl ho
-    rwa [show steps + d + price + captured.length + c =
-      steps + price + captured.length + c + d by omega]
+    have := ih (v := value) (s := steps + cost + captured.length + price q) rfl ho
+    rwa [show steps + d + cost + captured.length + price q =
+      steps + cost + captured.length + price q + d by omega]
+
+/-- **The rest of a run with another oracle**: where every query the first oracle reads off a
+value, the second reads its image under `ι`, answered alike at the same price, the rest of the run
+with the second oracle reaches the same result at the same steps. -/
+theorem ContinuesWith.map {Q' : Type} [MachineDecoding Q'] {P : OracleProgram}
+    {answer : Q → KeccakState} {price : Q → ℕ} {answer' : Q' → KeccakState} {price' : Q' → ℕ}
+    (ι : Q → Q') (hdec : ∀ (v : MachineValue) q, decodeValue v = some q →
+      decodeValue v = some (ι q)) (hans : ∀ q, answer' (ι q) = answer q)
+    (hprice : ∀ q, price' (ι q) = price q) {s out : MachineValue × ℕ}
+    (h : ContinuesWith P answer price s out) : ContinuesWith P answer' price' s out := by
+  induction h with
+  | done result steps => exact .done _ _
+  | call hq hb _ ih =>
+    refine .call (hdec _ _ hq) (by rwa [hans]) ?_
+    rwa [hprice]
+
+end
+
+/-- **The rest of an oracle program's run** against `f`, a call at `callPrice` steps: the rest of
+its run with the queries forward or backward at a state answered by `f`, each at `callPrice`
+steps. -/
+abbrev Continues (P : OracleProgram) (callPrice : ℕ) (f : Permutation) :
+    MachineValue × ℕ → MachineValue × ℕ → Prop :=
+  ContinuesWith (Q := PermutationQuery KeccakState) P (permutationAnswer f) (fun _ ↦ callPrice)
+
+theorem continues_of_continueRun (P : OracleProgram) (c : ℕ) (f : Permutation) (fuel : ℕ)
+    (rounds : ℕ) (s out : MachineValue × ℕ) (h : P.continueRun c f fuel rounds s = some out) :
+    Continues P c f s out :=
+  continuesWith_of_continueRunWith P _ _ fuel rounds s out h
+
+/-- **An oracle program's run, without fuel**: its first round and the rest. -/
+theorem continues_of_run {P : OracleProgram} {c : ℕ} {f : Permutation} {time : ℕ}
+    {x : MachineValue} {out : MachineValue × ℕ} (h : P.run c f time x = some out) :
+    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ Continues P c f (v₀, p₀) out :=
+  continuesWith_of_runWith h
+
+theorem run_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation} {x : MachineValue}
+    {v₀ : MachineValue} {p₀ : ℕ} {out : MachineValue × ℕ} (h0 : RunsBody P 0 [x] v₀ p₀)
+    (h : Continues P c f (v₀, p₀) out) {time : ℕ} (ht : out.2 ≤ time) :
+    P.run c f time x = some out :=
+  runWith_of_continuesWith h0 h ht
 
 /-! ## Runs from a function's body -/
 
