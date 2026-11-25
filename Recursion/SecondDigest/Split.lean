@@ -187,7 +187,7 @@ theorem shapedHist_take_of_reachable₂ {h : List Ev} (hr : (programOf₂ prog i
 verifier's run has not returned before the history's end. -/
 theorem leanVmWith₂_eq (cands : CandSource prog) (tail : DoomTail prog) {h : List Ev}
     (hne : (programOf₂ prog input).after h ≠ none) :
-    leanVmWith₂ prog input cands tail h =
+    leanVmWith₂ deployedSegments prog input cands tail h =
       bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ false)
         (fun a ↦ match sizesOf a.1 with
           | some s =>
@@ -211,8 +211,8 @@ theorem leanVmWith₂_eq (cands : CandSource prog) (tail : DoomTail prog) {h : L
 
 /-- **Every run is in the front or in the opening.** -/
 theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h) :
-    FrontAtD prog (programOf₂ prog input) (leanVmWith₂ prog input) h ∨
-      TailAtD prog (programOf₂ prog input) (leanVmWith₂ prog input) h := by
+    FrontAtD prog (programOf₂ prog input) (leanVmWith₂ deployedSegments prog input) h ∨
+      TailAtD prog (programOf₂ prog input) (leanVmWith₂ deployedSegments prog input) h := by
   have hreach := VerifierProgram.reach_nil_iff.2 hr
   have hne : (programOf₂ prog input).after h ≠ none := after_ne_none_of_reach hreach
   have hne' : ∀ h', SameH h h' → (programOf₂ prog input).after h' ≠ none := fun h' hs ↦ by
@@ -237,7 +237,7 @@ theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h)
       -- The doom at a history whose announced sizes are alike is the doom after them.
       have hval : ∀ c t h', (programOf₂ prog input).after h' ≠ none →
           SameH la (h'.take la.length) → la.length < h'.length →
-          leanVmWith₂ prog input c t h' =
+          leanVmWith₂ deployedSegments prog input c t h' =
             realB₂ deployedSegments prog input c s a.2 (keccakAt₂ prog s a.2 (c, t))
             (h'.take la.length) (h'.drop la.length) := by
         intro c t h' hn h1 hlen
@@ -348,7 +348,7 @@ end Split
 /-- **The computed doom of the verifier with a second public digest** is a computed doom of it, as
 the density reads it. -/
 theorem secondDigestComputedDoom (prog : LeanIsaProgram) (input : PublicInput₂) :
-    ComputedDoom (seededSecondDigest prog input) (leanVmWith₂ prog input) where
+    ComputedDoom (seededSecondDigest prog input) (leanVmWith₂ deployedSegments prog input) where
   dm_iff _ hr := leanVmWith₂_iff (listsStacks_stackCands prog) hr
   doom_nil := by
     intro h

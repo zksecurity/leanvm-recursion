@@ -441,7 +441,7 @@ theorem decides_bodyFront₂ {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Sha
 /-- **The computed doom for two digests at the constant source `Cl` and the tail `true` decides
 `frontSpec₂`**, from the empty history. -/
 theorem decides_frontSpecWith₂ :
-    Decides (· = []) (fun _ l ↦ leanVmWith₂ prog input (fun s ρ _ ↦ Cl s ρ)
+    Decides (· = []) (fun _ l ↦ leanVmWith₂ deployedSegments prog input (fun s ρ _ ↦ Cl s ρ)
         (fun _ _ _ _ _ _ _ ↦ true) l)
       (leanVmVerifierProgram₂ (bytecodeWords prog) (publicInputDigest input.first)
         (publicInputDigest input.second))

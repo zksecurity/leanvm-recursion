@@ -14,10 +14,13 @@ import LeanVM.Protocol.Rpm.Cost
 /-!
 # The split-permutation bound
 
-On the outputs of the split experiment the adversary's log answers by the tables and has at most
-`Q` entries (`log_of_mem_support`). There a split escape is a flag of the main log or a trial's
-hit, at one of the adversary's `Q` half queries or at one of the referee's `verifierQueries`
-calls after the IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
+The engine at leanVM's verifier with one public input: its statements (`leanVmStmts`), its
+referee (`leanVmReferee`: the IV, then the verifier with the listed hash) and its reading of the
+main log (`leanVmReading`: the adversary's messages and the IV input). On the outputs of the split
+experiment the adversary's log answers by the tables and has at most `Q` entries
+(`log_of_mem_support`). There a split escape is a flag of the main log or a trial's hit, at one
+of the adversary's `Q` half queries or at one of the referee's `verifierQueries` calls after the
+IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
 (`trialAt_adversary_le`, `trialAt_referee_le`), and the union bound gives `SplitGroupEscape`.
 For `δ ≥ 1` the bound is at least one. For leanVM's guest the IV has `493448` blocks
 (`ivBlocks_guest`), and `guestSplitGroupEscape` is the bound for a test family of the guest with
@@ -67,10 +70,31 @@ theorem log_of_mem_support (T : Tables) {α : Type} (B : OracleComp SplitOracles
         · exact hcr e he
       · rw [List.length_cons]; omega
 
+/-- **leanVM's referee**: the IV over the permutation, then leanVM's seeded verifier with the hash
+answered by the adversary's listed evaluations. -/
+def leanVmReferee (prog : LeanIsaProgram) (z : PublicInput × Proof) (ℓA : SplitLog) :
+    OracleComp PSpec Unit :=
+  refereeP (ivInput prog) (fun d ↦ dictOf (ivInput prog) (fun _ x ↦ x) d ℓA)
+    (fun _ ↦ (seedOf prog z.1, programOf prog z.1)) z.2
+
+/-- **leanVM's reading of the main log**: the adversary's messages, the first `cut` queries, and
+the IV input wherever it completes. -/
+noncomputable abbrev leanVmReading (prog : LeanIsaProgram) (cut : ℕ) : Reading :=
+  hashReading (ivInput prog) (ivInput prog) (fun x ↦ x) (fun x ↦ x) rfl cut
+
+theorem isTotalQueryBound_leanVmReferee (prog : LeanIsaProgram) (z : PublicInput × Proof)
+    (ℓA : SplitLog) :
+    IsTotalQueryBound (leanVmReferee prog z ℓA) (ivBlocks prog + verifierQueries) :=
+  isTotalQueryBound_refereeP _ _ _ _ fun _ ↦ isTotalQueryBound_verifierComp prog z.1 z.2
+
 /-- **The split-permutation bound on group escapes.** -/
 theorem splitGroupEscape : SplitGroupEscape := by
   intro prog w δ A Q hA G
-  have hR := isTotalQueryBound_refereeP prog
+  set S := leanVmStmts prog
+  set m := ivBlocks prog + verifierQueries
+  set n := Q + 2 * ivBlocks prog + 2 * verifierQueries
+  have hmn : Q + 2 * m = n := by ring
+  have hR := isTotalQueryBound_leanVmReferee prog
   refine le_min (prEvent_le_one _) ?_
   by_cases hδ : δ < 1
   swap
@@ -83,29 +107,73 @@ theorem splitGroupEscape : SplitGroupEscape := by
       _ ≤ ((Q + verifierQueries : ℕ) : ℝ≥0∞) * δ := mul_le_mul' h1 hδ
       _ ≤ _ := le_add_right (le_add_right le_rfl)
   have hev : Pr{let r ← splitExperiment A}[SplitEscape prog r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
-      Pr{let r ← splitExperiment A}[Flags (mainLog r.1 prog r.2.1 r.2.2) ∨
-        ((∃ s ∈ Finset.range Q, TrialAt (anyTest prog G) r.1 s (ivInput prog) r.2.2 s) ∨
-          ∃ c ∈ Finset.range verifierQueries, TrialAt (anyTest prog G) r.1 r.2.2.length
-            (ivInput prog) (mainLog r.1 prog r.2.1 r.2.2) (r.2.2.length + 2 * (ivBlocks prog + c)))] := by
+      Pr{let r ← splitExperiment A}[
+        Flags (fun x ↦ x) (mainLog r.1 (leanVmReferee prog r.2.1 r.2.2) r.2.2) ∨
+        ((∃ s ∈ Finset.range Q, TrialAt (anyTest S G) r.1
+            (recAt S.seeds S.P (leanVmReading prog s)) r.2.2 s) ∨
+          ∃ c ∈ Finset.range verifierQueries, TrialAt (anyTest S G) r.1
+            (recAt S.seeds S.P (leanVmReading prog r.2.2.length))
+            (mainLog r.1 (leanVmReferee prog r.2.1 r.2.2) r.2.2)
+            (r.2.2.length + 2 * (ivBlocks prog + c)))] := by
     rw [prEvent_splitExperiment, prEvent_splitExperiment]
     gcongr with T
     refine prEvent_mono_of_support _ _ _ fun z hz hE ↦ ?_
     obtain ⟨r, hr, hcr, hlr⟩ := log_of_mem_support T A Q hA [] hz
     rw [List.nil_append] at hr
-    by_cases hf : Flags (mainLog T prog z.1 z.2)
+    obtain ⟨⟨input, π⟩, ℓA⟩ := z
+    subst hr
+    have hcA : Consistent T ℓA := hcr
+    by_cases hf : Flags (fun x ↦ x) (mainLog T (leanVmReferee prog (input, π) ℓA) ℓA)
     · exact Or.inl hf
     right
-    rcases recover prog G hδ (ℓA := z.2) (Q := Q) (by rw [hr]; exact hcr) (by rw [hr]; exact hlr) hE hf with
-      ⟨s, hs, ht⟩ | ⟨c, hc1, hc2, ht⟩
+    obtain ⟨hacc, h, he, hpre, hbd, hge, hDh, hnDhe⟩ := hE
+    have hcalls : refereeCalls T (leanVmReferee prog (input, π) ℓA) =
+        absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0) (ivInput prog) ++
+          verifyCalls (dictOf (ivInput prog) (fun _ x ↦ x)
+            (Id.run (keccak256With (fun s ↦ pure (T.perm s)) (ivInput prog))) ℓA) T.perm
+            (verifierComp (seedOf prog input) (programOf prog input) π) :=
+      refereeCalls_eq _ _ _ _ _
+    have hkb : (ivInput prog).length / rate + 1 = ivBlocks prog := rfl
+    have htot := pcalls_length_le T.perm _ _ (hR (input, π) ℓA)
+    rw [← refereeCalls_def, hcalls, List.length_append, absorbCalls_length, hkb] at htot
+    have hdict := dictOf_eq_listedTable hcA prog
+    have hlook : lookH (derivedLog (leanVmReading prog ℓA.length)
+        (mainLog T (leanVmReferee prog (input, π) ℓA) ℓA)) =
+        listedTable prog (splitHash T) (splitListed ℓA) :=
+      (lookH_derivedLog_main hcA rfl (fun _ _ ↦ rfl) (fun _ hx ↦ hx) hf
+        (fun y hy ↦ by rw [hcalls]; exact List.mem_append_left _ hy)).trans hdict
+    have hread : ∀ c j m, (leanVmReading prog c).read j m = some (ivInput prog) →
+        m = ivInput prog := fun c j m h ↦ by
+      rcases (read_hashReading (fun _ _ ↦ rfl)).mp h with ⟨hm, -⟩ | ⟨-, -, hne, -⟩
+      · exact hm
+      · exact absurd rfl hne
+    rcases recover S G hδ hcA hlr (seededLeanVm prog input) input rfl rfl hacc hpre hbd hge hDh
+        hnDhe (leanVmReferee prog (input, π) ℓA) (ivInput prog) _ hcalls (by omega)
+        (fun x hx ↦ by
+          rw [hcalls, hdict]
+          exact List.mem_append_right _ hx)
+        (duplexVm_verifierComp prog input π) (leanVmReading prog)
+        (fun c c' j m h1 h2 ↦ by simp [leanVmReading, hashReading, h1, h2])
+        hread (fun c j ↦ (by simp [leanVmReading, hashReading] :
+          (leanVmReading prog c).read j (ivInput prog) = some (ivInput prog))) hf hlook with
+      ⟨s, hs, -, -, -, -, ht⟩ | ⟨c, hc1, hc2, ht⟩
     · exact Or.inl ⟨s, Finset.mem_range.mpr hs, ht⟩
-    · refine Or.inr ⟨c - ivBlocks prog, Finset.mem_range.mpr (by omega), ?_⟩
-      rwa [Nat.add_sub_cancel' hc1]
-  refine hev.trans ((prEvent_or_le _ _ _).trans ((add_le_add (flags_le prog A Q hA hR)
+    · rw [hkb] at hc1 hc2
+      refine Or.inr ⟨c - ivBlocks prog, Finset.mem_range.mpr (by omega), ?_⟩
+      rwa [show ivBlocks prog + (c - ivBlocks prog) = c by omega]
+  have hF := flags_le (fun x ↦ x) A Q hA (leanVmReferee prog) m hR
+  rw [hmn] at hF
+  have hT := fun c ↦ trialAt_referee_le A Q hA (leanVmReferee prog) m hR (anyTest S G)
+    (fun c ↦ recAt S.seeds S.P (leanVmReading prog c))
+    (fun c ℓ x ↦ recAt_shapeOk S.seeds S.P (leanVmReading prog c) ℓ x) (ivBlocks prog + c)
+  simp only [hmn] at hT
+  refine hev.trans ((prEvent_or_le _ _ _).trans ((add_le_add hF
     ((prEvent_or_le _ _ _).trans (add_le_add
       (prEvent_exists_finset_le_card_mul _ _ _ fun s _ ↦
-        trialAt_adversary_le prog A Q hA hR (anyTest prog G) s)
-      (prEvent_exists_finset_le_card_mul _ _ _ fun c _ ↦
-        trialAt_referee_le prog A Q hA hR (anyTest prog G) (ivBlocks prog + c))))).trans ?_))
+        trialAt_adversary_le A Q hA n (by omega) (anyTest S G)
+          (fun c ↦ recAt S.seeds S.P (leanVmReading prog c))
+          (fun c ℓ x ↦ recAt_shapeOk S.seeds S.P (leanVmReading prog c) ℓ x) s)
+      (prEvent_exists_finset_le_card_mul _ _ _ fun c _ ↦ hT c)))).trans ?_))
   rw [Finset.card_range, Finset.card_range]
   apply le_of_eq
   push_cast

@@ -1,8 +1,7 @@
 /-
   Recursion.Split.IvExclusion
 
-  No record of a group that can leave a statement's doom is at a block input of the program's
-  IV.
+  No record of a group that can leave a statement's doom is at a block input of the IV's string.
 -/
 
 import Recursion.Split.Stable
@@ -11,19 +10,20 @@ import Recursion.Split.Fuel
 /-!
 # The IV's calls charge no trial
 
-The referee hashes the program's IV input over `V ∘ U` before it seeds the transcript. Its calls
-are the IV's block inputs `x c` (`absorbCalls`), a chain from the zero state. Off the flags no
-record of term at least one (for the test of every statement, `anyTest`) is at one of them
-(`ivCall_term_zero`):
+The referee hashes the IV's string `s₀` over `V ∘ U` before it seeds the transcript: for leanVM's
+verifier the program's IV input, for the salted verifier the salt's string, whose digest is the
+seed. Its calls are the block inputs `x c` of `s₀` (`absorbCalls`), a chain from the zero state.
+Off the flags no record of term at least one, for a doom that holds only past the roots of
+statements seeded by the IV, is at one of them (`ivCall_term_zero`):
 
 * the decoder reads a block input only through the chain: the first block has zero capacity, so
   no permutation entry sets its decoding; each later block continues the capacity of the previous
   block's output only (`ivCall_desc`). So any decoding of the chain descends from the first block
   read as a seed, and its histories extend that statement's root;
-* a record of term at least one has a history past the root of a statement of the program, so the
-  first block is the seed input of that statement. Its first four lanes are then the program's IV,
-  the output of the chain's last block; but they are a pointer at the issue of the first block,
-  which comes before the last block's answer, and the flags compare them.
+* a record of term at least one has a history past the root of a statement, so the first block is
+  the seed input of that statement. Its first four lanes are then the IV, the digest the derived
+  log records for `s₀`, the output of the chain's last block; but they are a pointer at the issue
+  of the first block, which comes before the last block's answer, and the flags compare them.
 -/
 
 namespace Recursion.Split
@@ -34,6 +34,8 @@ open LeanVM.Protocol.Rom LeanVM.Rpm LeanVM.Protocol.EndToEnd.Sound
 open scoped ENNReal
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
+
+variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
 /-! ## Histories only grow in the decoder -/
 
@@ -150,15 +152,15 @@ theorem decodeAt_prefix {W : Digest → ℕ → ℕ → Word} {h₀ : List Ev} {
 
 /-- **Who set a decoding**: the forward completion of an edge whose output has the capacity, with
 the decoder's reading of its input at that completion. -/
-theorem info_step_setter {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut : ℕ) (iv : Bytes)
-    {c : Fin 9 → UInt64} {inf : Info} :
+theorem info_step_setter (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+    (hc : Consistent T L) (rd : Reading) {c : Fin 9 → UInt64} {inf : Info} :
     ∀ (m : ℕ) (hm : m ≤ L.length),
-      (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take m))).info c = some inf →
+      (decode σ P (derivedLog rd (L.take m))).info c = some inf →
         ∃ (k : ℕ) (hk : k < m) (x : KeccakState),
           edgeSem T (L.take k) (L[k]'(by omega)) = some (.forward x, T.perm x) ∧
           capOf (T.perm x) = c ∧
-          (stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take k))
-            (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take k))) x).2 (T.perm x) =
+          (stepF σ P (derivedLog rd (L.take k))
+            (decode σ P (derivedLog rd (L.take k))) x).2 (T.perm x) =
               some inf := by
   intro m
   induction m with
@@ -166,7 +168,7 @@ theorem info_step_setter {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut 
   | succ m ih =>
     intro hm h
     have hml : m < L.length := by omega
-    rcases derivedLog_step hc cut iv hml with he | ⟨x, hed, he | ⟨s', bs', m', -, -, he⟩⟩
+    rcases derivedLog_step hc rd hml with he | ⟨x, hed, he | ⟨s', bs', m', x', -, -, -, he⟩⟩
     · rw [he] at h
       obtain ⟨k, hk, x, h1, h2, h3⟩ := ih (by omega) h
       exact ⟨k, by omega, x, h1, h2, h3⟩
@@ -177,8 +179,8 @@ theorem info_step_setter {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut 
             fun _ _ _ ↦ by simp, decode_append_inl, info_decode_append_inr] at h)
       by_cases hcu : c = capOf (T.perm x)
       · subst hcu
-        rcases ho : (stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take m))
-            (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take m))) x).2 (T.perm x) with _ | j
+        rcases ho : (stepF σ P (derivedLog rd (L.take m))
+            (decode σ P (derivedLog rd (L.take m))) x).2 (T.perm x) with _ | j
         · rw [ho] at h
           obtain ⟨k, hk, x', h1, h2, h3⟩ := ih (by omega) h
           exact ⟨k, by omega, x', h1, h2, h3⟩
@@ -200,17 +202,16 @@ theorem rootAt_spec {X : Type} {σ : Seeds X} {ℓ : Log} {t : KeccakState} {x :
     exact hx.choose_spec
   · cases h
 
-theorem cap8_seed_fin {x : Statement} {ds : List Digest} :
-    cap8 ((leanVmSeeds.seed x).fin ds) = zero8 :=
-  cap8_of_capOf_zero (leanVmSeeds.cap0 x ds)
+theorem cap8_seed_fin {x : X} {ds : List Digest} : cap8 ((σ.seed x).fin ds) = zero8 :=
+  cap8_of_capOf_zero (σ.cap0 x ds)
 
+variable (σ) in
 /-- A history descends from the first block read as the seed of a statement. -/
 def Rooted (ℓ : Log) (x0 : KeccakState) (h : List Ev) : Prop :=
-  ∃ x'' ds, Answered (lookH ℓ) (leanVmSeeds.seed x'') ds ∧ (leanVmSeeds.seed x'').fin ds = x0 ∧
-    stmtHistory x'' <+: h
+  ∃ x'' ds, Answered (lookH ℓ) (σ.seed x'') ds ∧ (σ.seed x'').fin ds = x0 ∧ σ.root x'' <+: h
 
 theorem Rooted.mono {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {x0 : KeccakState} {h h' : List Ev}
-    (hr : Rooted ℓ x0 h) (hh : h <+: h') : Rooted ℓ' x0 h' := by
+    (hr : Rooted σ ℓ x0 h) (hh : h <+: h') : Rooted σ ℓ' x0 h' := by
   obtain ⟨x'', ds, ha, hf, hs⟩ := hr
   exact ⟨x'', ds, ⟨ha.1, fun i hi ↦ by
     obtain ⟨f, hf', hv⟩ := ha.2 i hi
@@ -227,29 +228,30 @@ theorem chain_completion {T : Tables} {L : SplitLog} (hc : Consistent T L) {x : 
 /-- **Decodings along the IV's chain descend from its first block.** Off the flags, every
 record and every decoding the decoder reads from a block input of a chain from the zero state
 has a history past the root of a statement whose seed input is the first block. -/
-theorem ivCall_desc {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L) (cut : ℕ)
-    (iv : Bytes) (s x : ℕ → KeccakState) (n : ℕ) (hs0 : s 0 = Vector.replicate 25 0)
+theorem ivCall_desc (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+    (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L)
+    (s x : ℕ → KeccakState) (n : ℕ) (hs0 : s 0 = Vector.replicate 25 0)
     (hs : ∀ c < n, s (c + 1) = T.perm (x c)) (hcap : ∀ c ≤ n, cap8 (x c) = cap8 (s c))
     (hfe : ∀ c ≤ n, FwdEdge T L (x c)) :
     ∀ c ≤ n, ∀ m ≤ L.length,
-      (∀ h, shapeHist (stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take m))
-          (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take m))) (x c)).1 = some h →
-        Rooted (derivedLog cut iv (L.take m)) (x 0) h) ∧
-      ∀ u inf, (stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take m))
-          (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take m))) (x c)).2 u = some inf →
-        Rooted (derivedLog cut iv (L.take m)) (x 0) inf.1 := by
+      (∀ h, shapeHist (stepF σ P (derivedLog rd (L.take m))
+          (decode σ P (derivedLog rd (L.take m))) (x c)).1 = some h →
+        Rooted σ (derivedLog rd (L.take m)) (x 0) h) ∧
+      ∀ u inf, (stepF σ P (derivedLog rd (L.take m))
+          (decode σ P (derivedLog rd (L.take m))) (x c)).2 u = some inf →
+        Rooted σ (derivedLog rd (L.take m)) (x 0) inf.1 := by
   have hzero : cap8 (x 0) = zero8 := by rw [hcap 0 (by omega), hs0]; rfl
   -- no permutation entry has the capacity of a chain's later input or of zero
   have hnoset : ∀ {m inf} {c₀ : Fin 9 → UInt64} (hm : m ≤ L.length),
-      (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take m))).info c₀ = some inf →
+      (decode σ P (derivedLog rd (L.take m))).info c₀ = some inf →
         ∃ (k : ℕ) (hk : k < m) (x' : KeccakState),
           edgeSem T (L.take k) (L[k]'(by omega)) = some (.forward x', T.perm x') ∧
           capOf (T.perm x') = c₀ ∧ cap8 (T.perm x') ≠ zero8 ∧
-          (stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take k))
-            (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take k))) x').2 (T.perm x') =
+          (stepF σ P (derivedLog rd (L.take k))
+            (decode σ P (derivedLog rd (L.take k))) x').2 (T.perm x') =
               some inf := by
     intro m inf c₀ hm hi
-    obtain ⟨k, hk, x', h1, h2, h3⟩ := info_step_setter hc cut iv m hm hi
+    obtain ⟨k, hk, x', h1, h2, h3⟩ := info_step_setter σ P hc rd m hm hi
     have hA := atCompletion hc hf (by omega) h1
     exact ⟨k, hk, x', h1, h2, fwdV_cap8_ne_zero hf hA.hk hA.query hA.new, h3⟩
   intro c
@@ -264,10 +266,10 @@ theorem ivCall_desc {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ F
       split
       · exact ⟨fun h he ↦ by
           simp only [shapeHist, Option.some.injEq] at he
-          exact ⟨x'', ds, hans, hfin, by rw [← he]; rfl⟩,
+          exact ⟨x'', ds, hans, hfin, by rw [← he]⟩,
           fun u inf hi ↦ by
           simp only [Option.some.injEq] at hi
-          exact ⟨x'', ds, hans, hfin, by rw [← hi]; rfl⟩⟩
+          exact ⟨x'', ds, hans, hfin, by rw [← hi]⟩⟩
       · exact ⟨fun h he ↦ by simp [shapeHist] at he, fun u inf hi ↦ by simp at hi⟩
     · split
       · rename_i h₀ pos₀ hinfo
@@ -299,10 +301,10 @@ theorem ivCall_desc {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ F
         have hxx : x' = x c := T.1.injective hekc.1
         subst hxx
         have hroot := (ih (by omega) k (by omega)).2 _ _ h3
-        have hroot' : Rooted (derivedLog cut iv (L.take m)) (x 0) h₀ :=
-          hroot.mono (derivedLog_prefix cut iv (List.take_prefix_take_left (by omega)))
+        have hroot' : Rooted σ (derivedLog rd (L.take m)) (x 0) h₀ :=
+          hroot.mono (derivedLog_prefix rd (List.take_prefix_take_left (by omega)))
             (List.prefix_refl _)
-        obtain ⟨hA, hB⟩ := decodeAt_prefix (W := extract (lookH (derivedLog cut iv (L.take m))))
+        obtain ⟨hA, hB⟩ := decodeAt_prefix (W := extract (lookH (derivedLog rd (L.take m))))
           (h₀ := h₀) (pos₀ := pos₀) (ps := parsePending (x (c + 1)))
         exact ⟨fun h he ↦ hroot'.mono (List.prefix_refl _) (hA h he),
           fun u inf hi ↦ hroot'.mono (List.prefix_refl _) (hB u inf hi)⟩
@@ -337,62 +339,65 @@ theorem newV_unique {ℓ : SplitLog} {m : KeccakState} {j j' : ℕ} (hj : j < �
   · exact absurd (mem_vDom_take_of_lt h hj' (by rw [he']; rfl)) hn
 
 /-- **The IV's calls charge no trial.** Off the flags, no record the decoder gives a block input of
-the program's IV, at any point of the log, has term at least one for the test of every statement
-of the program. -/
-theorem ivCall_term_zero {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    (cut : ℕ) (prog : LeanIsaProgram) {w : ℕ} {δ : ℝ≥0∞}
-    (G : (input : PublicInput) → GroupTest (programOf prog input) w δ)
-    (hcalls : ∀ y ∈ absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
-      (ivInput prog), (.fwd .u y, T.1 y) ∈ L ∧ (.fwd .v (T.1 y), T.perm y) ∈ L)
-    {c : ℕ} (hc' : c < ((ivInput prog).length / rate) + 1) {m : ℕ} (hm : m ≤ L.length)
+the IV's string `s₀`, at any point of the log, has term at least one for a doom `D` that holds only
+past the roots of statements whose seeding hashes the input `iv` and carries its answer in its
+first four lanes, when the derived log reads `s₀`, and only `s₀`, at `iv`. -/
+theorem ivCall_term_zero (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+    (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {D : List Ev → Prop}
+    (s₀ iv : Bytes) (hrdiv : ∀ j m, rd.read j m = some iv → m = s₀)
+    (hrds : ∀ j, rd.read j s₀ = some iv)
+    (hD : ∀ x'' h', D h' → σ.root x'' <+: h' →
+      (σ.seed x'').hs = [fun _ ↦ iv] ∧ ∀ ds, laneDigest ((σ.seed x'').fin ds) = ds.getD 0 default)
+    (hcalls : ∀ y ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
+      (.fwd .u y, T.1 y) ∈ L ∧ (.fwd .v (T.1 y), T.perm y) ∈ L)
+    {c : ℕ} (hc' : c < s₀.length / rate + 1) {m : ℕ} (hm : m ≤ L.length)
     {ℓ' : Log} {u : KeccakState}
-    (h1 : 1 ≤ term (anyTestD prog G T) ℓ'
-      ((stepF leanVmSeeds anyProgram (derivedLog cut (ivInput prog) (L.take m))
-        (decode leanVmSeeds anyProgram (derivedLog cut (ivInput prog) (L.take m)))
-        ((absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
-          (ivInput prog))[c]'(by rw [absorbCalls_length]; exact hc'))).1, u)) : False := by
-  set iv := ivInput prog
-  set n := iv.length / rate
-  let s := absSt T.perm n (Vector.replicate 25 0) iv
-  let x : ℕ → KeccakState := fun c ↦ blockInput (s c) (absBlk n iv c)
-  have hxc : ∀ c' (hc' : c' ≤ n), (absorbCalls T.perm n (Vector.replicate 25 0) iv)[c']'(by
+    (h1 : 1 ≤ term D ℓ'
+      ((stepF σ P (derivedLog rd (L.take m)) (decode σ P (derivedLog rd (L.take m)))
+        ((absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0)
+          s₀)[c]'(by rw [absorbCalls_length]; exact hc'))).1, u)) : False := by
+  set n := s₀.length / rate
+  let s := absSt T.perm n (Vector.replicate 25 0) s₀
+  let x : ℕ → KeccakState := fun c ↦ blockInput (s c) (absBlk n s₀ c)
+  have hxc : ∀ c' (hc' : c' ≤ n), (absorbCalls T.perm n (Vector.replicate 25 0) s₀)[c']'(by
       rw [absorbCalls_length]; omega) = x c' := fun c' hc' ↦
-    absorbCalls_getElem T.perm n _ iv c' _
-  have hmem : ∀ c' ≤ n, x c' ∈ absorbCalls T.perm n (Vector.replicate 25 0) iv := fun c' hc' ↦ by
+    absorbCalls_getElem T.perm n _ s₀ c' _
+  have hmem : ∀ c' ≤ n, x c' ∈ absorbCalls T.perm n (Vector.replicate 25 0) s₀ := fun c' hc' ↦ by
     rw [← hxc c' hc']; exact List.getElem_mem _
   have hcap : ∀ c' ≤ n, cap8 (x c') = cap8 (s c') := fun c' _ ↦ cap8_blockInput _ _
   have hcp := chain_paths hc hf s x n rfl (fun c' _ ↦ rfl) hcap
     (fun c' hc' ↦ mem_uDom_of_mem (hcalls _ (hmem c' hc')).1)
     (fun c' hc' ↦ mem_vDom_of_mem (hcalls _ (hmem c' hc')).2)
   rw [hxc c (by omega)] at h1
-  -- the record's history is past the root of a statement of the program
-  obtain ⟨h', hh', hD⟩ := one_le_term_hist h1
-  obtain ⟨input', h'', rfl, -⟩ := hD
-  have hdesc := (ivCall_desc hc hf cut iv s x n rfl (fun c' _ ↦ rfl) hcap
+  -- the record's history is past the root of a statement whose seeding hashes `iv`
+  obtain ⟨h', hh', hDh⟩ := one_le_term_hist h1
+  have hdesc := (ivCall_desc σ P rd hc hf s x n rfl (fun c' _ ↦ rfl) hcap
     (fun c' hc' ↦ (hcp c' hc').1) c (by omega) m hm).1 _ hh'
   obtain ⟨x'', ds, hans, hfin, hpre⟩ := hdesc
-  have hx'' : x'' = (prog, input') := stmt_eq_of_prefix hpre (List.prefix_append _ _)
-  subst hx''
+  obtain ⟨hhs, hlane0⟩ := hD x'' h' hDh hpre
   -- its seed input is the first block, carrying the IV
-  have hds : ds.length = 1 := hans.1
+  have hds : ds.length = 1 := by rw [hans.1, hhs]; rfl
   obtain ⟨f, hf', hv⟩ := hans.2 0 (by omega)
-  simp only [leanVmSeeds, leanVmSeed, List.getElem?_cons_zero, Option.some.injEq] at hf'
+  rw [hhs, List.getElem?_cons_zero, Option.some.injEq] at hf'
   subst hf'
   have hlane : laneDigest (x 0) = ds[0] := by
-    rw [← hfin]
-    simp only [leanVmSeeds, leanVmSeed]
-    rw [laneDigest_seedInput, List.getD_eq_getElem _ _ (by omega)]
-  have hsound := hEntry_sound (hc.take m) (mem_leftOf_of_lookH hv)
+    rw [← hfin, hlane0, List.getD_eq_getElem _ _ (by omega)]
+  have hsound : Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀) = ds[0] := by
+    obtain ⟨j, m', -, hrd, hk⟩ := hEntry_sound (hc.take m) (mem_leftOf_of_lookH hv)
+    rw [← hrdiv j m' hrd]; exact hk
   -- the IV is the last block's output
   obtain ⟨-, jn, hjn, hejn, hnjn, hnp⟩ := hcp n le_rfl
-  have hbytes : chainBytes s x n = keccakPadded iv := by
+  have hbytes : chainBytes s x n = keccakPadded s₀ := by
     rw [← flatMap_absBlk]
-    exact flatMap_congr' fun c _ ↦ blockBytes_blockInput _ (length_absBlk iv c)
+    exact flatMap_congr' fun c _ ↦ blockBytes_blockInput _ (length_absBlk s₀ c)
   rw [hbytes] at hnp
-  have hiv := hEntry_sound hc ((mem_leftOf_derivedLog hc cut iv).mpr
-    ⟨jn, hjn, _, _, hnp, keccakUnpadded_padded iv, rfl, Or.inr rfl⟩)
+  have hiv : Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀) =
+      laneDigest (T.perm (x n)) := by
+    obtain ⟨j, m', -, hrd, hk⟩ := hEntry_sound hc ((mem_leftOf_derivedLog hc rd).mpr
+      ⟨jn, hjn, _, _, hnp, s₀, keccakUnpadded_padded s₀, hrds jn, rfl⟩)
+    rw [← hrdiv j m' hrd]; exact hk
   have heq : laneDigest (T.perm (x n)) = laneDigest (x 0) := by
-    rw [hlane, ← hsound, ← hiv]; rfl
+    rw [hlane, ← hsound, hiv]
   -- the first block's issue comes before the last block's answer
   obtain ⟨i₀, k₀, hik₀, hk₀, hei₀, -, hek₀, hnk₀⟩ := fwdEdge_issue hc (hcp 0 (Nat.zero_le _)).1
   have hord : ∀ c' ≤ n, ∀ j (hj : j < L.length), L[j] = (.fwd .v (T.1 (x c')), T.perm (x c')) →

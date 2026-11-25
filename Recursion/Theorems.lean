@@ -14,6 +14,7 @@ public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
 public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
+public import Recursion.Seg.SecondDecide
 public import Recursion.Salted.Evaluations
 public import Recursion.Extractor.Replay
 public import Recursion.Bounded.Event
@@ -197,6 +198,17 @@ most its potential (`Seg.doomAt_esc_le`). `splitDoomSparse` is the bound at the 
 split experiment, and `leanVmSplitTest` the doom at the two halves as a group test, at most `2^37`
 half queries and escape `2^-128` per group. Their axioms are Lean's three.
 
+`segmentDoomReadsKeys₂`, `segmentDoomSparse₂` and `leanVmDoomDecides₂` are the same results for
+the doom of the verifier with a second public digest at two segment functions (`doomAt₂`,
+`RecursionStatement/SecondDigest/Doom.lean`), whose keys are the same keys of the history
+(`SegmentKeysBound`): along the group from a boundary it reads the segments only at the keys of the
+boundary; from a doomed reachable boundary, the group's escape, discounted by the proof of work
+before it, is at most `2^-128` at any segment functions, from the specification of that verifier
+at the segment functions (`Seg.leanVmSpec₂`); at Keccak's segments it is the doom of
+`leanVmCert₂` on reachable histories. `leanVmSplitTest₂` is it at the two halves as a group test of
+the split experiment, at most `2^37` half queries and escape `2^-128` per group. Their axioms are
+Lean's three.
+
 `keccakTables` is the pair of Keccak's two twelve-round segments as permutations of the state,
 whose segment functions are Keccak's segments and whose composition is Keccak-f[1600]
 (`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
@@ -252,6 +264,26 @@ input: at most `2^37` half queries per group, escape at most `2^-128`. -/
 def leanVmSplitTest (prog : LeanVM.Semantics.LeanIsaProgram) :
     ∀ input, Split.GroupTest (programOf prog input) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
   Seg.leanVmSplitTest prog
+
+/-- **Along a group, the doom for two digests at two segment functions reads them only at the
+keys of its boundary.** -/
+theorem segmentDoomReadsKeys₂ : SegmentDoomReadsKeys₂ := Seg.doomAt₂_readsKeys
+
+/-- **The groups of the doom for two digests at two segment functions are sparse**, at any
+segment functions. -/
+theorem segmentDoomSparse₂ : SegmentDoomSparse₂ := Seg.doomAt₂_sparse
+
+/-- **At Keccak's segments the doom for two digests is the certificate's** on reachable
+histories. -/
+theorem leanVmDoomDecides₂ : LeanVmDoomDecides₂ := Seg.leanVmDoomDecides₂
+
+/-- **The doom for two digests at the two halves as a group test** of the split experiment, for
+every public input of two digests: at most `2^37` half queries per group, escape at most
+`2^-128`. -/
+def leanVmSplitTest₂ (prog : LeanVM.Semantics.LeanIsaProgram) :
+    ∀ input, Split.GroupTest (SecondDigest.programOf₂ prog input) (2 ^ 37)
+      ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
+  Seg.leanVmSplitTest₂ prog
 
 /-- **Keccak's halves as tables**: Keccak's two twelve-round segments as permutations. -/
 noncomputable def keccakTables : Split.Tables := Seg.keccakTables
@@ -1260,6 +1292,26 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 /-- info: 'Recursion.leanVmSplitTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.leanVmSplitTest
+
+/-- info: 'Recursion.segmentDoomReadsKeys₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomReadsKeys₂
+
+/-- info: 'Recursion.segmentDoomSparse₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomSparse₂
+
+/-- info: 'Recursion.leanVmDoomDecides₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmDoomDecides₂
+
+/-- info: 'Recursion.leanVmSplitTest₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmSplitTest₂
+
+/-- info: 'Recursion.Seg.splitDoom₂_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Seg.splitDoom₂_iff
 
 /-- info: 'Recursion.keccakTables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

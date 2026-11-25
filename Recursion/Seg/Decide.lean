@@ -440,7 +440,7 @@ theorem decides_keccakPart (hD : ∀ h, Dom h → ShapedHist h) (hcs : ListsC cs
     (hS : StackedDecides prog dS) (cl : List ColumnClaim) (hcl : cl.length ≤ 549) :
     Decides Dom (keccakPartB σ prog s ρ cs (dS s ρ) cl)
       (Doom.keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
-      (keccakPart σ prog hw hlb cl hcl).D := by
+      (keccakPart σ prog hw hlb 549 (by norm_num) cl hcl).D := by
   unfold keccakPart keccakPartB
   refine decides_gbind (decides_gframe (fun h₀ hd ↦ stackShapeB_iff hw (hD h₀ hd))
     (decides_gretInv (decides_keccakPhase σ hcs _ _ _ _ cl))) fun r ↦ ?_
@@ -467,7 +467,7 @@ theorem decides_pubPartAt (hD : ∀ h, Dom h → ShapedHist h) (hcs : ListsC cs 
     (hK : ∀ (cl' : List Verifier.ColumnClaim) (hcl' : cl'.length ≤ 549) {Dom' : List Ev → Prop},
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (Doom.keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
-          (keccakPart σ prog hw hlb cl' hcl').D) :
+          (keccakPart σ prog hw hlb 549 (by norm_num) cl' hcl').D) :
     Decides Dom (pubPartB σ prog s ρ cs input cl (pt.toList.take (s.τ 5)) dK)
       (Doom.pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (pubPartAt σ prog input hw hlb cl hcl pt).D := by
@@ -491,7 +491,7 @@ theorem decides_exPrePub (hD : ∀ h, Dom h → ShapedHist h) (hcs : ListsC cs (
     (hK : ∀ (cl' : List Verifier.ColumnClaim) (hcl' : cl'.length ≤ 549) {Dom' : List Ev → Prop},
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (Doom.keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
-          (keccakPart σ prog hw hlb cl' hcl').D) :
+          (keccakPart σ prog hw hlb 549 (by norm_num) cl' hcl').D) :
     Decides Dom (restPubB σ prog s ρ cs input cl dK)
       (Doom.pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (GroupSpec.exPre fun pt ↦ pubPartAt σ prog input hw hlb cl hcl pt).D := by
@@ -537,7 +537,7 @@ def KeccakDecides (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev 
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)
     (hcl : cl.length ≤ 549) {Dom : List Ev → Prop}, (∀ h, Dom h → ShapedHist h) →
       Decides Dom (dK s ρ cl) (Doom.keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
-        (keccakPart σ prog hw hlb cl hcl).D
+        (keccakPart σ prog hw hlb 549 (by norm_num) cl hcl).D
 
 variable {prog input} {cands : CandSource prog}
 
