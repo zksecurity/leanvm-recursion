@@ -262,22 +262,22 @@ def seenAnswers (ℓ : Log) (T : PermutationTranscript) : Bytes → Option Diges
   coreViewHash ℓ (lookupEvaluation (keccakEvaluationsOfTranscript T))
 
 /-- **Awareness is broken with the answers**, for a salt and a list `list seed` for each seed: for
-some statement and proof of the records whose statement's digest under the seed is answered, with
-the answers under the seed and the list `list seed`, the verifier with a second public digest
-accepts the proof for that digest and the seed by hashing an input outside the list (`Unlisted`),
-or an unsupported member or residual passes the query group of a level whose committed word the
-list does not hold completely (`QueryPassIncomplete`). These are the two events of
-`BreaksAwarenessAt` at one proof. -/
+some statement, node count and proof of the records whose digest of the statement with its count
+under the seed is answered, with the answers under the seed and the list `list seed`, the verifier
+with a second public digest accepts the proof for that digest and the seed by hashing an input
+outside the list (`Unlisted`), or an unsupported member or residual passes the query group of a
+level whose committed word the list does not hold completely (`QueryPassIncomplete`). These are the
+two events of `BreaksAwarenessAt` at one proof. -/
 def BreaksAwarenessWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
     (G : SaltedGuest) (salt : Salt) (list : Digest → List Bytes) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed
-    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 = some digest ∧
+    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
       let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
       Unlisted (SecondDigest.seededSecondDigest G.program input) answers F (list seed)
-          r.2 ∨
+          r.2.2 ∨
         QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers F
-          (list seed) r.2
+          (list seed) r.2.2
 
 /-- **An event of a proof with the answers**, for a salt and a list `list seed` for each seed: as
 `BreaksAwarenessWith`, with the two events of the proof game besides the two of awareness: the
@@ -290,13 +290,13 @@ def QueriedEventsWith (H : Bytes → Option Digest) (F : KeccakState → Option 
     (G : SaltedGuest) (salt : Salt) (list : Digest → List Bytes) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed
-    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 = some digest ∧
+    ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
       let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
       let V := SecondDigest.seededSecondDigest G.program input
-      Unlisted V answers F (list seed) r.2 ∨
-        QueryPassIncomplete V answers F (list seed) r.2 ∨
-        BadGroup V answers F (list seed) r.2 ∨
-        QueryPassComplete V answers F (list seed) r.2
+      Unlisted V answers F (list seed) r.2.2 ∨
+        QueryPassIncomplete V answers F (list seed) r.2.2 ∨
+        BadGroup V answers F (list seed) r.2.2 ∨
+        QueryPassComplete V answers F (list seed) r.2.2
 
 /-- **The bound of awareness against an ideal permutation** at `e` calls of `π`:
 `e·2^-128 + 10e²·2^-256 + e²·2^-508`, the proof game's density, the terms of the two random

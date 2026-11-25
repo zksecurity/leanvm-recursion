@@ -137,7 +137,7 @@ theorem batchFrom_sound {bytecode : List K} {cs : List ChildClaims} {h : Batchin
 /-- **The batched deferred claim under `seed` has the bytecode's shape**: the zero point's, or the
 sumcheck's `log₂ |bytecode|` challenges. -/
 theorem saltedBatched_shape {bytecode : List K} {seed : Digest} {s : NodeStatement}
-    {w : NodeWitness} (hb : SaltedDeferredClaimBatched bytecode seed s w) :
+    {w : NodeWitness} {counts : List ℕ} (hb : SaltedDeferredClaimBatched bytecode seed s w counts) :
     s.deferredClaim.HasBytecodeShape bytecode := by
   unfold SaltedDeferredClaimBatched at hb
   split at hb

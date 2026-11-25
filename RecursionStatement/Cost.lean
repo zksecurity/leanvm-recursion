@@ -9,12 +9,13 @@ module
 
 public import RecursionStatement.Tree
 public import LeanVM.Cost.EvaluationsProgram
+public import LeanVM.Salted.Decoding
 
 /-!
 # Tree nodes and Keccak-256 prices on the cost machine
 
 leanVM's formalization prices programs of a cost machine in 64-bit word operations. A tree node is
-encoded as its level, statement, proof and decoding, and a tree as the list of its nodes
+encoded as its level, statement, node count, proof and decoding, and a tree as the list of its nodes
 (`decodeTree`). `keccakBlockBudget` is the price of absorbing one block in Keccak-256 on leanVM's
 compiled Keccak-f[1600], and `statementDigestBudget` the price of a node's public input for a
 statement of a given number of signature claims and deferred cells.
@@ -29,16 +30,17 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node
 
 /-! ## Tree nodes and prices -/
 
-/-- A tree node's encoding: its level, statement, proof and decoding. -/
+/-- A tree node's encoding: its level, statement, node count, proof and decoding. -/
 instance : Cost.MachineEncoding TreeNode :=
-  ⟨fun n ↦ .constructor 0 [Cost.encodeValue n.level, Cost.encodeValue n.statement, Cost.encodeValue n.proof,
-    Cost.encodeValue n.decoding]⟩
+  ⟨fun n ↦ .constructor 0 [Cost.encodeValue n.level, Cost.encodeValue n.statement,
+    Cost.encodeValue n.nodeCount, Cost.encodeValue n.proof, Cost.encodeValue n.decoding]⟩
 
 /-- A tree node from its encoding. -/
 instance : Cost.MachineDecoding TreeNode where
   decodeValue
-    | .constructor 0 [l, s, p, d] => do
-      pure ⟨← Cost.decodeValue l, ← Cost.decodeValue s, ← Cost.decodeValue p, ← Cost.decodeValue d⟩
+    | .constructor 0 [l, s, n, p, d] => do
+      pure ⟨← Cost.decodeValue l, ← Cost.decodeValue s, ← Cost.decodeValue n,
+        ← Cost.decodeValue p, ← Cost.decodeValue d⟩
     | _ => none
 
 /-- **A tree from its encoding**: its nodes, in order; `none` on anything else. -/

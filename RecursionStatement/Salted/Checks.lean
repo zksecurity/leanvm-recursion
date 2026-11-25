@@ -20,23 +20,26 @@ defined by, at the oracle monad:
 * **the keyed hash** under a seed (`keyedHashCall`) calls Keccak-256 on the keyed input; **the
   keyed answers** (`keyedAnswerCall`) give the seed at the guest's IV input and call the keyed hash
   elsewhere, as `keyedAnswers`;
-* **a statement's digest** under a seed (`statementDigestCall`) calls the keyed hash on the two
-  claim lists, then Keccak-256 on the preimage built from their digests (`statementPreimageFrom`);
+* **a statement's digest** under a seed with a node count (`statementDigestCall`) calls the keyed
+  hash on the two claim lists, then Keccak-256 on the preimage built from their digests and the
+  count (`statementPreimageFrom`);
 * **the membership challenge** (`membershipChallengeCall`) calls Keccak-f[1600] on the seed call's
   input (`membershipSeedInput`), with the Keccak-256 digest of leanDA's membership label as a
   constant, then squeezes once (leanVM's `squeeze`);
 * **a collision record** (`CollisionRecord.check`) hashes the strings it names, the challenge of a
   derived claim first;
 * **the proof records** (`ProofRecords.check`) take the keyed answers at the IV input and the listed
-  inputs, and for each statement and proof the statement's digest and the run of the verifier with
+  inputs, and for each statement, node count and proof the digest of the statement with its count
+  and the run of the verifier with
   a second public digest (`Rom.verify` at its seeding and program for that digest and the seed,
   `seedOf₂`, `programOf₂`) with the keyed answers and Keccak-f[1600];
 * **a batching record** (`BatchingRecord.check`) calls Keccak-f[1600] on the batching's seed input,
   with the Keccak-256 digest of leanVM's batching label as a constant, absorbs the cells of the
-  count of children, then for each child computes its statement's digest and absorbs its cells
-  (together the cells before the challenge, `cellsBeforeChallenge`, of the children's claims under the seed), squeezes the lambdas'
-  challenge, and for each round absorbs its two values and squeezes its challenge (leanVM's
-  `absorb` and `squeeze`), as `BatchBadFrom` reads them;
+  count of children, then for each child computes its statement's digest with its node count and
+  absorbs its cells (together the cells before the challenge, `cellsBeforeChallenge`, of the
+  children's claims under the seed), squeezes the lambdas' challenge, and for each round absorbs its
+  two values and squeezes its challenge (leanVM's `absorb` and `squeeze`), as `BatchBadFrom` reads
+  them;
 * **a matrix record** (`MatrixRecord.check`) computes the membership challenge of its root and the
   root its rows commit to under the keyed hash (leanDA's `commitCellsMWithHash`);
 * **the records** (`Records.check`) are checked after the seed, Keccak-256 of the salt's string.
@@ -87,14 +90,15 @@ def keyedAnswerCall (guest : LeanIsaProgram) (seed : Digest) (x : Bytes) :
     OracleComp KeccakCalls Digest :=
   if x = ivInput guest then pure seed else keyedHashCall seed x
 
-/-- **A statement's digest under `seed`, called**: the keyed hashes of the two claim lists, then
-Keccak-256 of the preimage built from their digests. -/
-def statementDigestCall (seed : Digest) (statement : NodeStatement) :
+/-- **A statement's digest under `seed` with the node count `nodeCount`, called**: the keyed
+hashes of the two claim lists, then Keccak-256 of the preimage built from their digests and the
+count. -/
+def statementDigestCall (seed : Digest) (statement : NodeStatement) (nodeCount : ℕ) :
     OracleComp KeccakCalls Digest := do
   let xmssDigest ← keyedHashCall seed (claimListPreimage xmssPublicKeyBytes statement.claims.xmss)
   let sphincsDigest ←
     keyedHashCall seed (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs)
-  callKeccak256 (statementPreimageFrom seed xmssDigest sphincsDigest statement)
+  callKeccak256 (statementPreimageFrom seed xmssDigest sphincsDigest statement nodeCount)
 
 /-- **The membership challenge of `root` under `seed`, called**: the seed call, with the Keccak-256
 digest of leanDA's membership label as a constant, then one squeeze. -/
@@ -109,11 +113,11 @@ def membershipChallengeCall (seed root : Digest) : OracleComp KeccakCalls E := d
 order, the membership challenge of a derived claim computed first. -/
 def CollisionRecord.check (seed : Digest) : CollisionRecord → OracleComp KeccakCalls (List Digest)
   | .payloads inputs => inputs.mapM (keyedHashCall seed)
-  | .statement s => do
+  | .statement s n => do
     let xmssDigest ← keyedHashCall seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss)
     let sphincsDigest ←
       keyedHashCall seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)
-    let digest ← callKeccak256 (statementPreimageFrom seed xmssDigest sphincsDigest s)
+    let digest ← callKeccak256 (statementPreimageFrom seed xmssDigest sphincsDigest s n)
     pure [digest, xmssDigest, sphincsDigest]
   | .daClaim claim => do
     let digest ← keyedHashCall seed (daClaimPreimage claim)
@@ -124,17 +128,17 @@ def CollisionRecord.check (seed : Digest) : CollisionRecord → OracleComp Kecca
     pure [digest]
 
 /-- **Checking the proof records** under `seed` for the guest program `guest`: the keyed answers at
-the IV input and the listed inputs, then for each statement and proof the statement's digest and
-the run of the verifier with a second public digest on the proof for that digest and `seed`, with
-the keyed answers and Keccak-f[1600]. -/
+the IV input and the listed inputs, then for each statement, node count and proof the digest of the
+statement with its count and the run of the verifier with a second public digest on the proof for
+that digest and `seed`, with the keyed answers and Keccak-f[1600]. -/
 def ProofRecords.check (guest : LeanIsaProgram) (seed : Digest) (r : ProofRecords) :
     OracleComp KeccakCalls (List Digest × List Bool) := do
   let listed ← (ivInput guest :: r.list).mapM (keyedAnswerCall guest seed)
   let verdicts ← r.proofs.mapM fun p ↦ do
-    let digest ← statementDigestCall seed p.1
+    let digest ← statementDigestCall seed p.1 p.2.1
     let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
     Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (SecondDigest.seedOf₂ guest input)
-      (SecondDigest.programOf₂ guest input) p.2
+      (SecondDigest.programOf₂ guest input) p.2.2
   pure (listed, verdicts)
 
 /-- **The sumcheck's rounds from the state `state`, called**: for each round, its two values
@@ -154,15 +158,16 @@ def absorbAllCall (sponge : Sponge) (xs : List E) : OracleComp KeccakCalls Spong
 
 /-- **Checking a batching record** under `seed`: the batching's seed call, with the Keccak-256
 digest of leanVM's batching label as a constant, the cells of the count of children absorbed, then
-for each child its statement's digest and its cells absorbed, the lambdas' challenge squeezed, then
-the rounds; the lambdas' challenge and the rounds'. -/
+for each child its statement's digest with its node count and its cells absorbed, the lambdas'
+challenge squeezed, then the rounds; the lambdas' challenge and the rounds'. -/
 def BatchingRecord.check (seed : Digest) (r : BatchingRecord) :
     OracleComp KeccakCalls (E × List E) := do
   let state ← callKeccakF1600 (seedInput seed (keccak256 batchingLabel))
-  let sponge ← absorbAllCall ⟨state, []⟩ (Guest.Batch.childCountCells r.children.length)
-  let sponge ← r.children.foldlM (fun sponge child ↦ do
-      let digest ← statementDigestCall seed child.statement
-      let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+  let children := r.children.zip r.childCounts
+  let sponge ← absorbAllCall ⟨state, []⟩ (Guest.Batch.childCountCells children.length)
+  let sponge ← children.foldlM (fun sponge child ↦ do
+      let digest ← statementDigestCall seed child.1.statement child.2
+      let claims : ChildClaims := ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
       absorbAllCall sponge (Guest.Batch.childCells claims)) sponge
   let (lambda, sponge) ← squeeze callKeccakF1600 sponge
   let challenges ← roundsCall sponge.state r.hints.sumcheckMessages

@@ -33,9 +33,10 @@ public section
 
 /-! ## The parse -/
 
-instance : LawfulMachineDecoding TreeNode := ⟨fun ⟨l, s, p, d⟩ ↦ by
+instance : LawfulMachineDecoding TreeNode := ⟨fun ⟨l, s, n, p, d⟩ ↦ by
   show (do pure ⟨← decodeValue (encodeValue l), ← decodeValue (encodeValue s),
-    ← decodeValue (encodeValue p), ← decodeValue (encodeValue d)⟩ : Option TreeNode) = _
+    ← decodeValue (encodeValue n), ← decodeValue (encodeValue p),
+    ← decodeValue (encodeValue d)⟩ : Option TreeNode) = _
   simp only [decodeValue_encodeValue, Option.pure_def, Option.bind_eq_bind, Option.bind_some]⟩
 
 /-- **A tree's encoding parses as the tree.** -/

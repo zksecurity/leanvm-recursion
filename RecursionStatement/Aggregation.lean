@@ -50,12 +50,12 @@ notation3 "Pr[" (...) " | " r:(scoped E => uniformProbability E) "]" => r
 instance : Cost.MachineDecoding UInt8 where
   decodeValue | .nat n => some n.toUInt8 | _ => none
 
-/-- A tree output: its statement, its proof, its list and its DA root. -/
+/-- A tree output: its statement, its node count, its proof, its list and its DA root. -/
 instance : Cost.MachineDecoding TreeOutput where
   decodeValue
-    | .constructor 0 [s, π, L, r] =>
-      do pure ⟨← Cost.decodeValue s, ← Cost.decodeValue π, ← Cost.decodeValue L,
-        ← Cost.decodeValue r⟩
+    | .constructor 0 [s, n, π, L, r] =>
+      do pure ⟨← Cost.decodeValue s, ← Cost.decodeValue n, ← Cost.decodeValue π,
+        ← Cost.decodeValue L, ← Cost.decodeValue r⟩
     | _ => none
 
 /-- **A program's output within a budget**: the program run on the input, its output if the run's
