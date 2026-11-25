@@ -2,7 +2,7 @@
 
 [leanVM](https://github.com/leanEthereum/leanVM) is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation.
 
-This project is a Lean 4 proof of the step from one proof to the tree: soundness of recursive aggregation, with Keccak as the actual function and not a random oracle. It builds on leanVM's formalization and is about leanVM with one change, a published *salt*: a random value that is drawn after the adversary's program is fixed and that enters all hashing. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
+This project is a Lean 4 proof of the step from one proof to the tree: soundness of recursive aggregation, with Keccak as the actual function and not a random oracle. It builds on leanVM's formalization and is about leanVM with two changes. One is a published *salt*: a random value that is drawn after the adversary's program is fixed and that enters all hashing. The other is a *node count* in every statement: the number of proofs in the tree below it. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
 
 ## The theorem
 
@@ -19,11 +19,11 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 88)
     (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
-        proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
+        output.nodeCount ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
       ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
@@ -32,8 +32,8 @@ In words: a program that is fixed before the salt is drawn cannot, except with s
 
 - **The adversary** `A` is any deterministic program of at most $2^{63}$ bits (covering randomized adversaries up to the bit bound by averaging, and PRG-seeded randomness unconditionally). It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards. The proof runs it inside a larger program, which has to stay within the $2^{64}$ bits of the hypotheses about Keccak.
 - **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 32 on. Read as a statement about all computations, it assumes that no program of at most $2^{64}$ bits computes Keccak-f on the machine in fewer than `c` steps ([below](#the-property-assumed-of-each-game)). The figures below use `c = 2 ^ 12`.
-- **Its output** is a root statement, a root proof, a list of hash inputs and a data-availability root. `size` bounds the output's size.
-- **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each. `proofs` bounds the number of proofs in that tree.
+- **Its output** is a root statement with its node count, a root proof, a list of hash inputs and a data-availability root. The node count is the number of proofs the root declares for its tree, and `proofs` bounds it. `size` bounds the output's size.
+- **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each.
 - **The event** is that the root proof is accepted (`RootAccepted`), the list covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
 - **The bound** is a number of Keccak evaluations times $2^{-125}$. The adversary's time counts as `time / c` evaluations. The extractor's steps count the same way: $2^{51}$ for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win and the extractor's calls for Keccak-f add $2^{25}$ for each proof and two for each unit of size.
 - **The four hypotheses about Keccak** say, one game each, that Keccak-f is no easier to beat than a random permutation. They are explained [below](#the-assumptions-about-keccak).
@@ -54,6 +54,8 @@ Soundness proofs for hash-based proof systems usually model the hash as a random
 Recursion breaks this. A recursive proof proves the statement "the verifier accepted a child proof", and the verifier inside the proof is a leanVM program that computes Keccak. It has no oracle to call, so the statement is about the actual Keccak function, and there is no query log to read.
 
 So the adversary gives one more output: the list of the hash inputs its proofs rely on. The extractor reads only that list, the proofs and Keccak's values.
+
+A tree of proofs also has to end. In leanVM's statement nothing gets smaller from a proof to the proofs it verifies. A proof that verifies itself would justify a claim without any signature, and only the hash function stands against it, since such a proof would have to contain its own hash. Here every statement carries a node count, and the aggregation program checks that a node's count is one more than the sum of its children's. A count therefore decreases from parent to child, no proof is its own descendant, and a verifier reads the size of the tree off the root.
 
 ## Why a salt
 
@@ -125,8 +127,8 @@ The theorem assumes `KeccakAsHardAsRandom c game` for each of the four games. It
 - **The programs** (`OracleProgram`) are programs of leanVM's cost machine, the machine on which leanVM measures the running time of its own extractor, with one more operation: a program may ask for a permutation `f` at any state, forwards or backwards, and is charged `c` steps for the answer.
 - **The advantage** `game.advantage c f time bits` is the largest probability, over the salt, with which a program of at most `bits` bits wins `game` within `time` steps. Here `f` answers the program's calls and `f` is the permutation in the game's check. The evaluations of the check are charged to the program at `c` steps each, so an output that is expensive to check uses up the program's time.
 - **The average** `𝔼[f | …]` is over all permutations of the 1600-bit state.
-- **The cap** `bits ≤ 2 ^ 64`: the property is for programs of at most $2^{64}$ bits, which is two exabytes of program. On the machine, a table written into a program costs one step to load and one step to look up, whatever its size. So a long program can hold tables that make Keccak-f cheaper to compute. The cap keeps such tables below $2^{64}$ bits.
-- **The slack** `2⁻¹ ^ 200` is for times so small that a game is won only by luck of the permutation. For example, the check of the collision game also hashes a string made from the salt. A program with so little time that it can only output the empty list wins exactly when that string has the all-zero digest. The number of such lucky salts is a small number that varies from one permutation to the next: one on average, and three or more for about 8% of permutations. The factor 2 does not cover this, and the slack does. It is far below every term of the bound.
+- **The cap** `bits ≤ 2 ^ 64`. On the machine, a table written into a program costs one step to look up, whatever its size, so a very long program can hold tables that make Keccak-f cheaper to compute. The property is therefore stated only for programs of at most $2^{64}$ bits, which is two exabytes.
+- **The slack** `2⁻¹ ^ 200` covers running times so small that a game is won only by luck of the permutation, where a factor 2 is not enough ([the games](docs/games.md#the-hypotheses)). It is far below every term of the bound.
 
 The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation plus the slack. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average, up to the slack. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
 
@@ -180,13 +182,13 @@ leanVM's own extractor finds the committed data by list decoding, which is prove
 - It is a program of leanVM's cost machine with a proved running time: at most $2^{51}$ steps for one proof, most of it in the verifier's phases before the opening, the backward pass and the run of the extracted execution.
 - It asks for Keccak-f where it hashes the adversary's list and the root statement, as the adversary does, and finds a listed input by its digest in an index that it builds with one sort.
 - Every execution it returns has at most $2^{30}$ steps.
-- Over a tree it looks each node up among the nodes met so far in a sorted map, so a tree of `proofs` distinct nodes costs at most `proofs` times one node.
+- Over a tree it walks at most `proofs` nodes and then stops, so it costs at most `proofs` times one node. If every node it meets is as its parent declared, the tree has no more nodes than the root's count.
 
 [The extractor](docs/extractor.md) has the algorithm, the statement and the prices of its parts.
 
 ## The salted aggregation program
 
-The *guest* is leanVM's aggregation program with the salted hashing, the second public input and a cap below $2^{20}$ on a node's signature claims. It is proved correct:
+The *guest* is leanVM's aggregation program with the salted hashing, the second public input, the node count and a cap below $2^{20}$ on a node's signature claims. It is proved correct:
 
 - **It is knowledge sound**: from every valid execution, its decoder reads a witness that explains the public input.
 - **Its decoder is fast**: on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, it runs within $2^{51}$ steps.
@@ -206,7 +208,7 @@ The guest lives on the branch [`zks/salted`](https://github.com/mitschabaude-bot
 - A bound for an adversary that knows or influences the salt before it is published.
 - A proof that the Lean model agrees with leanVM's Rust code. For the salted guest the agreement is tested.
 - Completeness, that honest proofs are accepted.
-- Trees with more proofs than `proofs`, adversaries that are not aware, and adversaries of more than $2^{63}$ bits.
+- Adversaries that are not aware, and adversaries of more than $2^{63}$ bits.
 - A lower bound on what Keccak-f costs to compute on the machine, with or without tables.
 - Anything about the signature schemes themselves: the conclusion is that a signature verifies.
 - That a data-availability root has only one matrix. The theorem gives a matrix of codewords under the root.
