@@ -21,12 +21,12 @@ batching hints have at most `log₂ |bytecode|` rounds.
 
 The recursion's decoder bound `decoderBound` is `2^51`: on a valid execution of at most `2^30`
 steps the decoder's price is at most `saltedPrice30` (leanVM's
-`Bounds.saltedDecoderPrice_le_of_steps30`), which is `2053965827132468`, about `2^50.87`, so at
+`Bounds.saltedDecoderPrice_le_of_steps30`), which is `2053965829417304`, about `2^50.87`, so at
 most `2^51` (**`saltedPrice30_le`**).
 
 The decoder program has at most `2^26` bits (**`saltedGuest_decoderBits`**): leanVM bounds its bit
 length by `Decoder.saltedDecoderBitsBound` (`Decoder.bits_le`, `Decoder.sum_ofList_le`), which is
-`57761973`, about `2^25.8`, and the kernel evaluates it below `2^26`
+`57790849`, about `2^25.8`, and the kernel evaluates it below `2^26`
 (**`saltedDecoderBitsBound_le`**).
 -/
 
