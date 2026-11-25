@@ -32,10 +32,10 @@ work of at least one (`bounds_sum_le`).
 
 **The rounding** (`exact_le_line`): at `32 ≤ c`, `1 ≤ proofs`, at most `2^21` evaluations of the
 seed and within the range hypothesis, the exact bound is at most
-`((time + 2^52 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. The extraction and
-the records are of at most `proofs + 1` nodes, at most `2 · proofs` from `1` proof on. The
-coefficients come from `work_mul_le_of`, whose three inequalities, of the adversary's time, of the
-terms in `proofs` and of the terms in `size`, `aggregationWork_mul_le` checks at these numbers: a
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. The extraction and
+the records are of at most `proofs` nodes. The coefficients come from `work_mul_le_of`, whose three
+inequalities, of the adversary's time, of the terms in `proofs` and of the terms in `size`,
+`aggregationWork_mul_le` checks at these numbers: a
 unit of the size costs at most `5158` steps of the extraction (`sizeUnitPrice_le`) and `3`
 evaluations of the records and a `12`th of the preparation's call, at `c` steps each. The
 coefficient of `time / c` in the exact bound is about `4 · (c + 18) / (c + 1)`, which is `8` at
@@ -222,13 +222,13 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
       (aggregationReduction G A proofs size part).bits + 1 ≤ A.bits + E + 440 := by
     intro part hpart
     have h := bits_oracleReductionProgram_le A Prepare.preparationProgram
-      (aggregationTree G).program (proofs + 1) (recordsBound proofs size) part hpart
-    have h1 := bits_length_le (show proofs + 1 < 2 ^ 92 by omega)
+      (aggregationTree G).program proofs (recordsBound proofs size) part hpart
+    have h1 := bits_length_le (show proofs < 2 ^ 92 by omega)
     have h2 := bits_length_le hrb
     have hE' : oracleReductionBits Prepare.preparationProgram (aggregationTree G).program = E := rfl
     rw [hE'] at h
     show (oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program
-      (proofs + 1) (recordsBound proofs size) part).bits + 1 ≤ _
+      proofs (recordsBound proofs size) part).bits + 1 ≤ _
     omega
   have hRb : ∀ part, part ≤ 3 → (aggregationReduction G A proofs size part).bits ≤ 2 ^ 64 := by
     intro part hpart
@@ -394,14 +394,14 @@ theorem sizeUnitPrice_le {size : ℕ} (h : size ≤ 2 ^ 100) :
 
 /-- **The work within the line**, at `32 ≤ c`, `1 ≤ proofs`, an output of size at most `2^100` and
 at most `2^21` evaluations of the seed: `(2^12 + 1) · c · work ≤
-2^13 · (time + 2^52 · proofs + 2^12 · size + c · (2^25 · proofs + 2 · size))`. -/
+2^13 · (time + 2^51 · proofs + 2^12 · size + c · (2^25 · proofs + 2 · size))`. -/
 theorem aggregationWork_mul_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 32 ≤ c)
     (hp1 : 1 ≤ proofs) (hs : size ≤ 2 ^ 100) (hSeed : seedEvaluations G ≤ 2 ^ 21) :
     (2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size ≤
-      2 ^ 13 * (time + 2 ^ 52 * proofs + 2 ^ 12 * size + c * (2 ^ 25 * proofs + 2 * size)) := by
+      2 ^ 13 * (time + 2 ^ 51 * proofs + 2 ^ 12 * size + c * (2 ^ 25 * proofs + 2 * size)) := by
   have hu := Nat.mul_le_mul_right size (sizeUnitPrice_le hs)
-  refine le_of_le_of_eq (work_mul_le_of G (eP := 2 * (2 ^ 52 - 2 ^ 47) + 17) (eS := 5158) (q := 12)
-    (rP := 12 * (7 * 2 ^ 23 + 2 ^ 22)) (rS := 37) (a := 2 ^ 52) (b := 2 ^ 12) (d := 2 ^ 25)
+  refine le_of_le_of_eq (work_mul_le_of G (eP := 2 ^ 52 - 2 ^ 47 + 17) (eS := 5158) (q := 12)
+    (rP := 12 * (7 * 2 ^ 22 + 2 ^ 22)) (rS := 37) (a := 2 ^ 51) (b := 2 ^ 12) (d := 2 ^ 25)
     (e := 2) ?_ ?_ (by norm_num) ?_ ?_ ?_) (by ring)
   · unfold extractionTime decoderBound
     generalize sizeUnitPrice (indexLevels size) * size = U at hu ⊢
@@ -416,17 +416,17 @@ theorem aggregationWork_mul_le (G : SaltedGuest) {c time proofs size : ℕ} (hc 
 /-- **The work's range** under the end statement's range hypotheses. -/
 theorem aggregationWork_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 32 ≤ c)
     (hp1 : 1 ≤ proofs) (hSeed : seedEvaluations G ≤ 2 ^ 21)
-    (hWork : (time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
       2 ^ 88) :
     aggregationWorkFor G c time proofs size ≤ 2 ^ 94 := by
   have hs : size ≤ 2 ^ 100 := by
-    have := Nat.zero_le ((time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c)
+    have := Nat.zero_le ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c)
     omega
   have h := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hs hSeed
-  generalize hq : (time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c = q at hWork
-  have hV : time + 2 ^ 52 * proofs + 2 ^ 12 * size < c * (2 ^ 88 + 1) := by
-    have := Nat.lt_mul_div_succ (time + 2 ^ 52 * proofs + 2 ^ 12 * size) (by omega : 0 < c)
-    calc time + 2 ^ 52 * proofs + 2 ^ 12 * size
+  generalize hq : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c = q at hWork
+  have hV : time + 2 ^ 51 * proofs + 2 ^ 12 * size < c * (2 ^ 88 + 1) := by
+    have := Nat.lt_mul_div_succ (time + 2 ^ 51 * proofs + 2 ^ 12 * size) (by omega : 0 < c)
+    calc time + 2 ^ 51 * proofs + 2 ^ 12 * size
         < c * (q + 1) := hq ▸ this
       _ ≤ c * (2 ^ 88 + 1) := Nat.mul_le_mul_left _ (show q + 1 ≤ 2 ^ 88 + 1 by omega)
   have hY : c * (2 ^ 25 * proofs + 2 * size) ≤ c * 2 ^ 88 :=
@@ -442,39 +442,39 @@ theorem aggregationWork_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 32
 of the seed, the work's range and at most `2^101 - 512` bits. -/
 theorem exact_le_line (G : SaltedGuest) {c time proofs size S : ℕ} (hc : 32 ≤ c)
     (hp1 : 1 ≤ proofs) (hSeed : seedEvaluations G ≤ 2 ^ 21)
-    (hWork : (time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
       2 ^ 88) (hS : S + 512 ≤ 2 ^ 101) :
     4 * (aggregationWorkFor G c time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
         88 * birthday (aggregationWorkFor G c time proofs size) +
         8 * storedData S (aggregationWorkFor G c time proofs size) ≤
-      (((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) *
+      (((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) *
         2⁻¹ ^ 125 := by
   set W := aggregationWorkFor G c time proofs size
   have hW := aggregationWork_le G hc hp1 hSeed hWork
   have hs : size ≤ 2 ^ 100 := by
-    have := Nat.zero_le ((time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c)
+    have := Nat.zero_le ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c)
     omega
   have hmul := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hs hSeed
   refine (exact_le_work (hW.trans (by norm_num)) hS).trans ?_
   have hc0 : (c : ℝ≥0∞) ≠ 0 := by exact_mod_cast (show c ≠ 0 by omega)
   have hct : (c : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top c
-  have hdiv : (c : ℝ≥0∞) * (((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c) =
-      (time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size := ENNReal.mul_div_cancel hc0 hct
+  have hdiv : (c : ℝ≥0∞) * (((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c) =
+      (time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size := ENNReal.mul_div_cancel hc0 hct
   have hmul' : (c : ℝ≥0∞) * ((2 ^ 12 + 1) * W) ≤
-      (c : ℝ≥0∞) * (2 ^ 13 * ((((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c +
+      (c : ℝ≥0∞) * (2 ^ 13 * ((((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c +
         (2 ^ 25 * proofs + 2 * size)))) := by
     calc (c : ℝ≥0∞) * ((2 ^ 12 + 1) * W) = (((2 ^ 12 + 1) * c * W : ℕ) : ℝ≥0∞) := by
           push_cast; ring
-      _ ≤ ((2 ^ 13 * (time + 2 ^ 52 * proofs + 2 ^ 12 * size +
+      _ ≤ ((2 ^ 13 * (time + 2 ^ 51 * proofs + 2 ^ 12 * size +
             c * (2 ^ 25 * proofs + 2 * size)) : ℕ) : ℝ≥0∞) := by exact_mod_cast hmul
-      _ = 2 ^ 13 * ((c : ℝ≥0∞) * (((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c) +
+      _ = 2 ^ 13 * ((c : ℝ≥0∞) * (((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c) +
             c * (2 ^ 25 * proofs + 2 * size)) := by rw [hdiv]; push_cast; ring
       _ = _ := by ring
   have hle := (ENNReal.mul_le_mul_iff_right hc0 hct).mp hmul'
   calc (2 ^ 12 + 1) * (W : ℝ≥0∞) * 2⁻¹ ^ 138
-      ≤ 2 ^ 13 * ((((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c +
+      ≤ 2 ^ 13 * ((((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c +
           (2 ^ 25 * proofs + 2 * size))) * 2⁻¹ ^ 138 := by gcongr
-    _ = (((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) *
+    _ = (((time : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) *
           (2 ^ 13 * 2⁻¹ ^ (125 + 13)) := by ring
     _ = _ := by rw [← two_inv_pow_eq_mul 125 13]
 
@@ -487,22 +487,22 @@ theorem figures_work_le (G : SaltedGuest) (hSeed : seedEvaluations G ≤ 2 ^ 21)
     (hp : proofs ≤ 1300) (hs : size ≤ 2 ^ 50) :
     (2 ^ 12 + 1) * aggregationWorkFor G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 2 ^ 73 := by
   have hu := Nat.mul_le_mul (sizeUnitPrice_le (hs.trans (by norm_num))) hs
-  have hE : extractionTime proofs size ≤ 4362862139015168 * 1301 + 5158 * 2 ^ 50 := by
+  have hE : extractionTime proofs size ≤ 4362862139015168 * 1300 + 5158 * 2 ^ 50 := by
     have hd : (decoderBound + 2 ^ 51 - 2 ^ 47 : ℕ) = 4362862139015168 := by
       unfold decoderBound; norm_num
-    have := Nat.mul_le_mul_left 4362862139015168 (show proofs + 1 ≤ 1301 by omega)
+    have := Nat.mul_le_mul_left 4362862139015168 hp
     unfold extractionTime
     rw [hd]
     omega
-  have hR : recordsBound proofs size ≤ 7 * 2 ^ 22 * 1301 + 3 * 2 ^ 50 + 12 := by
-    have := Nat.mul_le_mul_left (7 * 2 ^ 22) (show proofs + 1 ≤ 1301 by omega)
+  have hR : recordsBound proofs size ≤ 7 * 2 ^ 22 * 1300 + 3 * 2 ^ 50 + 12 := by
+    have := Nat.mul_le_mul_left (7 * 2 ^ 22) hp
     unfold recordsBound
     omega
   have hP : preparationCallsBound size ≤ 2 ^ 50 / 12 + 7 := by
     unfold preparationCallsBound
     have := Nat.div_le_div_right (c := 12) hs
     omega
-  have hT : reductionTime G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 4767664361592799596544 := by
+  have hT : reductionTime G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 4767659998610401497088 := by
     have ht : (2 ^ 12 + 18) * (2 ^ 12 * 2 ^ 60) / (2 ^ 12 + 1) = 4741961364541303492591 := by
       norm_num
     unfold reductionTime

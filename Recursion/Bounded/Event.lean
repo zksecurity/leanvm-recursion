@@ -23,7 +23,7 @@ public import RecursionStatement.Salted.Comparison
 The reduction for an adversary `A`, a number of proofs, a size and a part of the records
 (`aggregationReduction`) is the oracle reduction at the preparation's program and the aggregation
 tree extractor (the salted tree extractor at the node extractor of the guest, the guest decoder's
-bound `decoderBound` and `2^20` claims), for `proofs + 1` nodes, the records' bound
+bound `decoderBound` and `2^20` claims), for `proofs` nodes, the records' bound
 `recordsBound proofs size` and the part.
 
 **`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time` steps
@@ -36,8 +36,9 @@ asking for Keccak-f[1600], within the extraction time and `c` steps for each of 
 calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`, `extraction_le`); the records
 it writes weigh at most the records' bound (`treeRecords_weight_le`), and checking a part of them
 takes at most their weight and the seed's evaluations (`evaluations_le_weight`,
-`evaluations_part_le`). The root's node count is below `proofs + 1` and below `2^64 - 1`, so the
-records of the first `proofs + 1` nodes of the tree win a game (`saltedTreeRecordsWin`).
+`evaluations_part_le`). The root's node count, positive as the root is accepted, is at most
+`proofs` and below `2^64 - 1`, so the records of the first `proofs` nodes of the tree win a game
+(`saltedTreeRecordsWin`).
 -/
 
 namespace Recursion.Bounded
@@ -59,10 +60,10 @@ noncomputable abbrev aggregationTree (G : SaltedGuest) : TreeExtractor :=
 
 /-- **The reduction** for the adversary `A` at `proofs` proofs, size `size` and a part of the
 records: the oracle reduction at the preparation's program, the aggregation tree extractor, for
-`proofs + 1` nodes, the records' bound and the part. -/
+`proofs` nodes, the records' bound and the part. -/
 noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram)
     (proofs size part : ℕ) : OracleProgram :=
-  oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program (proofs + 1)
+  oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program proofs
     (recordsBound proofs size) part
 
 /-- **The reduction's time** for the guest `G` at `callPrice` steps a call:
@@ -182,16 +183,17 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
   obtain ⟨ho, hsz⟩ := adversaryOutput_decode hdec
   have hres : res.size ≤ size := hsz ▸ hsize
   -- The tree.
-  obtain ⟨hacc', hnh, hna⟩ := event_at_depth G salt output (proofs + 1) hacc hnot haware
+  have hp1 : 0 < proofs := lt_of_lt_of_le hacc.1 hcount
+  obtain ⟨hacc', hnh, hna⟩ := event_at_depth G salt output proofs hacc hnot haware
   have hT : (aggregationTree G).Extracts G :=
     saltedTreeExtractor_extracts G _ hG.knowledgeSound hG.decodesWithin
       (nodeExtractorOf_extracts G _ (acceptedWithin G))
-  set distinct := (saltedTree G (seedOfSalt G.program salt) (proofs + 1)
-    output.toTreeOutput).take (proofs + 1)
-  have hext := hT (seedOfSalt G.program salt) (proofs + 1) res output.toTreeOutput ho
-  have hlen : distinct.length ≤ proofs + 1 := List.length_take_le _ _
+  set distinct := (saltedTree G (seedOfSalt G.program salt) proofs
+    output.toTreeOutput).take proofs
+  have hext := hT (seedOfSalt G.program salt) proofs res output.toTreeOutput ho
+  have hlen : distinct.length ≤ proofs := List.length_take_le _ _
   have hwd : (treeRecords output.toTreeOutput distinct).weight ≤ recordsBound proofs size := by
-    have := treeRecords_weight_le G hG salt ho (proofs + 1) (proofs + 1)
+    have := treeRecords_weight_le G hG salt ho proofs proofs
     unfold recordsBound
     nlinarith
   set records := treeRecords output.toTreeOutput distinct
@@ -210,7 +212,7 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     unfold preparationCallsBound
     simp only [sz] at this
     omega
-  have hx' := extraction_le G rr (proofs := proofs) (by omega) hres hs hprep
+  have hx' := extraction_le G rr (proofs := proofs) hp1 (by omega) hres hs hprep
   have hev := evaluations_le_weight G records
   -- The reduction at a part, run.
   have hpart : ∀ (part : ℕ) (game : Game) (sel : Records → game.Output),
@@ -225,14 +227,14 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     obtain ⟨v, hv, hdv⟩ := hfield fs hfs
     obtain ⟨cF, hfinv, hcF⟩ := hfin v hv
     obtain ⟨tR, hineq, hrunR⟩ := forward_run A Prepare.preparationProgram
-      (aggregationTree G).program (proofs + 1) (recordsBound proofs size) part c keccakF hx hrun
+      (aggregationTree G).program proofs (recordsBound proofs size) part c keccakF hx hrun
       (by rw [hresfix]; exact hfinv)
     have hcF' : cF + 9 ≤ extractionTime proofs size + c * preparationCallsBound size := by
       have hm : c * Prepare.preparationCalls rr ≤ c * preparationCallsBound size :=
         Nat.mul_le_mul_left _ hcalls
       have : cF ≤ Prepare.preparationPrice rr + c * Prepare.preparationCalls rr +
           saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
-          (proofs + 1) (encodeValue rr).size + writerBudget (proofs + 1) +
+          proofs (encodeValue rr).size + writerBudget proofs +
           checkerBudget (recordsBound proofs size) + 31 := hcF
       omega
     refine checkedOutput_part hrunR hdv ?_
@@ -272,8 +274,8 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
   have r3 := hpart 3 (membershipGameFor G) Records.matrices e3 fun fs h ↦ by
     obtain ⟨-, -, -, vm, rfl, -, -, -, h4⟩ := hdecs fs h; exact ⟨vm, rfl, h4⟩
   -- The games.
-  have hwin := saltedTreeRecordsWin G hG.knowledgeSound salt (proofs + 1) output.toTreeOutput
-    (by omega) (by omega) hacc' hnh hna
+  have hwin := saltedTreeRecordsWin G hG.knowledgeSound salt proofs output.toTreeOutput
+    hcount (by omega) hacc' hnh hna
   obtain ⟨k1, k2, k3, k4⟩ := won_keccak G salt records
   rcases hwin with h | h | h | h
   · exact Or.inl ⟨_, r0, k1.mpr h⟩

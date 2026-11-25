@@ -14,8 +14,8 @@ public import Recursion.Salted.Tree
 `saltedTreeRecordsWin` proves `SaltedTreeRecordsWin`. The root is accepted with the answers under
 the salt's seed `σ` for its node count, below `2^64 - 1`, so the first `nodes` nodes of the tree are
 each explained, or one of them has an event (`tree_soundAt`). Where they are explained and the
-root's count is below `nodes`, the tree has at most the root's count of nodes
-(`length_le_of_explained`): the first `nodes` nodes are the whole tree, and no node is at the depth
+root's count, positive as the root is accepted, is at most `nodes`, the tree has at most the root's
+count of nodes (`length_le_of_explained`): the first `nodes` nodes are the whole tree, and no node is at the depth
 `nodes`. Such a tree holds the root's claims, or a DA event (`claimsHeld_of_goodAt`). Every event
 but awareness is a win of the records of the first `nodes` nodes:
 
@@ -185,10 +185,10 @@ end Members
 /-! ## The statement -/
 
 /-- **The tree's records win on a bad event**: the records of the first `nodes` nodes of the tree
-extracted to depth `nodes`, the root's node count below `nodes` and below `2^64 - 1`. -/
+extracted to depth `nodes`, the root's node count at most `nodes` and below `2^64 - 1`. -/
 theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
-  intro G hG salt nodes o hlt hrange seed tree hacc hnh hna
-  obtain ⟨-, h1, h2, h3⟩ := hacc
+  intro G hG salt nodes o hle hrange seed tree hacc hnh hna
+  obtain ⟨h0, h1, h2, h3⟩ := hacc
   have htree : tree =
       extractNodes (nodeDecodingAt G seed o.list) 0 nodes o.statement o.nodeCount o.proof := rfl
   unfold WinsLocalGame
@@ -196,7 +196,7 @@ theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
     with hg | ⟨n, hn, he⟩
   · rw [← htree] at hg
     have hlen : tree.length ≤ o.nodeCount :=
-      length_le_of_explained seed o.list nodes 0 o.statement o.nodeCount o.proof nodes hlt hg
+      length_le_of_explained seed o.list nodes 0 o.statement o.nodeCount o.proof nodes h0 hle hg
     have htake : tree.take nodes = tree := List.take_of_length_le (by omega)
     rw [htake] at hg ⊢
     have hlev : ∀ m ∈ tree, m.level ≠ nodes := fun m hm ↦ by

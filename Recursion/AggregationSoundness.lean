@@ -36,7 +36,7 @@ number of proofs and size, under a range hypothesis on them, the probability ove
 DA root) has a root accepted for its statement and node count (`RootAccepted`), that `A` is aware
 (`Aware`), that the root's node count is at most `proofs`, that the output has size at most
 `size`, and that the extracted witnesses are not valid (`WitnessesExtracted`) is at most
-`((time + 2^52 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full.
 The range hypothesis bounds that expression by `2^88`, which keeps `proofs` below `2^64 - 2`: the
@@ -139,7 +139,7 @@ average permutation up to `2^-200`, then for every adversary `A` of at most `2^6
 time, number of proofs and size within the range hypothesis, the root of `A`'s output is
 accepted for its statement and node count, `A` is aware, the root's node count is at most `proofs`,
 the output has size at most `size` and the extracted witnesses are not valid with probability at
-most `((time + 2^52 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. -/
+most `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. -/
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- Keccak-f is at most twice as easy as the average permutation in each of the four games,
     -- up to `2^-200`, for programs of the same running time and length of at most `2^64` bits,
@@ -149,13 +149,13 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 88)
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 88)
     (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         output.nodeCount ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 52 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125 :=
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125 :=
   aggregationSoundness_of_correct saltedGuest saltedGuest_correct seedEvaluations_saltedGuest c hc
     hCollision hProof hBatching hMembership A time proofs size hWork hBits
 

@@ -26,7 +26,7 @@ most `2^51` (**`saltedPrice30_le`**).
 
 The decoder program has at most `2^26` bits (**`saltedGuest_decoderBits`**): leanVM bounds its bit
 length by `Decoder.saltedDecoderBitsBound` (`Decoder.bits_le`, `Decoder.sum_ofList_le`), which is
-`57790849`, about `2^25.8`, and the kernel evaluates it below `2^26`
+`57794817`, about `2^25.8`, and the kernel evaluates it below `2^26`
 (**`saltedDecoderBitsBound_le`**).
 -/
 

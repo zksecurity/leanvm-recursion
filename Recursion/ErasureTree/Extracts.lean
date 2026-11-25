@@ -177,7 +177,7 @@ theorem decoded_children {s : NodeStatement} {n : ℕ} {π : Proof} {w : SaltedD
   refine ⟨h16, fun ch hch ↦ ⟨hCc ch.1 (List.of_mem_zip hch).1, ?_⟩⟩
   obtain ⟨hshape, hacc⟩ := hrel.2.2.1 ch.1 ch.2 hch
   rw [hseed'] at hacc
-  have hk := hrel.2.2.2.2.2.1 ch.2 (List.of_mem_zip hch).2
+  have hk := (hrel.2.2.2.2.2.1 ch.2 (List.of_mem_zip hch).2).2
   unfold childCountBound at hk
   exact ⟨hshape, by omega, ch.1.freshClaim, hacc⟩
 

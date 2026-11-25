@@ -302,13 +302,13 @@ noncomputable def zeroTestBound (δ : ℝ≥0∞) (S : ℕ) (e : ℝ≥0∞) : �
 /-! ## The statements -/
 
 /-- **The tree's records win on a bad event**: for a knowledge-sound salted guest, every salt,
-number of nodes `nodes` and tree output whose root's node count is below `nodes` and below
+number of nodes `nodes` and tree output whose root's node count is at most `nodes` and below
 `2^64 - 1`, if the outer verifier accepts the root for the salt, a claim of the root is not held by
 the tree extracted under the salt's seed to depth `nodes`, and awareness is not broken, then the
 records of the output and of the first `nodes` nodes of that tree win a local game. -/
 def SaltedTreeRecordsWin : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound →
-    ∀ (salt : Salt) (nodes : ℕ) (o : TreeOutput), o.nodeCount < nodes →
+    ∀ (salt : Salt) (nodes : ℕ) (o : TreeOutput), o.nodeCount ≤ nodes →
       o.nodeCount < 2 ^ 64 - 1 →
       let seed := seedOfSalt G.program salt
       let tree := saltedTree G seed nodes o

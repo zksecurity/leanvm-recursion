@@ -18,9 +18,9 @@ public import Recursion.Salted.Node
   (`node_soundAt`, `children_soundAt`, by induction on the depth; the first nodes of a list of
   subtrees by `take_flatMap_cases`).
 * **`length_le_of_explained`**: where the first `j` nodes are explained and the root's node count
-  `n` is below `j`, the tree has at most `n` nodes, counted with repetition. An explained node's
-  decoding is of its own count, one more than the sum of its children's
-  (`NodeCountHeld`), and its children's subtrees, met in turn, take at most their counts.
+  `n` is positive and at most `j`, the tree has at most `n` nodes, counted with repetition. An
+  explained node's decoding is of its own count, one more than the sum of its children's, each
+  positive (`NodeCountHeld`), and its children's subtrees, met in turn, take at most their counts.
 * `level_lt_length`: a node's level is below the tree's length, so a tree of fewer nodes than the
   depth reaches no node at the depth.
 * `xmss_heldAt`, `sphincs_heldAt`, `da_heldAt`, `claimsHeld_of_goodAt`: what a tree of explained
@@ -133,7 +133,7 @@ variable {G : SaltedGuest}
 theorem childCount_lt {n : ℕ} {w : NodeWitness} {counts : List ℕ}
     (h : NodeCountHeld n w counts) {c : Child} {k : ℕ} (hk : (c, k) ∈ w.children.zip counts) :
     k < 2 ^ 64 - 1 := by
-  have := h.2.1 k (List.of_mem_zip hk).2
+  have := (h.2.1 k (List.of_mem_zip hk).2).2
   unfold childCountBound at this
   omega
 
@@ -187,51 +187,49 @@ theorem tree_soundAt (hG : G.KnowledgeSound) (σ : Digest) (L : List Bytes) :
 /-! ## A good tree is within its root's count -/
 
 /-- **A tree whose first `j` nodes are explained has at most its root's node count `n` of nodes**,
-where `n < j`. An explained node's count is one more than the sum of its children's, and each
-child's subtree, met with the count left, takes at most the child's count. -/
+where `0 < n ≤ j`. An explained node's count is one more than the sum of its children's, each
+positive, and each child's subtree, met with the count left, takes at most the child's count. -/
 theorem length_le_of_explained (σ : Digest) (L : List Bytes) :
-    ∀ (depth level : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) (j : ℕ), n < j →
+    ∀ (depth level : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) (j : ℕ), 0 < n → n ≤ j →
       (∀ m ∈ (extractNodes (nodeDecodingAt G σ L) level depth s n π).take j, ExplainedAt G σ m) →
       (extractNodes (nodeDecodingAt G σ L) level depth s n π).length ≤ n
-  | depth, level, s, n, π, 0, hj, _ => absurd hj (Nat.not_lt_zero n)
-  | 0, level, s, n, π, j + 1, hj, hg => by
-    obtain ⟨dec, -, -, -, -, hrel, -⟩ :=
-      hg ⟨level, s, n, π, nodeDecodingAt G σ L s n π⟩ (by simp [extractNodes])
-    have : n = dec.childCounts.sum + 1 := hrel.2.2.2.2.2.2
+  | depth, level, s, n, π, 0, h0, hj, _ => absurd hj (by omega)
+  | 0, level, s, n, π, j + 1, h0, hj, hg => by
     simp only [extractNodes, List.length_singleton]
     omega
-  | depth + 1, level, s, n, π, j + 1, hj, hg => by
+  | depth + 1, level, s, n, π, j + 1, h0, hj, hg => by
     obtain ⟨dec, hdec, -, -, -, hrel, -⟩ :=
       hg ⟨level, s, n, π, nodeDecodingAt G σ L s n π⟩ (by simp [extractNodes])
     have hdec : nodeDecodingAt G σ L s n π = some dec := hdec
     have hheld : NodeCountHeld n dec.witness dec.childCounts := hrel.2.2.2.2
-    obtain ⟨hl, -, hsum⟩ := hheld
+    obtain ⟨hl, hpos, hsum⟩ := hheld
     set sub := fun c : Child × ℕ ↦
       extractNodes (nodeDecodingAt G σ L) (level + 1) depth c.1.statement c.2 c.1.proof
     have hrest : ∀ m ∈ ((dec.witness.children.zip dec.childCounts).flatMap sub).take j,
         ExplainedAt G σ m := fun m hm ↦ hg m (by
       simp only [extractNodes, hdec, List.take_succ_cons, List.mem_cons]
       exact Or.inr hm)
-    have aux : ∀ ps : List (Child × ℕ), ∀ i, (ps.map (·.2)).sum < i →
+    have aux : ∀ ps : List (Child × ℕ), (∀ p ∈ ps, 0 < p.2) → ∀ i, (ps.map (·.2)).sum ≤ i →
         (∀ m ∈ (ps.flatMap sub).take i, ExplainedAt G σ m) →
         (ps.flatMap sub).length ≤ (ps.map (·.2)).sum := by
       intro ps
       induction ps with
-      | nil => intro _ _ _; simp
+      | nil => intro _ _ _ _; simp
       | cons p ps ih =>
-        intro i hi hgi
+        intro hp i hi hgi
         rw [List.flatMap_cons, List.take_append] at hgi
         simp only [List.map_cons, List.sum_cons] at hi
         have h1 : (sub p).length ≤ p.2 := length_le_of_explained σ L depth (level + 1)
-          p.1.statement p.2 p.1.proof i (by omega)
+          p.1.statement p.2 p.1.proof i (hp p List.mem_cons_self) (by omega)
           fun m hm ↦ hgi m (List.mem_append_left _ hm)
-        have h2 := ih (i - (sub p).length) (by omega)
-          fun m hm ↦ hgi m (List.mem_append_right _ hm)
+        have h2 := ih (fun q hq ↦ hp q (List.mem_cons_of_mem _ hq)) (i - (sub p).length)
+          (by omega) fun m hm ↦ hgi m (List.mem_append_right _ hm)
         simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons]
         omega
     have hmap : (dec.witness.children.zip dec.childCounts).map (·.2) = dec.childCounts :=
       List.map_snd_zip (by omega)
-    have h := aux _ j (by rw [hmap]; omega) hrest
+    have h := aux _ (fun p hp ↦ (hpos p.2 (List.of_mem_zip hp).2).1) j (by rw [hmap]; omega)
+      hrest
     rw [hmap] at h
     have hlen : (extractNodes (nodeDecodingAt G σ L) level (depth + 1) s n π).length =
         ((dec.witness.children.zip dec.childCounts).flatMap sub).length + 1 := by
