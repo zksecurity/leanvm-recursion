@@ -14,10 +14,13 @@ import LeanVM.Protocol.Rpm.Cost
 /-!
 # The split-permutation bound
 
-On the outputs of the split experiment the adversary's log answers by the tables and has at most
-`Q` entries (`log_of_mem_support`). There a split escape is a flag of the main log or a trial's
-hit, at one of the adversary's `Q` half queries or at one of the referee's `verifierQueries`
-calls after the IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
+The engine at leanVM's verifier with one public input: its statements (`leanVmStmts`), its
+referee (`leanVmReferee`: the IV, then the verifier with the listed hash) and its reading of the
+main log (`leanVmReading`: the adversary's messages and the IV input). On the outputs of the split
+experiment the adversary's log answers by the tables and has at most `Q` entries
+(`log_of_mem_support`). There a split escape is a flag of the main log or a trial's hit, at one
+of the adversary's `Q` half queries or at one of the referee's `verifierQueries` calls after the
+IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
 (`trialAt_adversary_le`, `trialAt_referee_le`), and the union bound gives `SplitGroupEscape`.
 For `δ ≥ 1` the bound is at least one. For leanVM's guest the IV has `493448` blocks
 (`ivBlocks_guest`), and `guestSplitGroupEscape` is the bound for a test family of the guest with

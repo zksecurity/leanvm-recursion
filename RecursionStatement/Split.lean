@@ -98,6 +98,12 @@ def loggedSplit (T : Tables) : QueryImpl SplitOracles (StateT SplitLog ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => StateT.mk fun ℓ ↦ pure (T.ans q, ℓ ++ [(q, T.ans q)])
 
+/-- **A call of `V ∘ U` as half queries**: a forward `U` query, then a forward `V` query at its
+answer. -/
+def halfCalls : QueryImpl (KeccakState →ₒ KeccakState) (OracleComp SplitOracles) := fun s ↦ do
+  let m ← (liftM (SplitOracles.query (.inr (.fwd .u s))) : OracleComp SplitOracles KeccakState)
+  (liftM (SplitOracles.query (.inr (.fwd .v m))) : OracleComp SplitOracles KeccakState)
+
 /-- The cost that counts half queries: one each, a coin nothing. -/
 def halfCost : SplitOracles.Domain → ℕ
   | .inl _ => 0

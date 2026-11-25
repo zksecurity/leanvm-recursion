@@ -29,7 +29,7 @@ each answer (`sum_ext_eq_sum`): conditioned on the log so far, the tables are un
 completions of the log, so no lazy sampler is needed. A coin is averaged out, a half query either
 is the bad step now or passes to the completions extended by its answer.
 
-**The referee** (`halfP`, `refereeR`): each call of `V ∘ U` becomes a forward `U` query and a
+**The referee** (`halfCalls`, `refereeR`): each call of `V ∘ U` becomes a forward `U` query and a
 forward `V` query at its answer. Against the tables, from the log `ℓ`, the referee's computation
 returns deterministically with the log `ℓ ++ refereeLog …` (`run_simulateQ_halfP`,
 `prEvent_run_refereeR`), and a referee of at most `t` calls makes at most `2 t` half queries
@@ -263,13 +263,8 @@ theorem prEvent_splitExperiment_le (A : SplitAdversary)
 
 /-! ## The referee as half queries -/
 
-/-- A call of `V ∘ U`: a forward `U` query, then a forward `V` query at its answer. -/
-def halfP : QueryImpl PSpec (OracleComp SplitOracles) := fun s ↦ do
-  let m ← (liftM (SplitOracles.query (.inr (.fwd .u s))) : OracleComp SplitOracles KeccakState)
-  (liftM (SplitOracles.query (.inr (.fwd .v m))) : OracleComp SplitOracles KeccakState)
-
 /-- **The referee as a computation of half queries.** -/
-def refereeR (r : OracleComp PSpec Unit) : OracleComp SplitOracles Unit := simulateQ halfP r
+def refereeR (r : OracleComp PSpec Unit) : OracleComp SplitOracles Unit := simulateQ halfCalls r
 
 theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
     ∀ xs : List KeccakState, ((simulateQ (recordP T) oa).run xs).run =
@@ -285,8 +280,8 @@ theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSp
     simp only [List.nil_append, List.append_assoc]
 
 theorem run_loggedSplit_halfP (T : Tables) (s : KeccakState) (ℓ : SplitLog) :
-    (simulateQ (loggedSplit T) (halfP s)).run ℓ = pure (T.perm s, ℓ ++ callHalves T s) := by
-  simp only [halfP, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+    (simulateQ (loggedSplit T) (halfCalls s)).run ℓ = pure (T.perm s, ℓ ++ callHalves T s) := by
+  simp only [halfCalls, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
     OracleQuery.cont_query, id_map, StateT.run_bind]
   rw [run_loggedSplit_half, pure_bind, run_loggedSplit_half]
   simp only [Tables.ans, callHalves, Tables.perm, List.append_assoc, List.singleton_append]
@@ -294,7 +289,7 @@ theorem run_loggedSplit_halfP (T : Tables) (s : KeccakState) (ℓ : SplitLog) :
 /-- **The referee against the tables** returns deterministically, with its calls' half queries
 appended to the log. -/
 theorem run_simulateQ_halfP (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
-    ∀ ℓ : SplitLog, (simulateQ (loggedSplit T) (simulateQ halfP oa)).run ℓ =
+    ∀ ℓ : SplitLog, (simulateQ (loggedSplit T) (simulateQ halfCalls oa)).run ℓ =
       pure (((simulateQ (recordP T) oa).run []).run.1,
         ℓ ++ ((simulateQ (recordP T) oa).run []).run.2.flatMap (callHalves T)) := by
   induction oa using OracleComp.inductionOn with
@@ -319,7 +314,8 @@ theorem prEvent_run_refereeR (T : Tables) (r : OracleComp PSpec Unit) (ℓ : Spl
 
 /-- **A referee of at most `t` calls makes at most `2 t` half queries.** -/
 theorem queryCost_simulateQ_halfP {β : Type} (oa : OracleComp PSpec β) :
-    ∀ t : ℕ, IsTotalQueryBound oa t → Common.QueryCostAtMost (simulateQ halfP oa) halfCost (2 * t) := by
+    ∀ t : ℕ, IsTotalQueryBound oa t →
+      Common.QueryCostAtMost (simulateQ halfCalls oa) halfCost (2 * t) := by
   induction oa using OracleComp.inductionOn with
   | pure a => intro t _; trivial
   | query_bind s k ih =>
@@ -327,7 +323,7 @@ theorem queryCost_simulateQ_halfP {β : Type} (oa : OracleComp PSpec β) :
     rw [isTotalQueryBound_query_bind_iff] at h
     rw [simulateQ_bind, simulateQ_query]
     simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map]
-    have h1 : Common.QueryCostAtMost (halfP s) halfCost (1 + 1) :=
+    have h1 : Common.QueryCostAtMost (halfCalls s) halfCost (1 + 1) :=
       Common.QueryCostAtMost.bind (Common.isWeightBound_query halfCost (.inr (.fwd .u s)))
         fun m ↦ Common.isWeightBound_query halfCost (.inr (.fwd .v m))
     exact (h1.bind fun u ↦ ih u (t - 1) (h.2 u)).mono (by omega)
