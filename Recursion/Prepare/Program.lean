@@ -159,19 +159,19 @@ blocks and their sponge, the prepared output, and the bodies' own steps. -/
 @[expose] def preparationPrice (r : RawOutput) : ℕ :=
   let n := normOf r
   250 * sz r + 6000 + 2 * (blockStepPrice + 2) +
-    (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+    (41 * sz n.2.2.1 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 50) +
     ((jobsOf n).map jobStepPrice).sum +
-    (1856 * n.1.deferredClaim.cells.length +
-      (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
-    ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) +
-    (11 * (jobsOf n).length + 65) + 200
+    (2120 * n.1.deferredClaim.cells.length +
+      (24 * n.1.deferredClaim.cells.length + 168) / 136 * 6818 + limbCount n.2.2.2 + 33500) +
+    ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1) * (blockStepPrice + 2) +
+    (11 * (jobsOf n).length + 80) + 200
 
 /-- **The preparation's calls** on a raw output: one a block hashed, the key's two blocks, the
-blocks of the hashing's inputs (`jobCalls`) and at most `⌊(24·cells + 152)/136⌋ + 1` blocks of the
-root statement's preimage, `cells` its deferred cells. -/
+blocks of the hashing's inputs (`jobCalls`) and at most `⌊(24·cells + 168)/136⌋ + 1` blocks of the
+root statement's preimage with its node count, `cells` its deferred cells. -/
 @[expose] def preparationCalls (r : RawOutput) : ℕ :=
   let n := normOf r
-  2 + ((jobsOf n).map jobCalls).sum + ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1)
+  2 + ((jobsOf n).map jobCalls).sum + ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1)
 
 end
 

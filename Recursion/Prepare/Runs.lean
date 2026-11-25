@@ -53,11 +53,11 @@ theorem keyBlocks_length (seed : Digest) : ∀ b ∈ keyBlocks seed, b.length �
   · simp [length_digestBytes']
   · simp
 
-theorem length_rootBlocksOf (seed : Digest) (n : NodeStatement × Proof × List Bytes)
+theorem length_rootBlocksOf (seed : Digest) (n : NormOutput)
     (acc : List (Bytes × Digest)) :
-    (rootBlocksOf seed n acc).length ≤ (24 * n.1.deferredClaim.cells.length + 152) / 136 + 1 := by
+    (rootBlocksOf seed n acc).length ≤ (24 * n.1.deferredClaim.cells.length + 168) / 136 + 1 := by
   rw [rootBlocksOf, rootBlocks, length_toBlocks]
-  have := rootBytes_length seed n.1 acc
+  have := rootBytes_length' seed n.1 n.2.2.2 acc
   have := Nat.div_le_div_right (c := 136) this
   omega
 
@@ -163,7 +163,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   -- after the root statement's digest
   obtain ⟨pc, hpr, hpc⟩ : ∃ pc, RunsBody P (preparedOfC.costIdx + o)
       [encodeValue n, encodeValue st, encodeValue acc, encodeValue rs]
-      (encodeValue (preparedOf n st acc rs)) pc ∧ pc ≤ 11 * acc.length + 65 :=
+      (encodeValue (preparedOf n st acc rs)) pc ∧ pc ≤ 11 * acc.length + 80 :=
     ⟨_, holds_runs hP (preparedOfC.costSpec _ (by includes) n st acc rs) (by simp) (by simp),
       preparedOf_cost _ (by includes) n st acc rs⟩
   have hA : BodyContinues P callPrice f (afterRootIdx + o)
@@ -184,8 +184,8 @@ theorem start_continues (seed : Digest) (r : RawOutput)
     (Vector.replicate 25 0) (fun b hb ↦ length_of_mem_toBlocks _ b hb) hA
   obtain ⟨rb, hrb, hrbc⟩ : ∃ rb, RunsBody P (rootBlocksOfC.costIdx + o)
       [encodeValue seed, encodeValue n, encodeValue acc] (encodeValue (rootBlocksOf seed n acc)) rb ∧
-      rb ≤ 1856 * n.1.deferredClaim.cells.length +
-        (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351 :=
+      rb ≤ 2120 * n.1.deferredClaim.cells.length +
+        (24 * n.1.deferredClaim.cells.length + 168) / 136 * 6818 + limbCount n.2.2.2 + 33500 :=
     ⟨_, holds_runs hP (rootBlocksOfC.costSpec _ (by includes) seed n acc) (by simp) (by simp),
       rootBlocksOf_cost _ (by includes) seed n acc⟩
   have hB : BodyContinues P callPrice f (afterHashIdx + o)
@@ -208,7 +208,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
     (holds_toBlocks hP) (holds_digest hP) st (jobsOf n) [] hB
   obtain ⟨jc, hjb, hjc⟩ : ∃ jc, RunsBody P (jobsOfC.costIdx + o) [encodeValue n]
       (encodeValue (jobsOf n)) jc ∧
-      jc ≤ 41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35 :=
+      jc ≤ 41 * sz n.2.2.1 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 50 :=
     ⟨_, holds_runs hP (jobsOfC.costSpec _ (by includes) n) (by simp) (by simp),
       jobsOf_cost _ (by includes) n⟩
   have hC : BodyContinues P callPrice f (afterKeyIdx + o)
@@ -254,26 +254,26 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       rw [length_hashAcc]; simp
     have hkl : (keyBlocks seed).length = 2 := rfl
     have h1 : (rootBlocksOf seed n acc).length * (blockStepPrice + 2) ≤
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) :=
+        ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1) * (blockStepPrice + 2) :=
       Nat.mul_le_mul_right _ hrl
     have h2 : callPrice * (rootBlocksOf seed n acc).length ≤
-        callPrice * ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) :=
+        callPrice * ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1) :=
       Nat.mul_le_mul_left _ hrl
     simp only [List.length_cons, List.length_nil] at hLle hHle hKle
     rw [hkl] at hKle
     rw [hal] at hpc
     have hpp : preparationPrice r = 250 * sz r + 6000 + 2 * (blockStepPrice + 2) +
-        (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+        (41 * sz n.2.2.1 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 50) +
         ((jobsOf n).map jobStepPrice).sum +
-        (1856 * n.1.deferredClaim.cells.length +
-          (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) +
-        (11 * (jobsOf n).length + 65) + 200 := rfl
+        (2120 * n.1.deferredClaim.cells.length +
+          (24 * n.1.deferredClaim.cells.length + 168) / 136 * 6818 + limbCount n.2.2.2 + 33500) +
+        ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1) * (blockStepPrice + 2) +
+        (11 * (jobsOf n).length + 80) + 200 := rfl
     have hcalls : callPrice * preparationCalls r = callPrice * 2 +
         callPrice * ((jobsOf n).map jobCalls).sum +
-        callPrice * ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) := by
+        callPrice * ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1) := by
       show callPrice * (2 + ((jobsOf n).map jobCalls).sum +
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1)) = _
+        ((24 * n.1.deferredClaim.cells.length + 168) / 136 + 1)) = _
       ring
     rw [hpp, hcalls]
     omega
