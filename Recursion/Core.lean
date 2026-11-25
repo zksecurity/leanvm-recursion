@@ -52,5 +52,11 @@ theorem collision_of_not_answersInj {prog : LeanIsaProgram} {hash : Bytes → Op
   obtain ⟨hyL, hy⟩ := listedAnswers_eq_some.mp hy
   exact ⟨x, hxL, y, hyL, hne, v, hx, hy⟩
 
+/-- Injective answers the list explains are no collision among the listed inputs. -/
+theorem not_collision_of_answersInj {prog : LeanIsaProgram} {hash : Bytes → Option Digest}
+    {L : List Bytes} (h : AnswersInj (listedTable prog hash L)) : ¬ Collision prog hash L := by
+  rintro ⟨x, hxL, y, hyL, hne, v, hx, hy⟩
+  exact hne (h x y v (listedAnswers_eq_some.mpr ⟨hxL, hx⟩) (listedAnswers_eq_some.mpr ⟨hyL, hy⟩))
+
 end
 end Recursion

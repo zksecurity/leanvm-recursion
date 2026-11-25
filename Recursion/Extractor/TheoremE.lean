@@ -225,7 +225,7 @@ include hacc hr hsep hnoR in
 theorem step_last (hnoQ : ¬ QueryPassLast t.o (commits H)) :
     SupportedAt t t.o.mids.length (fun x ↦ (fun j ↦ t.o.last.2.residual.getD j 0) (bitsToNat x)) := by
   by_contra hns
-  refine hnoQ ⟨?_, residual_glued t hacc hr hsep hnoR⟩
+  refine hnoQ ⟨?_, residual_glued t hacc hr hsep (noBadOpened_of_noBad t hnoR)⟩
   intro hsup
   apply hns
   unfold SupportedAt
@@ -262,7 +262,7 @@ theorem step_mid {j : ℕ} (hj : j < t.o.mids.length) (hnoQ : ¬ QueryPassMid t.
       t.o.mids[j].1.1.target V := by
     by_contra hns
     exact hnoQ ⟨t.o.mids[j].1, t.o.mids[j].2, nx, by simp [hj], hnx,
-      lemmaS t hacc hr hsep hnoR hj hnx, V, hmem, hns, hclaim⟩
+      lemmaS t hacc hr hsep (noBadOpened_of_noBad t hnoR) hj hnx, V, hmem, hns, hclaim⟩
   obtain ⟨hκ, hsupj⟩ := hsm
   have hjoin : (fun y ↦ joinLanes nx.fold g (bitsToNat y)) = joinMsg hκ (decode (t.o.code (j + 1)) V) :=
     funext (joinLanes_bitsToNat hκ g _ hgV)

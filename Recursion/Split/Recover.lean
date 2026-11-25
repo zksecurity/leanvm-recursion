@@ -1,31 +1,31 @@
 /-
   Recursion.Split.Recover
 
-  A group escape off the flags is a hit of a trial: at one of the adversary's half queries, or at
-  one of the referee's calls after the IV's.
+  A group escape off the flags is a step of a trial: an alias at the forward `U` query of a
+  challenge's edge, or a hit at its forward completion.
 -/
 
 import Recursion.Split.IvExclusion
 import Recursion.Split.Run
+import Recursion.Split.ProbTrial
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 
 /-!
-# A group escape is a trial's hit
+# A group escape is a trial's step
 
 Fix a family of statements (`Stmts`) with group tests, a seeded verifier of one of them, a
-referee that hashes the IV's string and then runs a verifier, and a family of readings of the main
-log. Let the adversary's log be consistent with the tables and the main log have no flag. A group
-of the listed history that leaves the statement's doom is a group of leanVM's random-oracle reading
-of the derived log: the derived log has no failure (`noFail_derivedLog`), answers the hash as the
-list explains (an assumption of `recover`, `lookH_derivedLog_main` for the reading of a hashing)
-and runs the listed verifier (`xverifyM_derived`). leanVM's escape inequality (`final_escape`)
-gives a record of term at least one; a group without squeezes escapes with probability one, which
-the test's sparsity excludes for `δ < 1`. The record is the decoder's reading of an input at its
-completion (`mem_kinds_derivedLog`), and that reading is the one at the input's first forward `U`
-query (`stepF_issue`), the trial's record. Its group hits on the tables within `groupStates`
-states (`termF_of_term`). The input is not a block input of the IV's string (`ivCall_term_zero`),
-and its query is one of the adversary's, or the `U` query of a referee call after the IV's.
-Hence `recover`.
+referee that runs the verifier, and a family of readings of the main log. Let the adversary's log
+be consistent with the tables and the main log have no flag. A group of the listed history that
+leaves the statement's doom is a group of leanVM's random-oracle reading of the derived log: the
+derived log has no failure (`noFail_derivedLog`), answers the hash as the list explains (an
+assumption of `recover`, `lookH_derivedLog_main` for the reading of a hashing) and runs the listed
+verifier (`xverifyM_derived`). leanVM's escape inequality (`final_escape`) gives a record of term
+at least one; a group without squeezes escapes with probability one, which the test's sparsity
+excludes for `δ < 1`. The record is the decoder's reading of an input at its completion
+(`mem_kinds_derivedLog`), and that reading is the one at the input's first forward `U` query
+(`stepF_issue`). Its group hits on the tables within `groupStates` states (`termF_of_term`). At the
+`U` query the answer lies in the known domain of `V` after the view of the record's keys (an alias,
+`AliasStep`), or not, and then the forward completion is a trial (`TrialC`). Hence `recover`.
 -/
 
 namespace Recursion.Split
@@ -156,41 +156,47 @@ theorem length_flatMap_callHalves (T : Tables) (l : List KeccakState) :
 /-! ## The inclusion -/
 
 /-- **A group of a listed history that leaves a statement's doom, off the flags, is a trial's
-hit**: at one of the adversary's half queries, not at a block input of the IV's string, or at the
-`U` query of one of the referee's calls after the IV's.
+step**: an alias at the forward `U` query of a challenge's edge, or a trial at its forward
+completion; in the adversary's log, with records read with the cut at the query, or in the
+referee's, with the cut at the adversary's log.
 
 The statements are those of a family `S`, the doom the family's tests; the verifier `V` is the
-one of a public input `i`; the referee `r` hashes the IV's string `s₀` (its first calls) and then
-makes at most `verifierQueries` more calls, among them the listed run's, and its verifier follows
-the duplex discipline; the main log is read by `rdc ℓA.length`, a reading of a family that reads
-`s₀`, and only `s₀`, at `S.iv`, whose readings agree below their cuts, and whose derived log
-answers the hash as the list explains. -/
+one of a public input `i`; the referee `r` makes, among its calls, the listed run's, and its
+verifier follows the duplex discipline; the main log holds the half queries of the calls of the
+IV's string `s₀` and is read by `rdc ℓA.length`, a reading of a family that reads `s₀`, and only
+`s₀`, at `S.iv`, whose readings agree below their cuts, and whose derived log answers the hash as
+the list explains. The steps' records are `recA` in the adversary's log and `recR` in the
+referee's, which at a new forward `U` query whose input is not a block input of `s₀` are the
+decoder's with the cut at the query and at the adversary's log. -/
 theorem recover (S : Stmts) {w : ℕ} {δ : ℝ≥0∞} (G : (i : S.In) → GroupTest (S.program i) w δ)
-    (hδ : δ < 1) {T : Tables} {ℓA : SplitLog} (hcA : Consistent T ℓA) {Q : ℕ}
-    (hQ : ℓA.length ≤ Q) (V : SeededVerifier) (i : S.In)
-    (hVs : V.seed = S.seeds.seed (S.stmt i)) (hVp : V.program = S.program i)
+    (hδ : δ < 1) {T : Tables} {ℓA : SplitLog} (hcA : Consistent T ℓA) (V : SeededVerifier)
+    (i : S.In) (hVs : V.seed = S.seeds.seed (S.stmt i)) (hVp : V.program = S.program i)
     {hash : Bytes → Option Digest} {L : List Bytes} {π : Proof}
     (hacc : Accepted V hash (splitPerm T) π) {h h_e : List Ev}
     (hle : h_e <+: listedHistory V hash (splitPerm T) L π) (hbd : Boundary h)
     (hge : GroupEnd (S.program i) h h_e) (hDh : (G i).D T h) (hnDhe : ¬ (G i).D T h_e)
-    (r : OracleComp PSpec Unit) (s₀ : Bytes) (rest : List KeccakState)
-    (hcalls : refereeCalls T r =
-      absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ ++ rest)
-    (hrest : rest.length ≤ verifierQueries)
+    (r : OracleComp PSpec Unit)
     (hsub : ∀ x ∈ listedCalls V hash L π T, x ∈ refereeCalls T r)
-    (hdup : DuplexVm (verifierComp V.seed V.program π) [])
+    (hdup : DuplexVm (verifierComp V.seed V.program π) []) (s₀ : Bytes)
+    (hiv : ∀ y ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
+      (.fwd .u y, T.1 y) ∈ mainLog T r ℓA ∧ (.fwd .v (T.1 y), T.perm y) ∈ mainLog T r ℓA)
     (rdc : ℕ → Reading)
     (hrdc : ∀ c c' j m, j < c → j < c' → (rdc c).read j m = (rdc c').read j m)
     (hrdiv : ∀ c j m, (rdc c).read j m = some S.iv → m = s₀)
     (hrds : ∀ c j, (rdc c).read j s₀ = some S.iv)
     (hf : ¬ Flags (rdc ℓA.length).named (mainLog T r ℓA))
-    (hlook : lookH (derivedLog (rdc ℓA.length) (mainLog T r ℓA)) = listedTable V.prog hash L) :
-    (∃ s < Q, ∃ x a, ℓA[s]? = some (.fwd .u x, a) ∧
-        x ∉ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ ∧
-        TrialAt (anyTest S G) T (recAt S.seeds S.P (rdc s)) ℓA s) ∨
-      ∃ c, s₀.length / rate + 1 ≤ c ∧ c < s₀.length / rate + 1 + verifierQueries ∧
-        TrialAt (anyTest S G) T (recAt S.seeds S.P (rdc ℓA.length)) (mainLog T r ℓA)
-          (ℓA.length + 2 * c) := by
+    (hlook : lookH (derivedLog (rdc ℓA.length) (mainLog T r ℓA)) = listedTable V.prog hash L)
+    (recA : SplitLog → KeccakState → Compile.Rom.Shape)
+    (recR : SplitLog → KeccakState → Compile.Rom.Shape)
+    (hrecA : ∀ j x, j < ℓA.length → ℓA[j]? = some (.fwd .u x, T.1 x) →
+      x ∉ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ →
+      recA (ℓA.take j) x = recAt S.seeds S.P (rdc j) (ℓA.take j) x)
+    (hrecR : ∀ j x, (mainLog T r ℓA)[j]? = some (.fwd .u x, T.1 x) →
+      x ∉ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ →
+      recR ((mainLog T r ℓA).take j) x =
+        recAt S.seeds S.P (rdc ℓA.length) ((mainLog T r ℓA).take j) x) :
+    StepEv (TrialSteps (anyTest S G) recA) T 0 ℓA ∨
+      StepEv (TrialSteps (anyTest S G) recR) T ℓA.length (mainLog T r ℓA) := by
   obtain ⟨hhe, hnb, pe, hae, hme⟩ := hge
   set Lm := mainLog T r ℓA with hL
   have hc := consistent_mainLog hcA r
@@ -275,70 +281,70 @@ theorem recover (S : Stmts) {w : ℕ} {δ : ℝ≥0∞} (G : (i : S.In) → Grou
     obtain ⟨c, hc', hxc⟩ := List.mem_iff_getElem.mp hx
     have hc'' : c < s₀.length / rate + 1 := by rwa [absorbCalls_length] at hc'
     refine ivCall_term_zero S.seeds S.P rd hc hf s₀ S.iv (hrdiv _) (hrds _) (anyTestD_root S G T)
-      (fun y hy ↦ halves_mem_mainLog T r ℓA (by rw [hcalls]; exact List.mem_append_left _ hy))
-      (c := c) hc'' hk'.le (ℓ' := Dd) (u := T.perm x) ?_
+      hiv (c := c) hc'' hk'.le (ℓ' := Dd) (u := T.perm x) ?_
     rw [hxc]
     exact hterm
-  by_cases hiA : i' < ℓA.length
-  · -- one of the adversary's queries
-    left
-    have hLi : Lm.take i' = ℓA.take i' := by
-      rw [hL, mainLog, List.take_append_of_le_length hiA.le]
-    have hget : ℓA[i']? = some (.fwd .u x, T.1 x) := by
-      have : Lm[i']? = some (.fwd .u x, T.1 x) := by
-        rw [List.getElem?_eq_getElem (lt_trans hik' hk'), hei]
-      rwa [hL, mainLog, List.getElem?_append_left hiA] at this
-    refine ⟨i', by omega, x, T.1 x, hget, hnotiv, x, T.1 x, hget, ?_, ?_⟩
-    · show x ∉ uDom (ℓA.take i')
-      rw [← hLi]; exact hni
-    · have hrec : recAt S.seeds S.P (rdc i') (ℓA.take i') x =
-          recAt S.seeds S.P rd (Lm.take i') x := by
-        unfold recAt
-        rw [hLi, derivedLog_cut rdc hrdc (ℓA.take i') (cut := i') (cut' := ℓA.length)
-          (by simp) (by simp)]
-      rw [hrec]; exact hhit
-  · -- the `U` query of a referee call
-    right
-    obtain ⟨calls, hcalls'⟩ : ∃ l, refereeCalls T r = l := ⟨_, rfl⟩
-    have hRL : refereeLog T r = calls.flatMap (callHalves T) := by
-      rw [refereeLog, hcalls']
-    have hilt : i' < Lm.length := lt_trans hik' hk'
-    have hLlen : Lm.length = ℓA.length + 2 * calls.length := by
-      rw [hL, mainLog, List.length_append, hRL, length_flatMap_callHalves]
-    obtain ⟨c, hj | hj⟩ := Nat.even_or_odd' (i' - ℓA.length)
-    · have hcl : c < calls.length := by omega
-      have hiq : i' = ℓA.length + 2 * c := by omega
-      have hget : Lm[i']? = some (.fwd .u calls[c], T.1 calls[c]) := by
-        rw [hL, mainLog, List.getElem?_append_right (by omega), hRL, hj]
-        exact (getElem?_flatMap_callHalves T calls c hcl).1
-      have hx : x = calls[c] := by
-        rw [List.getElem?_eq_getElem hilt, hei] at hget
-        simp only [Option.some.injEq, Prod.mk.injEq, HalfQuery.fwd.injEq, true_and] at hget
-        exact hget.1
-      have habs : (absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀).length =
-          s₀.length / rate + 1 := absorbCalls_length _ _ _ _
-      have hcallslen : calls.length ≤ s₀.length / rate + 1 + verifierQueries := by
-        rw [← hcalls', hcalls, List.length_append, habs]
-        omega
-      refine ⟨c, ?_, by omega, x, T.1 x, ?_, by rw [← hiq]; exact hni, by rw [← hiq]; exact hhit⟩
-      · by_contra hcc
-        rw [not_le] at hcc
-        apply hnotiv
-        have hxc : x = (absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0)
-            s₀)[c]'(by rw [habs]; exact hcc) := by
-          rw [hx]
-          have := hcalls
-          rw [hcalls'] at this
-          rw [List.getElem_of_eq this hcl, List.getElem_append_left]
-        rw [hxc]
-        exact List.getElem_mem _
-      · rw [← hiq, hget, hx]
-    · exfalso
-      have hcl : c < calls.length := by omega
-      have hget : Lm[i']? = some (.fwd .v (T.1 calls[c]), T.perm calls[c]) := by
-        rw [hL, mainLog, List.getElem?_append_right (by omega), hRL, hj]
-        exact (getElem?_flatMap_callHalves T calls c hcl).2
-      rw [List.getElem?_eq_getElem hilt, hei] at hget
-      simp at hget
+  -- the record at the issue, with any cut from the issue on below the adversary's log
+  have hilt : i' < Lm.length := lt_trans hik' hk'
+  have hrec : ∀ c, i' ≤ c → i' ≤ ℓA.length →
+      recAt S.seeds S.P (rdc c) (Lm.take i') x = recAt S.seeds S.P rd (Lm.take i') x :=
+    fun c h1 h2 ↦ by
+      unfold recAt
+      rw [derivedLog_cut rdc hrdc (Lm.take i') (cut := c) (cut' := ℓA.length)
+        (by simp only [List.length_take]; omega) (by simp only [List.length_take]; omega)]
+  set κ₀ := recAt S.seeds S.P rd (Lm.take i') x with hκ₀
+  set K := recKeys (anyTest S G) κ₀
+  have hLi : ∀ j, j ≤ ℓA.length → Lm.take j = ℓA.take j := fun j hj ↦ by
+    rw [hL, mainLog, List.take_append_of_le_length hj]
+  have hgetA : ∀ j (hj : j < ℓA.length), Lm[j]? = ℓA[j]? := fun j hj ↦ by
+    rw [hL, mainLog, List.getElem?_append_left hj]
+  have hgi : Lm[i']? = some (.fwd .u x, T.1 x) := by
+    rw [List.getElem?_eq_getElem hilt, hei]
+  have hgk : Lm[k']? = some (.fwd .v (T.1 x), T.perm x) := by
+    rw [List.getElem?_eq_getElem hk', hek']
+  have hrA : i' < ℓA.length → recA (ℓA.take i') x = κ₀ := fun hiA ↦ by
+    rw [hrecA i' x hiA (by rw [← hgetA i' hiA]; exact hgi) hnotiv, ← hLi i' hiA.le,
+      hrec i' le_rfl hiA.le]
+  have hrR : recR (Lm.take i') x = κ₀ := hrecR i' x hgi hnotiv
+  by_cases hal : T.1 x ∈ vDom (Lm.take i' ++ viewOf K T)
+  · -- an alias at the issue
+    by_cases hiA : i' < ℓA.length
+    · left
+      refine ⟨i', _, Nat.zero_le _, (hgetA i' hiA).symm.trans hgi, Or.inl ⟨x, rfl, ?_, ?_⟩⟩
+      · show x ∉ uDom (ℓA.take i')
+        rw [← hLi i' hiA.le]; exact hni
+      · rw [hrA hiA, ← hLi i' hiA.le]
+        exact hal
+    · right
+      refine ⟨i', _, by omega, hgi, Or.inl ⟨x, rfl, hni, ?_⟩⟩
+      rw [hrR]
+      exact hal
+  · -- a trial at the completion
+    have hm : T.1 x ∉ vDom (viewOf K T) := fun h ↦ hal (by
+      rw [vDom_append_log]; exact List.mem_append_right _ h)
+    by_cases hkA : k' < ℓA.length
+    · left
+      have hiA : i' < ℓA.length := lt_trans hik' hkA
+      refine ⟨k', _, Nat.zero_le _, (hgetA k' hkA).symm.trans hgk,
+        Or.inr ⟨T.1 x, rfl, ?_, i', x, ?_, ?_, ?_, ?_⟩⟩
+      · show T.1 x ∉ vDom (ℓA.take k')
+        rw [← hLi k' hkA.le]; exact hnk'
+      · rw [List.getElem?_take_of_lt hik', ← hgetA i' hiA]; exact hgi
+      · show x ∉ uDom ((ℓA.take k').take i')
+        rw [List.take_take, Nat.min_eq_left hik'.le, ← hLi i' hiA.le]; exact hni
+      · rw [List.take_take, Nat.min_eq_left hik'.le, hrA hiA]
+        exact hm
+      · rw [List.take_take, Nat.min_eq_left hik'.le, hrA hiA]
+        exact hhit
+    · right
+      have hrR' : recR ((Lm.take k').take i') x = κ₀ := by
+        rw [List.take_take, Nat.min_eq_left hik'.le]
+        exact hrR
+      refine ⟨k', _, by omega, hgk, Or.inr ⟨T.1 x, rfl, hnk', i', x, ?_, ?_, ?_, ?_⟩⟩
+      · rw [List.getElem?_take_of_lt hik']; exact hgi
+      · show x ∉ uDom ((Lm.take k').take i')
+        rw [List.take_take, Nat.min_eq_left hik'.le]; exact hni
+      · rw [hrR']; exact hm
+      · rw [hrR']; exact hhit
 
 end Recursion.Split

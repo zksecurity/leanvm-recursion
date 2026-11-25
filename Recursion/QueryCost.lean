@@ -76,6 +76,17 @@ theorem queryCostAtMost {oa : OracleComp spec α} {w : ι → ℕ} {f : α → �
     rw [Common.isWeightBound_query_bind_iff]
     exact ⟨h.1, fun u ↦ ih u (h.2 u)⟩
 
+/-- **A constant added to the last charge**, and to the budget. -/
+theorem add_final {oa : OracleComp spec α} {w : ι → ℕ} {f : α → ℕ} {Q : ℕ}
+    (h : QueryCostThenAtMost oa w f Q) (c : ℕ) :
+    QueryCostThenAtMost oa w (fun a ↦ f a + c) (Q + c) := by
+  induction oa using OracleComp.inductionOn generalizing Q with
+  | pure a => exact Nat.add_le_add_right h c
+  | query_bind t k ih =>
+    rw [queryCostThen_query_bind_iff] at h ⊢
+    exact ⟨h.1.trans (Nat.le_add_right _ _),
+      fun u ↦ (ih u (h.2 u)).mono (by have := h.1; omega)⟩
+
 /-- **Two bounds make one**: queries of weight at most `Q` and a last charge of at most `R`. -/
 theorem of_queryCostAtMost {oa : OracleComp spec α} {w : ι → ℕ} {f : α → ℕ} {Q R : ℕ}
     (h : Common.QueryCostAtMost oa w Q) (hf : ∀ a, f a ≤ R) :

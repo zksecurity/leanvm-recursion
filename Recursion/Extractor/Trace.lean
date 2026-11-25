@@ -185,6 +185,9 @@ structure Trace (H : List Ev) where
     (levelQs o.mids o.last k).length ≤ lv.queries
   commitsGE : ∀ k ≤ o.mids.length, commits (H.take (T.e k)) = commits (H.take (T.g k))
   shape0 : ∃ W₀, commits (H.take a0) = [((o.code 0).κ + (o.code 0).R, 2 ^ laneBits, W₀)]
+  /-- The announced sizes, before the stack's root, are the opening's layout and rate. -/
+  ann : ∃ la, la.length < a0 ∧ la <+: H ∧
+    (readAnnouncedSizes (bytecodeWords V.prog)).after la = some (.ret (o.layout, o.rate))
 
 /-! ## Every accepted history has a trace -/
 
@@ -331,7 +334,9 @@ theorem trace_of_accepts {H : List Ev}
       dsimp only
       rw [htake, htake]
       simp only [Compile.commits_append, hT.commitsGE k hk]
-    shape0 := ?shape0 }⟩
+    shape0 := ?shape0
+    ann := ⟨la, by simp, by rw [hH]; exact (List.prefix_append _ _).trans (List.prefix_append _ _),
+      hla⟩ }⟩
   case shape0 =>
     rw [hc₀] at hc
     obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj hc)

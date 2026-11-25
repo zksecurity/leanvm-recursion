@@ -34,13 +34,14 @@ This file fixes what they share, for any verifier and hashing that leanVM's deco
   `x` absorbs (`Reading.named`), the first four lanes of `x`, the roots its slots encode, and the
   root straddling the permutation before it. A new answer is compared with at most `2|ℓ| + 1`
   capacities and `8|ℓ| + 1` digests (`length_capSet_le`, `length_digSet_le`).
-* **The referee** (`refereeP`): the digest of `s₀` over `V ∘ U`, then a verifier with the hash
-  answered by the adversary's listed evaluations (`dictOf`), every permutation a query; its calls
+* **The referee** (`refereeP`): the digest of `s₀` over `V ∘ U`, then verifiers, one for each
+  proof, with the hash answered by the adversary's listed evaluations (`dictOf`), every permutation
+  a query; its calls
   (`refereeCalls`), each a forward `U` query then a forward `V` query (`refereeLog`), follow the
   adversary's log in the **main log** (`mainLog`).
-* **The trials** (`TrialAt`): at a new forward `U` query at `x`, a record read off the log before
+* **The trials' hits** (`HitT`): at a forward `U` query at `x`, a record read off the log before
   the query, as leanVM's decoder gives `x` on the derived log (`recAt`), and the group it starts,
-  followed on the tables with at most `g` states (`termF`), leaving the test's doom (`HitT`).
+  followed on the tables with at most `g` states (`termF`), leaving the test's doom.
 -/
 
 namespace Recursion.Split
@@ -363,14 +364,20 @@ def dictOf (iv : Bytes) (enc : Digest → Bytes → Bytes) (d : Digest) (ℓA : 
   fun x ↦ if x = iv then some d else
     lookupEvaluation (keccakEvaluationsOfTranscript (projectLog ℓA)) (enc d x)
 
-/-- **The referee**: the digest `d` of `s₀` over the permutation, then the verifier `V d` with the
-hash `H d`, every permutation a query. -/
-def refereeP (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
-    (V : Digest → Seed × VerifierProgram Bool) (π : Proof) : OracleComp PSpec Unit := do
-  let d ← keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s) s₀
-  let _ ← (Rom.verify (m := OptionT (OracleComp PSpec)) (fun x ↦ OptionT.mk (pure (H d x)))
-    (fun s ↦ OptionT.lift (query (spec := PSpec) s)) (V d).1 (V d).2 π).run
+/-- **One verification of the referee**: the seeded verifier `v.1` with program `v.2.1` on the
+proof `v.2.2`, with the hash `H`, every permutation a query. -/
+def refereeRun (H : Bytes → Option Digest) (v : Seed × VerifierProgram Bool × Proof) :
+    OracleComp PSpec Unit := do
+  let _ ← (Rom.verify (m := OptionT (OracleComp PSpec)) (fun x ↦ OptionT.mk (pure (H x)))
+    (fun s ↦ OptionT.lift (query (spec := PSpec) s)) v.1 v.2.1 v.2.2).run
   pure ()
+
+/-- **The referee**: the digest `d` of `s₀` over the permutation, then the verifications `Vs d`
+in turn, each with the hash `H d`, every permutation a query. -/
+def refereeP (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
+    (Vs : Digest → List (Seed × VerifierProgram Bool × Proof)) : OracleComp PSpec Unit := do
+  let d ← keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s) s₀
+  (Vs d).foldr (fun v r ↦ refereeRun (H d) v >>= fun _ ↦ r) (pure ())
 
 /-- The permutation answered by the tables, every input recorded. -/
 def recordP (T : Tables) : QueryImpl PSpec (StateM (List KeccakState)) := fun s ↦
@@ -459,13 +466,6 @@ tables within `groupStates` states. -/
 def HitT {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T : Tables) (κ : Compile.Rom.Shape)
     (x : KeccakState) : Prop :=
   1 ≤ termF (G.D T) T.perm groupStates (κ, T.perm x)
-
-/-- **A trial at position `p`** of the log: a new forward `U` query at `x`, whose record
-`rec (ℓ.take p) x`, read off the log before it, starts a group that hits. -/
-def TrialAt {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T : Tables)
-    (rec : SplitLog → KeccakState → Compile.Rom.Shape) (ℓ : SplitLog) (p : ℕ) : Prop :=
-  ∃ x a, ℓ[p]? = some (.fwd .u x, a) ∧ IsNew (ℓ.take p) (.fwd .u x) ∧
-    HitT G T (rec (ℓ.take p) x) x
 
 end
 end Recursion.Split

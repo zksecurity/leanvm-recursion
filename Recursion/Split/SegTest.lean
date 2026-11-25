@@ -27,8 +27,8 @@ theorem guestHalvesSplitEscape (A : SplitAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A halfCost Q) :
     Pr{let r ← splitExperiment A}[SplitEscape Guest.guestProgram r.2.1.1
         (Seg.leanVmSplitTest Guest.guestProgram r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
-      min 1 ((Q + 12674 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 + eOrd (Q + 1012244) +
-        (Q + 12674 : ℕ) * eCouple 12675 (Q + 137439991068)) :=
+      min 1 (eOrd (Q + 1012244) + (Q + 1012244 : ℕ) * aDisc (Q + 137439965716) +
+        (Q + 1012244 : ℕ) * ((2 : ℝ≥0∞)⁻¹ ^ 128 + eCouple 12675 (Q + 137439991068)) / 2) :=
   guestSplitGroupEscape (Seg.leanVmSplitTest Guest.guestProgram) A Q hA
 
 end Recursion.Split

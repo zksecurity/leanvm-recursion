@@ -186,7 +186,7 @@ theorem lemmaL_mid (hacc : V.program.after H = some (.ret true))
         (decode (t.o.code (j + 1)) V) =
       (glueMid t.o.layout.stackLog j t.o.mids[j].1 t.o.mids[j].2.z t.o.mids[j].2.y t.o.mids[j].2.hy
         t.o.mids[j].2.qs t.o.mids[j].2.lam t.o.mids[j].2.rows []).target := by
-  have hfront := length_commits_front t hacc hr hsep hnoR
+  have hfront := length_commits_front t hacc hr hsep (noBadOpened_of_noBad t hnoR)
   obtain ⟨Fz, TDo, TDk⟩ := traceDoom_common t hfront
   obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[j]? = some lv :=
     ⟨_, List.getElem?_eq_getElem (by have := t.hlen; omega)⟩
@@ -200,7 +200,7 @@ theorem lemmaL_mid (hacc : V.program.after H = some (.ret true))
     have := t.ordB 0 (Nat.zero_le _)
     omega
   -- `ρ°` at the end of level `j`'s query group.
-  have hDo := ((lemmaO t hacc hr hsep hnoR).2 j hj).2
+  have hDo := ((lemmaO t hacc hr hsep (noBadOpened_of_noBad t hnoR)).2 j hj).2
   have heo := TDo.e j hj lv nx hlv hnx
   rw [readKeep_take] at heo
   obtain ⟨hFz, ⟨hquad, hmid, hzlen, -⟩, -⟩ := heo.1 hDo
@@ -226,7 +226,7 @@ theorem lemmaL_mid (hacc : V.program.after H = some (.ret true))
       have := t.ordB (j + 1) hkk'
       omega
     have hnote : ¬ Dm V (readKeep (keepAt t (j + 1) ρ) (H.take (t.T.e j))) := fun hDe ↦
-      hnotb (doom_forward hacc hnoR _ (by omega) hreach (a := t.T.e j) (b := t.T.b (j + 1)) hej.le le_rfl
+      hnotb (doom_forward hacc _ (noBadIn_of_noBad hnoR) (by omega) hreach (a := t.T.e j) (b := t.T.b (j + 1)) hej.le le_rfl
         (stop_e t hj.le) (stop_b t (by omega)) (t.queryFree fun k hk ↦ ?_) hDe)
     swap
     · rcases Nat.lt_or_ge k (j + 1) with hki | hki
@@ -326,7 +326,7 @@ theorem lemmaL_zero (hacc : V.program.after H = some (.ret true))
       have := t.g_le_g (Nat.zero_le kk') hkk'
       omega
     have hnota : ¬ Dm V (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hDa ↦
-      hnotb (doom_forward hacc hnoR _ (by omega) hreach (a := t.a0) (b := t.T.b 0) ha0.le le_rfl
+      hnotb (doom_forward hacc _ (noBadIn_of_noBad hnoR) (by omega) hreach (a := t.a0) (b := t.T.b 0) ha0.le le_rfl
         (stop_a0 t) (stop_b t (Nat.zero_le _))
         (t.queryFree fun k hk ↦ .inl (by have := t.g_le_g (Nat.zero_le k) hk; omega)) hDa)
     have hpost : ¬ RootPost V.prog V.rel (t.o.layout, t.o.rate)

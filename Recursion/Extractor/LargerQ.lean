@@ -197,12 +197,12 @@ theorem openingRun_nil : openingRun V [] = none := by
   obtain ⟨_, h2, -⟩ := bind_eq_ret_iff h1
   exact readScalars_ne_ret (by simp) _ h2
 
-/-- **The shapes of the commitments**, without a bad group: commitment `k` has the height of level
-`k`'s code. -/
+/-- **The shapes of the commitments**, without a bad group witnessed by a reading that keeps the
+opened columns of the stack's word: commitment `k` has the height of level `k`'s code. -/
 theorem commit_shape {H : List Ev} (t : Trace V H)
     (hacc : V.program.after H = some (.ret true))
     (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad V H) {k : ℕ} (hk : k ≤ t.o.mids.length) :
+    (hnoR : NoBadOpened V t) {k : ℕ} (hk : k ≤ t.o.mids.length) :
     ∃ wd W, (commits H)[k]? = some ((t.o.code k).κ + (t.o.code k).R, wd, W) := by
   obtain ⟨Fz, TDo, -⟩ := traceDoom_common t (length_commits_front t hacc hr hsep hnoR)
   have hD := (lemmaO t hacc hr hsep hnoR).1 k hk
@@ -274,9 +274,17 @@ theorem listed_of_readsFewer {h h' : List Ev} (hfew : ReadsFewer h h')
     rw [mem_listedO hc', wordOf_eq_of_some hc, wordOf_eq_of_some hc', ← heq]
     exact ⟨hv, rfl⟩
 
-/-- **Q over a complete word on a larger list is Q or R there.** -/
-theorem queryPassOnLargerList : QueryPassOnLargerList V := by
-  intro hash perm L L' π i hL hcol hl hQ hW
+/-- **Q over a complete word on a larger list is Q there**, unless a group of the larger list's
+history has bad challenges witnessed by a reading that keeps the opened columns of the stack's
+word; and the opening's values are the same. -/
+theorem queryPass_larger {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
+    {L L' : List Bytes} {π : Proof} {i : ℕ} (hL : L ⊆ L') (hcol : ¬ Collision V.prog hash L')
+    (hl : Accepted V (listedTable V.prog hash L) perm π) (hQ : QueryPassAt V hash perm L π i)
+    (hW : WordComplete V hash perm L π i) :
+    openingRun V (listedHistory V hash perm L' π) =
+        openingRun V (listedHistory V hash perm L π) ∧
+      (QueryPassAt V hash perm L' π i ∨
+        ∃ t : Trace V (listedHistory V hash perm L' π), ¬ NoBadOpened V t) := by
   have hinj' := answersInj_of_not_collision hcol
   have hl' := Recursion.Rom.accepted_mono (listedTable_mono V.prog hL) (fun _ _ h ↦ h) hl
   obtain ⟨hacc, o, ho, hcase⟩ := hQ
@@ -285,15 +293,15 @@ theorem queryPassOnLargerList : QueryPassOnLargerList V := by
   have hfew := (listedHistory_readsFewer V hL hinj' π).resolve_left hne
   have hO := (openingRun_sameH V (sameH_of_readsFewer hfew)).symm
   refine ⟨hO, ?_⟩
-  by_cases hbad : BadGroup V hash perm L' π
-  · exact .inr hbad
-  left
-  have hnoR : NoBad V (listedHistory V hash perm L' π) := fun h ↦ hbad ⟨hacc, h⟩
   have hafter' : V.program.after (listedHistory V hash perm L' π) =
       some (.ret true) := (after_extractedHistory _ _ hl').1
   have hr' := reachable_listedHistory V (perm := perm) hinj' π
   have hps := partShaped_of_reachable hr'
   obtain ⟨t⟩ := trace_of_accepts V hafter'
+  by_cases hnoR : NoBadOpened V t
+  swap
+  · exact .inr ⟨t, hnoR⟩
+  left
   have hto : t.o = o := Option.some.inj (t.ho.symm.trans (hO.trans ho))
   subst hto
   obtain ⟨ht, w, hhw, hweq⟩ := wordOf_eq_of_complete V hl hfew hr' hW
@@ -338,6 +346,15 @@ theorem queryPassOnLargerList : QueryPassOnLargerList V := by
     refine .inr ⟨rfl, ?_, hclaim⟩
     rw [← hlis, ← hfold]
     exact hns
+
+/-- **Q over a complete word on a larger list is Q or R there.** -/
+theorem queryPassOnLargerList : QueryPassOnLargerList V := by
+  intro hash perm L L' π i hL hcol hl hQ hW
+  obtain ⟨hO, h | ⟨t, hnot⟩⟩ := queryPass_larger V hL hcol hl hQ hW
+  · exact ⟨hO, .inl h⟩
+  · refine ⟨hO, .inr ⟨hQ.1, ?_⟩⟩
+    by_contra hno
+    exact hnot (noBadOpened_of_noBad t hno)
 
 end
 end Recursion

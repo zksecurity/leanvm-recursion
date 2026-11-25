@@ -13,7 +13,8 @@ public import Recursion.Extractor.LemmaO
 # Lemmas C and S, and the residual
 
 Let the verifier accept along a reachable history `H` with a trace `t`, the thresholds separate,
-and no group of `H` have bad challenges (`NoBad`).
+and no group of `H` have bad challenges witnessed by a reading that keeps the opened columns of the
+stack's word (`NoBadOpened`).
 
 **The front.** Before the batching challenge `H` has one commitment, the stack's
 (`length_commits_front`): the reading of the opened columns is doomed at the end of level `0`'s fold
@@ -88,12 +89,12 @@ variable {V : SeededVerifier} [V.Facts] {H : List Ev} (t : Trace V H)
 /-- **Before the batching challenge the history has one commitment.** -/
 theorem length_commits_front (hacc : V.program.after H = some (.ret true))
     (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad V H) : (commits (H.take t.fr)).length ≤ 1 := by
+    (hnoR : NoBadOpened V t) : (commits (H.take t.fr)).length ≤ 1 := by
   have hreach := reachable_keepOpened t hr H.length
   have hb0 := t.ordB 0 (Nat.zero_le _)
   have h1 := t.a0_lt_b (Nat.zero_le t.o.mids.length)
   have hA0 := doomA_keep t hr hsep (keepOpened V t) rfl (N := H.length) (by omega)
-  have hDb := doom_forward hacc hnoR (keepOpened V t) le_rfl hreach
+  have hDb := doom_forward hacc (keepOpened V t) (hnoR _ _ rfl) le_rfl hreach
     (a := t.a0) (b := t.T.b 0) (by omega) (by omega) (stop_a0 t) (stop_b t (Nat.zero_le _))
     (t.queryFree fun k hk ↦ .inl (by have := t.g_le_g (Nat.zero_le k) hk; omega)) hA0
   obtain ⟨Fz, hFz⟩ := t.doom ((readKeep (keepOpened V t) H).take t.fr)
@@ -142,7 +143,7 @@ theorem keepOpened_partShaped (hr : V.program.Reachable H) {N i ht wd : ℕ} {W 
 its listed columns have distinct values at the out-of-domain point. -/
 theorem lemmaS (hacc : V.program.after H = some (.ret true))
     (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad V H) {j : ℕ} (hj : j < t.o.mids.length) {nx : Whir.Level}
+    (hnoR : NoBadOpened V t) {j : ℕ} (hj : j < t.o.mids.length) {nx : Whir.Level}
     (hnx : t.o.levels[j + 1]? = some nx) :
     OodSep (t.o.code (j + 1)) (listedO (j + 1) (commits H) (t.o.code (j + 1)).n)
       (rowsOf nx.fold (laneO (j + 1) (commits H) (t.o.code (j + 1)).n)) t.o.mids[j].2.z := by
@@ -189,7 +190,7 @@ theorem lemmaS (hacc : V.program.after H = some (.ret true))
   have hms := TDs.m j hj lv nx hlv hnx
   rw [take_ext keepσ (by omega) (by omega)] at hms
   have hDm : Dm V (readKeep keepσ (H.take (t.T.m j))) := hms.2 ⟨hFz, hmidσ⟩
-  have hDoz := doom_forward hacc hnoR keepσ hNH hreach (a := t.T.m j) (b := t.T.oz j) hmj.2.1
+  have hDoz := doom_forward hacc keepσ (hnoR _ _ (hkeq 0 (by omega))) hNH hreach (a := t.T.m j) (b := t.T.oz j) hmj.2.1
     le_rfl (stop_m t hj) (stop_oz t hj) (t.queryFree fun k hk ↦ ?_) hDm
   swap
   · rcases Nat.lt_or_ge k j with hkj | hkj
@@ -216,7 +217,7 @@ theorem lemmaS (hacc : V.program.after H = some (.ret true))
 /-- **The residual satisfies the last level's glued claim.** -/
 theorem residual_glued (hacc : V.program.after H = some (.ret true))
     (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad V H) :
+    (hnoR : NoBadOpened V t) :
     ∑ x : Fin (t.o.code t.o.mids.length).κ → Bool,
       runW (Doom.batchedW t.o.claims t.o.batching) laneBits
         (glueFin t.o.layout.stackLog t.o.mids.length t.o.last.1 t.o.last.2.qs t.o.last.2.lam
@@ -240,7 +241,7 @@ theorem residual_glued (hacc : V.program.after H = some (.ret true))
     hfe.2 ⟨hFz, ⟨hres, by rw [hcs]; exact hAF⟩, hne⟩
   have hreach := reachable_keepOpened t hr H.length
   have hlast := t.ordB t.o.mids.length le_rfl
-  have hDend := doom_forward hacc hnoR (keepOpened V t) le_rfl hreach
+  have hDend := doom_forward hacc (keepOpened V t) (hnoR _ _ rfl) le_rfl hreach
     (a := t.T.e t.o.mids.length) (b := H.length) hlast.2.2.le le_rfl (stop_e t le_rfl)
     (stop_end hacc) (t.queryFree fun k hk ↦ .inr (t.e_le_e hk le_rfl)) hDe
   rw [List.take_length] at hDend hreach

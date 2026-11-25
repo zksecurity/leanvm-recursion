@@ -12,16 +12,17 @@ import LeanVM.Protocol.Rpm.Duplex
 /-!
 # The referee
 
-The referee (`refereeP s₀ H V`) hashes the string `s₀` over the permutation, then runs the seeded
-verifier `V d` at its digest `d` as an oracle computation (`verifierComp`) answered by the hash
-`H d` and the permutation (`refImpl`, `refereeP_eq`, from leanVM's `simulateQ_verify`). For a
-verifier of at most `verifierQueries` queries it makes at most `s₀.length / 136 + 1 +
-verifierQueries` permutation queries (`isTotalQueryBound_refereeP`): exactly the blocks of `s₀`
-(`isTotalQueryBound_keccak256With`), and at most one per query of the verifier. leanVM's verifier
+The referee (`refereeP s₀ H Vs`) hashes the string `s₀` over the permutation, then runs the
+seeded verifiers `Vs d` at its digest `d` in turn (`refereeRun`), each as an oracle computation
+(`verifierComp`) answered by the hash `H d` and the permutation (`refImpl`, `refereeRun_eq`, from
+leanVM's `simulateQ_verify`). For at most `k` verifiers of at most `verifierQueries` queries each
+it makes at most `s₀.length / 136 + 1 + k · verifierQueries` permutation queries
+(`isTotalQueryBound_refereeP`): exactly the blocks of `s₀` (`isTotalQueryBound_keccak256With`), and
+at most one per query of a verifier. leanVM's verifier
 makes at most `leanVmQueryBound = verifierQueries` (`isTotalQueryBound_verifierComp`).
 
 On the tables its calls (`refereeCalls`) are the block inputs of `s₀` (`absorbCalls`) followed by
-the permutation queries the verifier makes under the hash and the permutation (`refereeCalls_eq`,
+the permutation queries the verifiers make under the hash and the permutation (`refereeCalls_eq`,
 recursion's `queriesUnder`). Under the duplex discipline (`DuplexVm`, for leanVM's verifier
 `duplexVm_verifierComp`, from `duplexVm_verifier`) every one of the latter keeps lanes `16 … 24`
 of the zero state or of the answer of an earlier one (`verifyCalls_admissible`,
@@ -46,15 +47,12 @@ def refImpl (H : Bytes → Option Digest) : QueryImpl KeccakCalls (OptionT (Orac
   | .inl x => OptionT.mk (pure (H x))
   | .inr s => OptionT.lift (query (spec := PSpec) s)
 
-/-- **The referee** is the digest of `s₀` over the permutation, then the seeded verifier answered
-by the hash and the permutation. -/
-theorem refereeP_eq (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
-    (V : Digest → Seed × VerifierProgram Bool) (π : Proof) :
-    refereeP s₀ H V π =
-      (keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s) s₀ >>=
-        fun d ↦ (simulateQ (refImpl (H d)) (verifierComp (V d).1 (V d).2 π)).run >>=
-          fun _ ↦ pure ()) := by
-  simp only [refereeP, simulateQ_verify]
+/-- **One verification of the referee** is the seeded verifier answered by the hash and the
+permutation. -/
+theorem refereeRun_eq (H : Bytes → Option Digest) (v : Seed × VerifierProgram Bool × Proof) :
+    refereeRun H v =
+      ((simulateQ (refImpl H) (verifierComp v.1 v.2.1 v.2.2)).run >>= fun _ ↦ pure ()) := by
+  simp only [refereeRun, simulateQ_verify]
   rfl
 
 /-! ## The query bound -/
@@ -104,16 +102,30 @@ theorem isTotalQueryBound_refImpl (H : Bytes → Option Digest) {α : Type} :
       · exact (isTotalQueryBound_zero_iff.mpr ⟨_, rfl⟩).mono (Nat.zero_le _)
       · exact ih u (n - 1) (hk u)
 
+theorem isTotalQueryBound_foldr {α : Type} (l : List α) (f : α → OracleComp PSpec Unit) (n : ℕ)
+    (hf : ∀ a ∈ l, IsTotalQueryBound (f a) n) :
+    IsTotalQueryBound (l.foldr (fun a r ↦ f a >>= fun _ ↦ r) (pure ())) (l.length * n) := by
+  induction l with
+  | nil => trivial
+  | cons a l ih =>
+    rw [List.foldr_cons, List.length_cons, Nat.succ_mul, Nat.add_comm]
+    exact isTotalQueryBound_bind (hf a (List.mem_cons_self ..)) fun _ ↦
+      ih fun b hb ↦ hf b (List.mem_cons_of_mem _ hb)
+
 /-- **The referee's query bound**: the blocks of `s₀` and at most `verifierQueries` permutation
-queries, for verifiers of at most `verifierQueries` queries. -/
+queries for each verification, for verifiers of at most `verifierQueries` queries and at most `k`
+verifications. -/
 theorem isTotalQueryBound_refereeP (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
-    (V : Digest → Seed × VerifierProgram Bool) (π : Proof)
-    (hV : ∀ d, IsTotalQueryBound (verifierComp (V d).1 (V d).2 π) verifierQueries) :
-    IsTotalQueryBound (refereeP s₀ H V π) (s₀.length / rate + 1 + verifierQueries) := by
-  rw [refereeP_eq]
+    (Vs : Digest → List (Seed × VerifierProgram Bool × Proof)) (k : ℕ)
+    (hk : ∀ d, (Vs d).length ≤ k)
+    (hV : ∀ d, ∀ v ∈ Vs d, IsTotalQueryBound (verifierComp v.1 v.2.1 v.2.2) verifierQueries) :
+    IsTotalQueryBound (refereeP s₀ H Vs) (s₀.length / rate + 1 + k * verifierQueries) := by
+  unfold refereeP
   refine isTotalQueryBound_bind (isTotalQueryBound_keccak256With _) fun d ↦ ?_
-  rw [show verifierQueries = verifierQueries + 0 from rfl]
-  exact isTotalQueryBound_bind (isTotalQueryBound_refImpl _ _ _ (hV d)) fun _ ↦ trivial
+  refine (isTotalQueryBound_foldr (Vs d) _ verifierQueries fun v hv ↦ ?_).mono
+    (Nat.mul_le_mul_right _ (hk d))
+  rw [refereeRun_eq, show verifierQueries = verifierQueries + 0 from rfl]
+  exact isTotalQueryBound_bind (isTotalQueryBound_refImpl _ _ _ (hV d v hv)) fun _ ↦ trivial
 
 /-- **leanVM's verifier makes at most `verifierQueries` queries.** -/
 theorem isTotalQueryBound_verifierComp (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) :
@@ -239,21 +251,38 @@ theorem pcalls_refImpl (H : Bytes → Option Digest) (f : KeccakState → Keccak
     rw [pcalls_bind, pcalls_query, peval_query, List.singleton_append]
     exact congrArg (s :: ·) (pcalls_refImpl H f (k (f s)))
 
-/-- **The referee's calls on the tables**: the block inputs of `s₀`, then the permutation queries
-of the verifier under the hash, at the digest of `s₀` over the permutation. -/
+theorem pcalls_foldr (f : KeccakState → KeccakState) {α : Type} (g : α → OracleComp PSpec Unit) :
+    ∀ l : List α, pcalls f (l.foldr (fun a r ↦ g a >>= fun _ ↦ r) (pure ())) =
+      l.flatMap fun a ↦ pcalls f (g a)
+  | [] => rfl
+  | a :: l => by
+    rw [List.foldr_cons, pcalls_bind, pcalls_foldr f g l, List.flatMap_cons]
+
+/-- **The referee's calls on the tables**: the block inputs of `s₀`, then, for each verification,
+the permutation queries of the verifier under the hash, at the digest of `s₀` over the
+permutation. -/
 theorem refereeCalls_eq (T : Tables) (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
-    (V : Digest → Seed × VerifierProgram Bool) (π : Proof) :
-    refereeCalls T (refereeP s₀ H V π) =
+    (Vs : Digest → List (Seed × VerifierProgram Bool × Proof)) :
+    refereeCalls T (refereeP s₀ H Vs) =
       absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ ++
-        verifyCalls (H (Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀))) T.perm
-          (verifierComp (V (Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀))).1
-            (V (Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀))).2 π) := by
-  rw [refereeCalls_def, refereeP_eq, pcalls_bind, pcalls_bind, pcalls_refImpl, pcalls_pure,
-    List.append_nil]
+        (Vs (Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀))).flatMap fun v ↦
+          verifyCalls (H (Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀))) T.perm
+            (verifierComp v.1 v.2.1 v.2.2) := by
+  rw [refereeCalls_def]
+  unfold refereeP
+  rw [pcalls_bind, pcalls_foldr]
   obtain ⟨h1, h2⟩ := pcalls_absorbWith T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀
-  simp only [keccak256With]
-  rw [pcalls_bind, peval_bind, h1, pcalls_pure, List.append_nil, peval_pure, h2]
-  rfl
+  have hk : pcalls T.perm (keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s)
+      s₀) = absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ ∧
+      peval T.perm (keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s) s₀) =
+        Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀) := by
+    simp only [keccak256With]
+    rw [pcalls_bind, peval_bind, h1, pcalls_pure, List.append_nil, peval_pure, h2]
+    exact ⟨rfl, rfl⟩
+  rw [hk.1, hk.2]
+  congr 1
+  refine List.flatMap_congr fun v _ ↦ ?_
+  rw [refereeRun_eq, pcalls_bind, pcalls_refImpl, pcalls_pure, List.append_nil]
 
 /-! ## The verifier's calls keep the capacity -/
 

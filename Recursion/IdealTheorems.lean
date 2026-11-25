@@ -81,12 +81,11 @@ list is read off chains. Its axioms are Lean's three.
 for the doom at the two halves (`Seg.leanVmSplitTest`), a test that reads at most `2^37` half
 queries per group. The axioms are Lean's three.
 
-`Split.saltedSplitGroupEscape` is the same bound for the salted verifier with a second public
-digest, `SaltedSplitGroupEscape` of `RecursionStatement.SplitSalted`: the seed and the keyed hash
-over `V ∘ U`, the adversary on a uniform salt and its seed. `Split.guestSaltedSplitGroupEscape` is
-its form for the salted guest with a test of `w = 2^37` and `δ = 2^-128`
-(`GuestSaltedSplitGroupEscape`), and `Split.guestHalvesSaltedSplitEscape` its form for the doom for
-two digests at the two halves (`Seg.leanVmSplitTest₂`). The axioms are Lean's three.
+`Split.saltedSplitProofBound` is the split-permutation bound on the proof game's events for the
+salted verifier with a second public digest, `SaltedSplitProofBound` of
+`RecursionStatement.SplitSalted`: the seed and the keyed hash over `V ∘ U`, the adversary on a
+uniform salt and its seed, doom at the two halves. `Split.guestSaltedSplitProofBound` is its form
+for the salted guest (`GuestSaltedSplitProofBound`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -148,10 +147,9 @@ example : Split.SplitGroupEscape := Split.splitGroupEscape
 
 example : Split.GuestSplitGroupEscape := fun G A Q hA ↦ Split.guestSplitGroupEscape G A Q hA
 
-example : Split.SaltedSplitGroupEscape := Split.saltedSplitGroupEscape
+example : Split.SaltedSplitProofBound := Split.saltedSplitProofBound
 
-example : Split.GuestSaltedSplitGroupEscape := fun G B Q hB ↦
-  Split.guestSaltedSplitGroupEscape G B Q hB
+example : Split.GuestSaltedSplitProofBound := Split.guestSaltedSplitProofBound
 
 end Recursion
 
@@ -167,17 +165,13 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.Split.guestHalvesSplitEscape
 
-/-- info: 'Recursion.Split.saltedSplitGroupEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Split.saltedSplitProofBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Split.saltedSplitGroupEscape
+#print axioms Recursion.Split.saltedSplitProofBound
 
-/-- info: 'Recursion.Split.guestSaltedSplitGroupEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Split.guestSaltedSplitProofBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Split.guestSaltedSplitGroupEscape
-
-/-- info: 'Recursion.Split.guestHalvesSaltedSplitEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Split.guestHalvesSaltedSplitEscape
+#print axioms Recursion.Split.guestSaltedSplitProofBound
 
 /-- info: 'Recursion.saltedIdealTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

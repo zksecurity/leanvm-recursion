@@ -1,47 +1,54 @@
 /-
   RecursionStatement.SplitSalted
 
-  The split-permutation experiment for the salted verifier with a second public digest: the seed
-  and the keyed hash over `V ∘ U`, and a bound on group escapes for tests that read both halves.
+  The proof game's events for the salted verifier with a second public digest against two ideal
+  halves: the seed and the keyed hash over `V ∘ U`, doom at the halves, and a bound for an adversary
+  whose list and proofs are its own output.
 -/
 
 module
 
 public import RecursionStatement.Split
-public import RecursionStatement.SecondDigest.Seeded
+public import RecursionStatement.Seg.Second
+public import RecursionStatement.Erasure
+public import RecursionStatement.QueryCost
 public import LeanVM.Salted.Hash
 public import LeanVM.Salted.Node
 
 /-!
-# Group escapes of the salted verifier with two ideal halves
+# The proof game's events with two ideal halves
 
 The split model of `RecursionStatement/Split.lean` for the salted protocol. For a salted guest `G`
 and a salt, the seed is Keccak-256 over `V ∘ U` of the salt's string (`saltString`: the salt, then
-the guest's IV input), computed by the experiment with half queries recorded in the adversary's
-log before the adversary runs (`splitSeedCalls`). The adversary (`SaltedSplitAdversary`) receives
-the salt and the seed, makes half queries and outputs a public input and a proof (`seededSplit`);
-the salt is uniform (`saltedSplitExperiment`).
+the guest's IV input), computed with half queries before the adversary runs (`splitSeedCalls`).
+The adversary (`SaltedSplitAdversary`) receives the salt and the seed, makes half queries and
+outputs a list of inputs and public inputs with proofs (`SaltedOutput`); the keyed input under the
+seed of every listed input is then hashed with half queries (`listingCalls`, `seededSplit`); the
+salt is uniform (`saltedSplitExperiment`).
 
 **The verifier** is the verifier with a second public digest at the public input of two digests
 whose second is the seed (`saltedInput`), with the keyed hash over `V ∘ U`: the seed at the IV
 input and Keccak-256 of the keyed input `σ ‖ 0^240 ‖ x` at every other input `x`
-(`splitKeyedHash`).
+(`splitKeyedHash`). Its doom at the tables is the doom at their halves (`Seg.seededAt₂`).
 
-**The listing.** The listed inputs (`saltedListed`) are the payloads `x` of the Keccak-256
-evaluations leanVM's extractor reads off the whole-edge transcript of the log (`projectLog`) whose
-message is a keyed input under the seed.
+**The event** (`SaltedProofEscape`): the adversary's list has no collision under the keyed hash,
+and the verifier accepts one of its proofs with the hash the list explains, where on the history
+read through the list a group without an opening has challenges bad for the doom at the halves
+(`BadGroup`), or an unsupported member or residual passes the query group of a level whose
+committed word the list holds completely (`QueryPassComplete`).
 
-**The event and the bound.** `SaltedSplitEscape`: the verifier accepts the proof, and a group of
-the listed history leaves the test's doom at the tables. `SaltedSplitGroupEscape`: for a guest, a
-test family over the public inputs of two digests, and an adversary of at most `Q` half queries on
-every salt and seed, its probability is at most
+**The cost** of an output (`outputCost`): the half queries of hashing its list and of a
+verification of each proof, two for each block and for each of the `verifierQueries` calls of a
+verification. **The bound** (`SaltedSplitProofBound`): for an adversary whose half queries and
+the cost of its output are together at most `Q` on every salt and seed, the event has probability
+at most
 
-  `t δ + eOrd n + t · eCouple g M`,
+  `eOrd n + n · aDisc (n + 2^37) + n (2^-128 + eCouple g M) / 2`,
 
-capped at one, with `t = Q + v` trials, `n = Q + 4k + 2v` half queries of the seed's calls, the
-adversary and the referee, `g = v + 1` states per group and `M = n + w + 2g + 2` entries per
-private trial, where `v = verifierQueries` and `k = saltBlocks G` is the number of blocks of the
-salt's string.
+capped at one, with `n = Q + 4k` half queries of the seed's calls, the adversary, the listing and
+the referee, `g = v + 1` states per group and `M = n + 2^37 + 2g + 2` entries per private trial,
+where `v = verifierQueries` and `k = saltBlocks G` is the number of blocks of the salt's string. A
+trial costs `2^-128 + eCouple g M` at a forward completion, of which there are at most `n / 2`.
 -/
 
 namespace Recursion.Split
@@ -62,11 +69,15 @@ variable (G : SaltedGuest)
 seed. -/
 def saltString (salt : Salt) : Bytes := digestBytes salt ++ ivInput G.program
 
-/-- **The seed's calls**: Keccak-256 of the salt's string, each call of `V ∘ U` as half queries
-(`halfCalls`). -/
-def splitSeedCalls (salt : Salt) : OracleComp SplitOracles Digest :=
+/-- **Keccak-256 as half queries**: each call of `V ∘ U` a forward `U` query and a forward `V`
+query (`halfCalls`). -/
+def splitKeccak256 (data : Bytes) : OracleComp SplitOracles Digest :=
   simulateQ halfCalls (keccak256With (m := OracleComp (KeccakState →ₒ KeccakState))
-    (fun s ↦ query (spec := KeccakState →ₒ KeccakState) s) (saltString G salt))
+    (fun s ↦ query (spec := KeccakState →ₒ KeccakState) s) data)
+
+/-- **The seed's calls**: Keccak-256 of the salt's string as half queries. -/
+def splitSeedCalls (salt : Salt) : OracleComp SplitOracles Digest :=
+  splitKeccak256 (saltString G salt)
 
 /-- **The seed over `V ∘ U`.** -/
 def splitSeed (T : Tables) (salt : Salt) : Digest :=
@@ -74,24 +85,36 @@ def splitSeed (T : Tables) (salt : Salt) : Digest :=
 
 /-! ## The experiment -/
 
-/-- **A salted adversary**: on the salt and its seed, coins and half queries, then a public input
-and a proof. -/
-abbrev SaltedSplitAdversary : Type := Salt → Digest → SplitAdversary
+/-- **What a salted adversary outputs**: a list of inputs, and public inputs with proofs. -/
+abbrev SaltedOutput : Type := List Bytes × List (PublicInput × Proof)
 
-/-- **The seeded adversary**: the seed's calls, then the adversary on the salt and the seed. -/
-def seededSplit (B : SaltedSplitAdversary) (salt : Salt) : SplitAdversary := do
+/-- **A salted adversary**: on the salt and its seed, coins and half queries, then a list of
+inputs and public inputs with proofs. -/
+abbrev SaltedSplitAdversary : Type := Salt → Digest → OracleComp SplitOracles SaltedOutput
+
+/-- **The listing calls** under `seed`: Keccak-256 of the keyed input of each listed input, as half
+queries. -/
+def listingCalls (seed : Digest) (L : List Bytes) : OracleComp SplitOracles Unit :=
+  L.foldr (fun x r ↦ splitKeccak256 (keyedInput seed x) >>= fun _ ↦ r) (pure ())
+
+/-- **The seeded adversary**: the seed's calls, the adversary on the salt and the seed, then the
+listing calls of its list. -/
+def seededSplit (B : SaltedSplitAdversary) (salt : Salt) :
+    OracleComp SplitOracles SaltedOutput := do
   let seed ← splitSeedCalls G salt
-  B salt seed
+  let out ← B salt seed
+  listingCalls seed out.1
+  pure out
 
 /-- **The salted split experiment**: a uniform salt, then the split experiment of the seeded
 adversary. The salt, the tables, the adversary's output and its log, which starts with the seed's
-calls. -/
+calls and ends with the listing calls. -/
 noncomputable def saltedSplitExperiment (B : SaltedSplitAdversary) :
-    ProbComp (Salt × Tables × (PublicInput × Proof) × SplitLog) := do
+    ProbComp (Salt × Tables × SaltedOutput × SplitLog) := do
   let salt ← $ᵗ Salt
   (fun r ↦ (salt, r)) <$> splitExperiment (seededSplit G B salt)
 
-/-! ## The verifier and the listing -/
+/-! ## The verifier and the event -/
 
 /-- **The public input of two digests** whose second is the seed. -/
 def saltedInput (seed : Digest) (input : PublicInput) : PublicInput₂ :=
@@ -103,48 +126,47 @@ def splitKeyedHash (T : Tables) (seed : Digest) : Bytes → Option Digest := fun
   some (if x = ivInput G.program then seed else
     Id.run (keccak256With (fun s ↦ pure (T.perm s)) (keyedInput seed x)))
 
-open Classical in
-/-- The payload of a keyed input under `seed`, if the message is one. -/
-noncomputable def keyedPayload (seed : Digest) (y : Bytes) : Option Bytes :=
-  if ∃ x, keyedInput seed x = y then some (y.drop 272) else none
-
-/-- **The listed inputs** under `seed`: the payloads of the Keccak-256 evaluations of the
-whole-edge transcript whose messages are keyed inputs under `seed`. -/
-noncomputable def saltedListed (seed : Digest) (ℓ : SplitLog) : List Bytes :=
-  ((keccakEvaluationsOfTranscript (projectLog ℓ)).map (·.1)).filterMap (keyedPayload seed)
-
-/-- **A salted split escape**: under the salt's seed over `V ∘ U`, the salted verifier accepts the
-proof with the keyed hash, and a group of the listed history of the adversary's log leaves the
-test's doom at the tables. -/
-def SaltedSplitEscape {w : ℕ} {δ : ℝ≥0∞}
-    (Gt : (input : PublicInput₂) → GroupTest (programOf₂ G.program input) w δ) (salt : Salt)
-    (input : PublicInput) (T : Tables) (ℓ : SplitLog) (π : Proof) : Prop :=
+/-- **A salted proof escape**: under the salt's seed over `V ∘ U`, the list has no collision under
+the keyed hash, and the verifier with a second public digest accepts one of the proofs with the
+hash the list explains, where a group without an opening has challenges bad for the doom at the
+tables' halves, or an unsupported member or residual passes the query group of a completely listed
+level. -/
+def SaltedProofEscape (salt : Salt) (T : Tables) (out : SaltedOutput) : Prop :=
   let seed := splitSeed G T salt
-  let V := seededSecondDigest G.program (saltedInput seed input)
-  Accepted V (splitKeyedHash G T seed) (splitPerm T) π ∧ ∃ h h_e,
-    h_e <+: listedHistory V (splitKeyedHash G T seed) (splitPerm T) (saltedListed seed ℓ) π ∧
-      Boundary h ∧ GroupEnd (programOf₂ G.program (saltedInput seed input)) h h_e ∧
-      (Gt (saltedInput seed input)).D T h ∧ ¬ (Gt (saltedInput seed input)).D T h_e
+  let hash := splitKeyedHash G T seed
+  ¬ Collision G.program hash out.1 ∧ ∃ z ∈ out.2,
+    Accepted (seededSecondDigest G.program (saltedInput seed z.1))
+        (listedTable G.program hash out.1) (splitPerm T) z.2 ∧
+      (BadGroup (Seg.seededAt₂ (Seg.tableSegments T) G.program (saltedInput seed z.1)) hash
+          (splitPerm T) out.1 z.2 ∨
+        QueryPassComplete (seededSecondDigest G.program (saltedInput seed z.1)) hash (splitPerm T)
+          out.1 z.2)
 
 /-! ## The bound -/
 
 /-- The blocks of the salt's string. -/
 def saltBlocks : ℕ := (32 + (ivInput G.program).length) / 136 + 1
 
-/-- **The split-permutation bound on group escapes for the salted verifier.** For a salted guest,
-a test family over the public inputs of two digests reading at most `w` entries and escaping with
-probability at most `δ`, and an adversary of at most `Q` half queries on every salt and seed, a
-salted split escape has probability at most `min 1 (t δ + eOrd n + t eCouple g M)`. -/
-def SaltedSplitGroupEscape : Prop :=
-  ∀ (G : SaltedGuest) (w : ℕ) (δ : ℝ≥0∞) (B : SaltedSplitAdversary) (Q : ℕ),
-    (∀ salt seed, Common.QueryCostAtMost (B salt seed) halfCost Q) →
-    ∀ Gt : (input : PublicInput₂) → GroupTest (programOf₂ G.program input) w δ,
-    Pr{let r ← saltedSplitExperiment G B}[
-        SaltedSplitEscape G Gt r.1 r.2.2.1.1 r.2.1 r.2.2.2 r.2.2.1.2] ≤
-      min 1 ((Q + verifierQueries : ℕ) * δ +
-        eOrd (Q + 4 * saltBlocks G + 2 * verifierQueries) +
-        (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
-          (Q + 4 * saltBlocks G + 2 * verifierQueries + w + 2 * (verifierQueries + 1) + 2))
+/-- The blocks of hashing a list's keyed inputs. -/
+def listingBlocks (L : List Bytes) : ℕ := (L.map fun x ↦ (272 + x.length) / 136 + 1).sum
+
+/-- **The cost of an output**: the half queries of hashing its list and of a verification of each
+proof, two for each block and for each of the `verifierQueries` calls of a verification. -/
+def outputCost (out : SaltedOutput) : ℕ :=
+  2 * (listingBlocks out.1 + out.2.length * verifierQueries)
+
+/-- **The split-permutation bound on the proof game's events for the salted verifier.** For a
+salted guest and an adversary whose half queries and the cost of its output are together at most
+`Q` on every salt and seed, a salted proof escape has probability at most
+`min 1 (eOrd n + n aDisc (n + 2^37) + n (2^-128 + eCouple g M) / 2)`, `n = Q + 4k`. -/
+def SaltedSplitProofBound : Prop :=
+  ∀ (G : SaltedGuest) (B : SaltedSplitAdversary) (Q : ℕ),
+    (∀ salt seed, QueryCostThenAtMost (B salt seed) halfCost outputCost Q) →
+    let n := Q + 4 * saltBlocks G
+    Pr{let r ← saltedSplitExperiment G B}[SaltedProofEscape G r.1 r.2.1 r.2.2.1] ≤
+      min 1 (eOrd n + n * aDisc (n + 2 ^ 37) +
+        n * ((2 : ℝ≥0∞)⁻¹ ^ 128 +
+          eCouple (verifierQueries + 1) (n + 2 ^ 37 + 2 * (verifierQueries + 1) + 2)) / 2)
 
 end
 end Recursion.Split

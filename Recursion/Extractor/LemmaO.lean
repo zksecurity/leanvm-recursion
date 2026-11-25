@@ -182,16 +182,62 @@ theorem stackShape_keep (hr : V.program.Reachable H) (keep : ℕ → ℕ → Pro
   rfl
 
 include t in
+/-- **A reading keeping the opened columns of `W_0` has no candidate** for the stack's word at
+the announced sizes. -/
+theorem no_candidates_keep (hsep : ThresholdsSeparate)
+    (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened V t 0) {s : LeanIsa.Sizes}
+    (hlay : t.o.layout = verifierLayout V.prog s) {W₀ : Word}
+    (hW₀ : commits (H.take t.a0) = [((t.o.code 0).κ + (t.o.code 0).R, 2 ^ laneBits, W₀)])
+    (q : Column (LeanIsa.leanIsaμ V.prog s)) :
+    q ∉ Candidates (LeanIsa.leanIsaμ V.prog s) t.o.rate
+      (thrOf (LeanIsa.leanIsaμ V.prog s) t.o.rate)
+      (keepWord ((t.o.code 0).κ + (t.o.code 0).R) (keep 0) W₀) := by
+  have hlen0 : t.a0 ≤ H.length := by
+    have h1 := t.ordA
+    have h2 := t.ordB 0 (Nat.zero_le _)
+    omega
+  set ht := (t.o.code 0).κ + (t.o.code 0).R with hht
+  have hH0 : (commits H)[0]? = some (ht, 2 ^ laneBits, W₀) :=
+    commits_take_getElem? (n := t.a0) (by rw [hW₀]; rfl)
+  obtain ⟨hκ0, hR0⟩ := code0_eq t
+  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
+    rw [← stackLog_verifierLayout, ← hlay]
+  intro hq
+  obtain ⟨S, hA, hlisted, -⟩ := hq
+  obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[0]? = some lv :=
+    ⟨_, List.getElem?_eq_getElem (by have := t.hlen; omega)⟩
+  have hcard := card_le_of_residues (levelQs t.o.mids t.o.last 0) S fun v hv ↦ by
+    have hl := hlisted v hv
+    unfold Listed at hl
+    have hk : keep 0 (v.val % 2 ^ ht) := by
+      by_contra hn
+      rw [keepWord_of_not hn] at hl
+      simp at hl
+    rw [hk0] at hk
+    obtain ⟨p, hp, hpv⟩ := hk
+    refine ⟨p, hp, ?_⟩
+    rw [heightAt_of hH0] at hpv
+    have hv : v.val < 2 ^ ht := by
+      obtain ⟨x, hx⟩ := v
+      simp only
+      rw [hμs] at hx
+      rw [hht, hκ0, hR0]
+      exact hx
+    rw [hpv, Nat.mod_eq_of_lt hv]
+  have hq := t.qsLen 0 (Nat.zero_le _) lv hlv
+  have hs := (hsep _ _ _ t.hlad 0 lv hlv).2
+  have hA' : thrOf (LeanIsa.leanIsaμ V.prog s) t.o.rate = (t.o.code 0).thr := by
+    rw [hμs]; rfl
+  rw [hA'] at hA
+  exact absurd (hA.trans (hcard.trans hq)) (Nat.not_le.2 hs)
+
+include t in
 /-- **The reading keeping the opened columns of `W_0` satisfies the root's postcondition.** -/
 theorem commitPost_keep (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
     (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened V t 0) :
     RootPost V.prog V.rel (t.o.layout, t.o.rate) (readKeep keep (H.take t.a0)) := by
   obtain ⟨W₀, hW₀⟩ := t.shape0
   obtain ⟨s, hlay, -, -, -⟩ := t.good
-  have hlen0 : t.a0 ≤ H.length := by
-    have h1 := t.ordA
-    have h2 := t.ordB 0 (Nat.zero_le _)
-    omega
   set ht := (t.o.code 0).κ + (t.o.code 0).R with hht
   have hc : commits (readKeep keep (H.take t.a0)) =
       [(ht, 2 ^ laneBits, keepWord ht (keep 0) W₀)] := by
@@ -199,48 +245,16 @@ theorem commitPost_keep (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
     intro i
     rw [commits_readKeep, hW₀]
     rcases i with _ | i <;> simp
-  have hH0 : (commits H)[0]? = some (ht, 2 ^ laneBits, W₀) :=
-    commits_take_getElem? (n := t.a0) (by rw [hW₀]; rfl)
   have hpart : PartShaped (2 ^ laneBits) W₀ :=
     partShaped_of_reachable (reachable_of_prefix hr (List.take_prefix t.a0 H)) (ht, 2 ^ laneBits, W₀)
       (by rw [hW₀]; simp)
-  obtain ⟨hκ0, hR0⟩ := code0_eq t
-  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
-    rw [← stackLog_verifierLayout, ← hlay]
-  refine ⟨⟨s, keepWord ht (keep 0) W₀, hlay, by simp [firstWord, hc], ?_⟩, ?_⟩
-  · intro q hq hM
-    obtain ⟨S, hA, hlisted, -⟩ := hq
-    obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[0]? = some lv :=
-      ⟨_, List.getElem?_eq_getElem (by have := t.hlen; omega)⟩
-    have hcard := card_le_of_residues (levelQs t.o.mids t.o.last 0) S fun v hv ↦ by
-      have hl := hlisted v hv
-      unfold Listed at hl
-      have hk : keep 0 (v.val % 2 ^ ht) := by
-        by_contra hn
-        rw [keepWord_of_not hn] at hl
-        simp at hl
-      rw [hk0] at hk
-      obtain ⟨p, hp, hpv⟩ := hk
-      refine ⟨p, hp, ?_⟩
-      rw [heightAt_of hH0] at hpv
-      have hv : v.val < 2 ^ ht := by
-        obtain ⟨x, hx⟩ := v
-        simp only
-        rw [hμs] at hx
-        rw [hht, hκ0, hR0]
-        exact hx
-      rw [hpv, Nat.mod_eq_of_lt hv]
-    have hq := t.qsLen 0 (Nat.zero_le _) lv hlv
-    have hs := (hsep _ _ _ t.hlad 0 lv hlv).2
-    have hA' : thrOf (LeanIsa.leanIsaμ V.prog s) t.o.rate = (t.o.code 0).thr := by
-      rw [hμs]; rfl
-    rw [hA'] at hA
-    exact absurd (hA.trans (hcard.trans hq)) (Nat.not_le.2 hs)
-  · refine ⟨by simp [hc], keepWord ht (keep 0) W₀, ?_, ?_⟩
-    · rw [hc]
-      simp only [List.getElem?_cons_zero, wdOf, ↓reduceIte]
-      rfl
-    · exact partShaped_keepWord hpart
+  refine ⟨⟨s, keepWord ht (keep 0) W₀, hlay, by simp [firstWord, hc], fun q hq _ ↦
+    no_candidates_keep t hsep keep hk0 hlay hW₀ q hq⟩, ?_⟩
+  refine ⟨by simp [hc], keepWord ht (keep 0) W₀, ?_, ?_⟩
+  · rw [hc]
+    simp only [List.getElem?_cons_zero, wdOf, ↓reduceIte]
+    rfl
+  · exact partShaped_keepWord hpart
 
 include t in
 /-- **The reading keeping the opened columns of `W_0` is doomed after the stack's root.** -/
@@ -263,9 +277,30 @@ def NoBad (H : List Ev) : Prop :=
   ¬ ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
     BadChallenges V h₁ h₂
 
+variable (V) in
+/-- **No group of `H` has bad challenges witnessed by the reading `ρ`.** -/
+def NoBadIn (ρ H : List Ev) : Prop :=
+  ¬ ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+    BadChallengesIn V ρ h₁ h₂
+
+variable (V) in
+/-- **No group of `H` has bad challenges witnessed by a reading of a prefix that keeps the opened
+columns of the stack's word**, the opened columns of the trace `t`. -/
+def NoBadOpened (t : Trace V H) : Prop :=
+  ∀ (keep : ℕ → ℕ → Prop) (N : ℕ), keep 0 = keepOpened V t 0 →
+    NoBadIn V (readKeep keep (H.take N)) H
+
+omit [V.Facts] in
+theorem noBadIn_of_noBad {ρ : List Ev} (h : NoBad V H) : NoBadIn V ρ H :=
+  fun ⟨h₁, h₂, h1, h2, h3, h4⟩ ↦ h ⟨h₁, h₂, h1, h2, h3, h4.bad⟩
+
+theorem noBadOpened_of_noBad (t : Trace V H) (h : NoBad V H) : NoBadOpened V t :=
+  fun _ _ _ ↦ noBadIn_of_noBad h
+
 /-- **Lemma P, as doom passing on a reading of a prefix.** -/
 theorem doom_forward (hacc : V.program.after H = some (.ret true))
-    (hnoR : NoBad V H) (keep : ℕ → ℕ → Prop) {N : ℕ} (hN : N ≤ H.length)
+    (keep : ℕ → ℕ → Prop) {N : ℕ} (hnoR : NoBadIn V (readKeep keep (H.take N)) H)
+    (hN : N ≤ H.length)
     (hr : V.program.Reachable (readKeep keep (H.take N))) {a b : ℕ} (hab : a ≤ b)
     (hbN : b ≤ N) (ha : Stop V H a) (hb : Stop V H b)
     (hfree : QueryFree V H a b) (hD : Dm V (readKeep keep (H.take a))) :
@@ -344,12 +379,12 @@ theorem doom_e_of_g (hsep : ThresholdsSeparate) {j : ℕ} (hj : j < t.o.mids.len
 
 /-! ## Lemma O -/
 
-/-- **Lemma O.** Without a bad group, the reading of the opened columns is doomed at every level's
-proof of work, and at every level with a next commitment after its commitment and at the end of
+/-- **Lemma O.** Without a bad group witnessed by a reading that keeps the opened columns of the
+stack's word, the reading of the opened columns is doomed at every level's proof of work, and at every level with a next commitment after its commitment and at the end of
 its query group. -/
 theorem lemmaO (hacc : V.program.after H = some (.ret true))
     (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad V H) :
+    (hnoR : NoBadOpened V t) :
     (∀ j ≤ t.o.mids.length, Dm V (readKeep (keepOpened V t) (H.take (t.T.g j)))) ∧
     ∀ j < t.o.mids.length,
       Dm V (readKeep (keepOpened V t) (H.take (t.T.m j))) ∧
@@ -357,7 +392,7 @@ theorem lemmaO (hacc : V.program.after H = some (.ret true))
   have hreach : V.program.Reachable
       (readKeep (keepOpened V t) (H.take H.length)) := reachable_keepOpened t hr _
   have fwd := fun {a b : ℕ} (hab : a ≤ b) (hb : b ≤ H.length) ↦
-    doom_forward hacc hnoR (keepOpened V t) le_rfl hreach hab hb
+    doom_forward hacc (keepOpened V t) (hnoR _ _ rfl) le_rfl hreach hab hb
   have hA0 : Dm V (readKeep (keepOpened V t) (H.take t.a0)) :=
     doomA_keep t hr hsep _ rfl (N := H.length) (by
       have h1 := t.ordA

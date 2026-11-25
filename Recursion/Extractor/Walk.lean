@@ -17,8 +17,9 @@ Let the verifier accept along `H`, and let `ρ` be a reachable reading of the pr
 program is at a prover move or the verdict (`MoveAt`). Let `a ≤ b ≤ N` be stops with no query node
 of the program at the prefixes from `a` to below `b`. If `ρ` is doomed at `a` and not at `b`, then
 (**`badGroup_of_reading`**) a group of `H` from a boundary `h₁` to its end `h₂` has challenges bad
-on `h₁` (`BadChallenges`): the prefix of `ρ` at `h₁` is the reading that is doomed at `h₁` and not
-after the group.
+on `h₁` (`BadChallenges`), witnessed by the reading (`BadChallengesIn`): the prefix of `ρ` at `h₁` is
+the reading that is doomed at `h₁` and not after the group, and its run over the group is a prefix
+of `ρ`.
 
 *Proof.* Along the run: at a prover move doom is kept (the certificate's `read`, `grind`,
 `commit`), from a boundary the group runs to its end without a boundary, and the end lies at or
@@ -164,6 +165,18 @@ theorem noCommit_of_readsFewer {h₀ h : List Ev} (hh : ReadsFewer h₀ h)
       · exact hc _ List.mem_cons_self ht' w' W' rfl
     · exact ih (fun e he' ↦ hc e (List.mem_cons_of_mem _ he')) e hmem ht w W hEq
 
+/-- **Bad challenges witnessed by a reading**: the challenges from `h₁` to `h₂` are bad on `h₁`, with
+a witness whose run over the group is a prefix of the reading `ρ`. -/
+def BadChallengesIn (ρ h₁ h₂ : List Ev) : Prop :=
+  h₁ <+: h₂ ∧ ¬ OpensColumns h₁ h₂ ∧ ∃ h₀, ReadsFewer h₀ h₁ ∧ V.program.Reachable h₀ ∧
+    h₀ ++ h₂.drop h₁.length <+: ρ ∧ V.doom h₀ ∧ ¬ V.doom (h₀ ++ h₂.drop h₁.length)
+
+omit [V.Facts] in
+theorem BadChallengesIn.bad {ρ h₁ h₂ : List Ev} (h : BadChallengesIn V ρ h₁ h₂) :
+    BadChallenges V h₁ h₂ := by
+  obtain ⟨h1, h2, h₀, h3, h4, -, h5, h6⟩ := h
+  exact ⟨h1, h2, h₀, h3, h4, h5, h6⟩
+
 section Group
 
 variable {V} {H : List Ev}
@@ -193,7 +206,7 @@ theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.len
     (ha : Boundary (H.take a)) (hb : Stop V H b) (hfree : QueryFree V H a b)
     (hDa : Dm V (ρ.take a)) (hDb : ¬ Dm V (ρ.take b)) :
     (∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
-      BadChallenges V h₁ h₂) ∨
+      BadChallengesIn V ρ h₁ h₂) ∨
     ∃ c, a ≤ c ∧ c < b ∧ MoveAt V H c ∧ Dm V (ρ.take c) := by
   have haH : (H.take a).length = a := by simp; omega
   obtain ⟨h_e, -, hpe, hg⟩ := exists_groupEnd hacc (H.length - a + 1) (H.take a)
@@ -222,32 +235,32 @@ theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.len
     rcases Nat.eq_or_lt_of_le hcb with h | h
     · rw [h] at hDc; exact absurd hDc hDb
     · exact h
-  · refine .inl ⟨H.take a, h_e, hpe, ha, ⟨hpre, hnb, p, hp, hm⟩, hpre, ?_,
-      ρ.take a, readsFewer_take_take hρ (by omega), reachable_of_prefix hr (List.take_prefix _ _),
-      hDa, ?_⟩
-    · rintro ⟨rows, hmem⟩
-      obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hmem
-      rw [List.getElem?_drop, haH, hec, List.getElem?_take] at hi
-      split at hi
-      · rename_i hlt
-        obtain ⟨j, ps, k, hk⟩ := query_node_of_event hacc hi
-        exact hfree (a + i) (by omega) (by omega) j ps k hk
-      · cases hi
-    · -- The group's events are no commitment, and are the same on the reading.
-      have hnc : ∀ e ∈ h_e.drop a, ∀ ht w W, e ≠ Ev.commit ht w W := by
-        intro e he ht w W rfl
-        obtain ⟨i, hi, hie⟩ := List.getElem_of_mem he
-        rw [List.getElem_drop] at hie
-        rw [List.length_drop] at hi
-        refine hnb (a + i + 1) (by omega) (by omega) ?_
-        rw [List.take_add_one, List.getElem?_eq_getElem (by omega), hie]
-        exact boundary_append_commit _ _ _ _
-      have hfe : ReadsFewer ((ρ.take c).drop a) (h_e.drop a) := by
-        rw [hec]; exact (readsFewer_take_take hρ (by omega)).drop a
-      have heq := eq_of_readsFewer_noCommit hfe (noCommit_of_readsFewer hfe hnc)
+  · -- The group's events are no commitment, and are the same on the reading.
+    have hnc : ∀ e ∈ h_e.drop a, ∀ ht w W, e ≠ Ev.commit ht w W := by
+      intro e he ht w W rfl
+      obtain ⟨i, hi, hie⟩ := List.getElem_of_mem he
+      rw [List.getElem_drop] at hie
+      rw [List.length_drop] at hi
+      refine hnb (a + i + 1) (by omega) (by omega) ?_
+      rw [List.take_add_one, List.getElem?_eq_getElem (by omega), hie]
+      exact boundary_append_commit _ _ _ _
+    have hfe : ReadsFewer ((ρ.take c).drop a) (h_e.drop a) := by
+      rw [hec]; exact (readsFewer_take_take hρ (by omega)).drop a
+    have heq := eq_of_readsFewer_noCommit hfe (noCommit_of_readsFewer hfe hnc)
+    have hrun : ρ.take a ++ h_e.drop (H.take a).length = ρ.take c := by
       rw [haH, ← heq, show ρ.take a = (ρ.take c).take a by rw [List.take_take, min_eq_left hac],
         List.take_append_drop]
-      exact hDc
+    refine .inl ⟨H.take a, h_e, hpe, ha, ⟨hpre, hnb, p, hp, hm⟩, hpre, ?_,
+      ρ.take a, readsFewer_take_take hρ (by omega), reachable_of_prefix hr (List.take_prefix _ _),
+      by rw [hrun]; exact List.take_prefix _ _, hDa, by rw [hrun]; exact hDc⟩
+    rintro ⟨rows, hmem⟩
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hmem
+    rw [List.getElem?_drop, haH, hec, List.getElem?_take] at hi
+    split at hi
+    · rename_i hlt
+      obtain ⟨j, ps, k, hk⟩ := query_node_of_event hacc hi
+      exact hfree (a + i) (by omega) (by omega) j ps k hk
+    · cases hi
 
 include hacc hρ hr in
 /-- **Lemma P.** -/
@@ -255,14 +268,14 @@ theorem badGroup_of_reading (hN : N ≤ H.length) {b : ℕ} (hbN : b ≤ N)
     (hb : Stop V H b) (hDb : ¬ Dm V (ρ.take b)) :
     ∀ a, a ≤ b → Stop V H a → QueryFree V H a b → Dm V (ρ.take a) →
       ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
-        BadChallenges V h₁ h₂ := by
+        BadChallengesIn V ρ h₁ h₂ := by
   intro a
   induction hd : b - a using Nat.strong_induction_on generalizing a with
   | _ d ih =>
     intro hab ha hfree hDa
     have hmove : ∀ c, a ≤ c → c < b → MoveAt V H c → Dm V (ρ.take c) →
         ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
-          BadChallenges V h₁ h₂ := by
+          BadChallengesIn V ρ h₁ h₂ := by
       intro c hac hcb hc hDc
       obtain ⟨hB, hD⟩ := doom_move hacc hρ hr hc (by omega) hN hDc
       exact ih (b - (c + 1)) (by omega) (c + 1) rfl (by omega) (.inl hB)

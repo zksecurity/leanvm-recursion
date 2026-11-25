@@ -411,14 +411,14 @@ theorem read_hashReading {s₀ iv : Bytes} {enc named : Bytes → Bytes} {h₀ :
       intro hj hx he
       exact h ⟨hj, x, hx, he⟩
 
-/-- **The IV's hash entry.** Off the flags, if a log holds both halves of every call of the
-absorption of `s₀` over `V ∘ U`, its derived log under the reading of a hashing has a hash entry
-at `iv`. -/
-theorem iv_hEntry {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
-    (hf : ¬ Flags named ℓ) {s₀ iv : Bytes} {enc : Bytes → Bytes} (h₀ : named s₀ = iv) (cut : ℕ)
+/-- **An absorbed message's path.** Off the flags, if a log holds both halves of every call of the
+absorption of `s₀` over `V ∘ U`, one of its steps finds the sponge path of `s₀`'s padding. -/
+theorem absorb_newPath {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ) (s₀ : Bytes)
     (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
       (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
-    ∃ u, (iv, u) ∈ leftOf (derivedLog (hashReading s₀ iv enc named h₀ cut) ℓ) := by
+    ∃ (j : ℕ) (_ : j < ℓ.length) (s : KeccakState),
+      newPath (replayAt ℓ j) (replayAt ℓ (j + 1)) = some (s, keccakPadded s₀) := by
   set n := s₀.length / rate
   let s := absSt T.perm n (Vector.replicate 25 0) s₀
   let x : ℕ → KeccakState := fun c ↦ blockInput (s c) (absBlk n s₀ c)
@@ -436,8 +436,34 @@ theorem iv_hEntry {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : 
     rw [← flatMap_absBlk]
     exact flatMap_congr' fun c _ ↦ blockBytes_blockInput _ (length_absBlk s₀ c)
   rw [hbytes] at hn
+  exact ⟨j, hj, _, hn⟩
+
+/-- **The IV's hash entry.** Off the flags, if a log holds both halves of every call of the
+absorption of `s₀` over `V ∘ U`, its derived log under the reading of a hashing has a hash entry
+at `iv`. -/
+theorem iv_hEntry {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ) {s₀ iv : Bytes} {enc : Bytes → Bytes} (h₀ : named s₀ = iv) (cut : ℕ)
+    (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
+      (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
+    ∃ u, (iv, u) ∈ leftOf (derivedLog (hashReading s₀ iv enc named h₀ cut) ℓ) := by
+  obtain ⟨j, hj, _, hn⟩ := absorb_newPath hc hf s₀ hcalls
   exact ⟨_, (mem_leftOf_derivedLog hc _).mpr
     ⟨j, hj, _, _, hn, s₀, keccakUnpadded_padded s₀, by simp [hashReading], rfl⟩⟩
+
+/-- **An absorbed message is evaluated.** Off the flags, if a log holds both halves of every call
+of the absorption of `s₀` over `V ∘ U`, the Keccak-256 evaluations of its whole-edge transcript
+hold `s₀` with its digest over `V ∘ U`. -/
+theorem mem_evals_of_calls {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes}
+    (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ) (s₀ : Bytes)
+    (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
+      (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
+    (s₀, Id.run (keccak256With (fun s ↦ pure (T.perm s)) s₀)) ∈
+      keccakEvaluationsOfTranscript (projectLog ℓ) := by
+  obtain ⟨j, hj, _, hn⟩ := absorb_newPath hc hf s₀ hcalls
+  have hp := (replayAt_suffix ℓ (by omega : j + 1 ≤ ℓ.length)).subset (newPath_mem hn)
+  have hd := mem_evals_of_path hp (keccakUnpadded_padded s₀)
+  rw [eval_sound (projectLog_consistent hc) hd]
+  exact hd
 
 /-! ## The derived log's hash is the listed hash -/
 

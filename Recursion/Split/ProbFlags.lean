@@ -143,54 +143,31 @@ theorem mul_pFlag_le (n : ℕ) : (n : ℝ≥0∞) * pFlag n ≤ eOrd n := by
         gcongr
     _ = 2 * m ^ 2 * D + N * D * ((3 * m ^ 2 + 2 * m) * P + (8 * m ^ 2 + m) * R) := by ring
 
-/-- A flag of a log followed by more half queries: in the log, or at a later step. -/
-theorem flags_append_imp (named : Bytes → Bytes) (T : Tables) {ℓA R : SplitLog}
-    (h : Flags named (ℓA ++ R)) :
-    StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T 0 ℓA ∨
-      StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T ℓA.length (ℓA ++ R) := by
+/-- A flag of a log is a bad step of it. -/
+theorem stepEv_of_flags (named : Bytes → Bytes) (T : Tables) {L : SplitLog} (h : Flags named L) :
+    StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T 0 L := by
   obtain ⟨j, hj, hb⟩ := h
-  by_cases hjA : j < ℓA.length
-  · left
-    refine ⟨j, ℓA[j], Nat.zero_le _, List.getElem?_eq_getElem hjA, ?_⟩
-    rw [List.getElem_append_left hjA, List.take_append_of_le_length hjA.le] at hb
-    exact hb
-  · right
-    exact ⟨j, (ℓA ++ R)[j], by omega, List.getElem?_eq_getElem hj, hb⟩
+  exact ⟨j, L[j], Nat.zero_le _, List.getElem?_eq_getElem hj, hb⟩
 
-/-- **The flags of the main log** have probability at most `eOrd n`, for an adversary of at most
-`Q` half queries and a referee of at most `m` calls, `n = Q + 2 m`. -/
-theorem flags_le (named : Bytes → Bytes) (A : SplitAdversary) (Q : ℕ)
-    (hA : Common.QueryCostAtMost A halfCost Q)
-    (ref : PublicInput × Proof → SplitLog → OracleComp PSpec Unit) (m : ℕ)
-    (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) m) :
-    Pr{let r ← splitExperiment A}[Flags named (mainLog r.1 (ref r.2.1 r.2.2) r.2.2)] ≤
-      eOrd (Q + 2 * m) := by
-  set n := Q + 2 * m
-  have hstep : ∀ (ℓ : SplitLog) (q : HalfQuery), ℓ.length < n →
-      ∑ T ∈ ext ℓ, ind (BadStep named ℓ (q, T.ans q)) ≤ pFlag n * (ext ℓ).card := fun ℓ q hℓ ↦
-    (sum_ext_badStep_le named ℓ q).trans (by gcongr; exact pFlag_mono hℓ.le)
-  have hTerm : ∀ (z : PublicInput × Proof) (ℓA : SplitLog), ℓA.length ≤ Q →
-      ∑ T ∈ ext ℓA, ind (StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T ℓA.length
-        (mainLog T (ref z ℓA) ℓA)) ≤ ((2 * m : ℕ) * pFlag n) * (ext ℓA).card := by
-    intro z ℓA hℓA
-    have h := sum_ext_prEvent_le n (fun ℓ e _ ↦ BadStep named ℓ e) (fun _ ↦ pFlag n)
-      (fun _ _ _ ↦ False) 0 (fun ℓ q hℓ ↦ hstep ℓ q hℓ)
-      (fun _ _ _ ↦ by
-        rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
-      (refereeR (ref z ℓA)) (2 * m) (queryCost_simulateQ_halfP _ _ (hR _ _)) ℓA
-      (by omega)
-    simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul, add_zero, or_false] at h
-    refine le_of_eq_of_le (Finset.sum_congr rfl fun T _ ↦ ?_) h
-    exact (prEvent_run_refereeR T (ref z ℓA) ℓA _).symm
-  have heng := sum_ext_prEvent_le Q (fun ℓ e _ ↦ BadStep named ℓ e) (fun _ ↦ pFlag n)
-    (fun T z ℓA ↦ StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T ℓA.length (mainLog T (ref z ℓA) ℓA))
-    ((2 * m : ℕ) * pFlag n) (fun ℓ q hℓ ↦ hstep ℓ q (by omega)) hTerm A Q hA [] (by simp)
-  simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul] at heng
-  refine (prEvent_splitExperiment_le A _ ((Q : ℝ≥0∞) * pFlag n + (2 * m : ℕ) * pFlag n)
-    (le_trans (Finset.sum_le_sum fun T _ ↦ prEvent_mono _ _ _ fun z h ↦
-      flags_append_imp named T h) heng)).trans ?_
-  rw [← add_mul, ← Nat.cast_add]
-  exact mul_pFlag_le n
+/-- **The flags of the main log** have probability at most `eOrd n`, for an adversary and a
+referee of at most `m z` calls on its output `z`, the adversary's half queries and `2 m z`
+together at most `n` on every run. -/
+theorem flags_le (named : Bytes → Bytes) {β : Type} (A : OracleComp SplitOracles β) (n : ℕ)
+    (m : β → ℕ) (hA : QueryCostThenAtMost A halfCost (fun z ↦ 2 * m z) n)
+    (ref : β → SplitLog → OracleComp PSpec Unit) (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) (m z)) :
+    Pr{let r ← splitExperiment A}[Flags named (mainLog r.1 (ref r.2.1 r.2.2) r.2.2)] ≤ eOrd n := by
+  have hS : ∀ (ℓ : SplitLog) (q : HalfQuery), ℓ.length < n →
+      ∑ T ∈ ext ℓ, ind (BadStep named ℓ (q, T.ans q)) ≤ pFlag n * (ext ℓ).card :=
+    fun ℓ q hℓ ↦ (sum_ext_badStep_le named ℓ q).trans (by gcongr; exact pFlag_mono hℓ.le)
+  have h := sum_ext_mainLog_le A n m hA ref hR [] (fun ℓ e _ ↦ BadStep named ℓ e)
+    (fun _ ℓ e _ ↦ BadStep named ℓ e) (fun _ _ ↦ pFlag n) (fun _ ↦ 0) (pFlag n)
+    (fun ℓ q hℓ ↦ hS ℓ q (by simp only [List.length_nil] at hℓ; omega))
+    (fun _ ℓ q hℓ ↦ hS ℓ q (by simp only [List.length_nil] at hℓ; omega))
+    (fun _ _ _ _ ↦ by rw [add_zero, zero_add])
+  rw [add_zero] at h
+  refine (prEvent_splitExperiment_le A _ ((n : ℝ≥0∞) * pFlag n)
+    (le_trans (Finset.sum_le_sum fun T _ ↦ prEvent_mono _ _ _ fun z hz ↦
+      stepEv_append_imp (stepEv_of_flags named T hz)) h)).trans (mul_pFlag_le n)
 
 end
 end Recursion.Split

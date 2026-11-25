@@ -39,14 +39,17 @@ of the listed history leaves the test's doom. `SplitGroupEscape`: for a program 
 tables, a test family over the public inputs, and an adversary of at most `Q` half queries, its
 probability is at most
 
-  `t δ + eOrd n + t · eCouple g M`,
+  `eOrd n + n · aDisc (n + w) + n (δ + eCouple g M) / 2`,
 
-capped at one, with `t = Q + v` trials, `n = Q + 2k + 2v` half queries of the adversary and the
-referee, `g = v + 1` states per group and `M = n + w + 2g + 2` entries per private trial, where
+capped at one, with `n = Q + 2k + 2v` half queries of the adversary and the referee,
+`g = v + 1` states per group and `M = n + w + 2g + 2` entries per private trial, where
 `v = verifierQueries` and `k = ivBlocks prog` is the number of blocks of the program's IV input.
-`eOrd n` is the probability that the half queries meet in the middle, that a capacity repeats, or
-that a digest is predicted; `eCouple g M` the cost of comparing one group on the tables with
-independent uniform states.
+A challenge is the second half of a forward edge, so a trial is charged at a forward completion,
+which takes two half queries: at most `n / 2` trials. `eOrd n` is the probability that the half
+queries meet in the middle, that a capacity repeats, or that a digest is predicted;
+`aDisc (n + w)` that a forward `U` answer lands in the known domain of `V` after the view of its
+record's keys; `eCouple g M` the cost of comparing one group on the tables with independent
+uniform states.
 -/
 
 namespace Recursion.Split
@@ -122,8 +125,8 @@ noncomputable def uniformTables : ProbComp Tables :=
 
 /-- **The split experiment**: draw the tables, run the adversary against them recording its half
 queries. The tables, the adversary's output and its log. -/
-noncomputable def splitExperiment (A : SplitAdversary) :
-    ProbComp (Tables × (PublicInput × Proof) × SplitLog) := do
+noncomputable def splitExperiment {β : Type} (A : OracleComp SplitOracles β) :
+    ProbComp (Tables × β × SplitLog) := do
   let T ← uniformTables
   let (z, ℓ) ← (simulateQ (loggedSplit T) A).run []
   pure (T, z, ℓ)
@@ -239,19 +242,22 @@ noncomputable def eOrd (n : ℕ) : ℝ≥0∞ :=
 independent uniform states. -/
 noncomputable def eCouple (g M : ℕ) : ℝ≥0∞ := g * (2 * M / (2 ^ 1600 - M) + M / 2 ^ 576)
 
+/-- The cost of averaging over the fresh answers after `a` entries: `a / (2^1600 - a)`. -/
+noncomputable def aDisc (a : ℕ) : ℝ≥0∞ := a / (2 ^ 1600 - a)
+
 /-- **The split-permutation bound on group escapes.** For a program, a test family over the
 public inputs reading at most `w` entries and escaping with probability at most `δ`, and an
 adversary of at most `Q` half queries, a split escape has probability at most
-`min 1 (t δ + eOrd n + t eCouple g M)`. -/
+`min 1 (eOrd n + n aDisc (n + w) + n (δ + eCouple g M) / 2)`, for the `n = Q + 2k + 2v` half
+queries of the adversary and the referee, of which at most half complete a forward edge. -/
 def SplitGroupEscape : Prop :=
   ∀ (prog : LeanIsaProgram) (w : ℕ) (δ : ℝ≥0∞) (A : SplitAdversary) (Q : ℕ),
     Common.QueryCostAtMost A halfCost Q →
     ∀ G : (input : PublicInput) → GroupTest (programOf prog input) w δ,
+    let n := Q + 2 * ivBlocks prog + 2 * verifierQueries
     Pr{let r ← splitExperiment A}[SplitEscape prog r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
-      min 1 ((Q + verifierQueries : ℕ) * δ +
-        eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
-        (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
-          (Q + 2 * ivBlocks prog + 2 * verifierQueries + w + 2 * (verifierQueries + 1) + 2))
+      min 1 (eOrd n + n * aDisc (n + w) +
+        n * (δ + eCouple (verifierQueries + 1) (n + w + 2 * (verifierQueries + 1) + 2)) / 2)
 
 end
 end Recursion.Split

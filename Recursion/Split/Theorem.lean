@@ -18,13 +18,13 @@ The engine at leanVM's verifier with one public input: its statements (`leanVmSt
 referee (`leanVmReferee`: the IV, then the verifier with the listed hash) and its reading of the
 main log (`leanVmReading`: the adversary's messages and the IV input). On the outputs of the split
 experiment the adversary's log answers by the tables and has at most `Q` entries
-(`log_of_mem_support`). There a split escape is a flag of the main log or a trial's hit, at one
-of the adversary's `Q` half queries or at one of the referee's `verifierQueries` calls after the
-IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
-(`trialAt_adversary_le`, `trialAt_referee_le`), and the union bound gives `SplitGroupEscape`.
-For `δ ≥ 1` the bound is at least one. For leanVM's guest the IV has `493448` blocks
-(`ivBlocks_guest`), and `guestSplitGroupEscape` is the bound for a test family of the guest with
-`w = 2^37` and `δ = 2^-128`. This file is not a `module`: it imports leanVM's
+(`log_of_mem_support`). There a split escape is a flag of the main log or a trial's step, an
+alias at a forward `U` query or a hit at a forward completion (`recover`). The flags cost `eOrd`
+(`flags_le`), an alias `aDisc` at each half query and a trial `δ + eCouple` at each forward
+completion, at most half the half queries (`sum_ext_mainLog_trials_le`), which gives
+`SplitGroupEscape`. For `δ ≥ 1` the bound is at least one. For leanVM's guest the IV has `493448`
+blocks (`ivBlocks_guest`), and `guestSplitGroupEscape` is the bound for a test family of the guest
+with `w = 2^37` and `δ = 2^-128`. This file is not a `module`: it imports leanVM's
 random-permutation files, which are not modules.
 -/
 
@@ -75,7 +75,7 @@ answered by the adversary's listed evaluations. -/
 def leanVmReferee (prog : LeanIsaProgram) (z : PublicInput × Proof) (ℓA : SplitLog) :
     OracleComp PSpec Unit :=
   refereeP (ivInput prog) (fun d ↦ dictOf (ivInput prog) (fun _ x ↦ x) d ℓA)
-    (fun _ ↦ (seedOf prog z.1, programOf prog z.1)) z.2
+    (fun _ ↦ [(seedOf prog z.1, programOf prog z.1, z.2)])
 
 /-- **leanVM's reading of the main log**: the adversary's messages, the first `cut` queries, and
 the IV input wherever it completes. -/
@@ -85,36 +85,45 @@ noncomputable abbrev leanVmReading (prog : LeanIsaProgram) (cut : ℕ) : Reading
 theorem isTotalQueryBound_leanVmReferee (prog : LeanIsaProgram) (z : PublicInput × Proof)
     (ℓA : SplitLog) :
     IsTotalQueryBound (leanVmReferee prog z ℓA) (ivBlocks prog + verifierQueries) :=
-  isTotalQueryBound_refereeP _ _ _ _ fun _ ↦ isTotalQueryBound_verifierComp prog z.1 z.2
+  (isTotalQueryBound_refereeP _ _ _ 1 (fun _ ↦ le_rfl) fun _ v hv ↦ by
+    rw [List.mem_singleton] at hv
+    subst hv
+    exact isTotalQueryBound_verifierComp prog z.1 z.2).mono (by rw [one_mul]; rfl)
+
+/-- At `δ ≥ 1`, the bound on `n ≥ 2` half queries is at least one. -/
+theorem one_le_half_mul {n : ℕ} (hn : 2 ≤ n) {δ e : ℝ≥0∞} (hδ : 1 ≤ δ) :
+    1 ≤ (n : ℝ≥0∞) * (δ + e) / 2 := by
+  rw [ENNReal.le_div_iff_mul_le (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), one_mul]
+  calc (2 : ℝ≥0∞) = (2 : ℕ) * 1 := by norm_num
+    _ ≤ n * (δ + e) := by gcongr; exact le_add_right hδ
 
 /-- **The split-permutation bound on group escapes.** -/
 theorem splitGroupEscape : SplitGroupEscape := by
-  intro prog w δ A Q hA G
+  intro prog w δ A Q hA G n
   set S := leanVmStmts prog
   set m := ivBlocks prog + verifierQueries
-  set n := Q + 2 * ivBlocks prog + 2 * verifierQueries
-  have hmn : Q + 2 * m = n := by ring
+  have hmn : Q + 2 * m = n := by
+    show Q + 2 * (ivBlocks prog + verifierQueries) = Q + 2 * ivBlocks prog + 2 * verifierQueries
+    ring
   have hR := isTotalQueryBound_leanVmReferee prog
   refine le_min (prEvent_le_one _) ?_
   by_cases hδ : δ < 1
   swap
   · rw [not_lt] at hδ
-    have h1 : (1 : ℝ≥0∞) ≤ ((Q + verifierQueries : ℕ) : ℝ≥0∞) := by
-      exact_mod_cast (show 1 ≤ Q + verifierQueries by unfold verifierQueries; omega)
-    calc Pr{let r ← splitExperiment A}[SplitEscape prog r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2]
-        ≤ 1 := prEvent_le_one _
-      _ = 1 * 1 := (one_mul 1).symm
-      _ ≤ ((Q + verifierQueries : ℕ) : ℝ≥0∞) * δ := mul_le_mul' h1 hδ
-      _ ≤ _ := le_add_right (le_add_right le_rfl)
+    exact (prEvent_le_one _).trans ((one_le_half_mul (n := n)
+      (by show 2 ≤ Q + 2 * ivBlocks prog + 2 * verifierQueries; unfold verifierQueries; omega)
+      hδ).trans
+      (by rw [mul_div_assoc]; exact le_add_self))
+  set recA : SplitLog → KeccakState → Compile.Rom.Shape :=
+    fun ℓ ↦ recAt S.seeds S.P (leanVmReading prog ℓ.length) ℓ
+  set recR : SplitLog → SplitLog → KeccakState → Compile.Rom.Shape :=
+    fun ℓA ↦ recAt S.seeds S.P (leanVmReading prog ℓA.length)
   have hev : Pr{let r ← splitExperiment A}[SplitEscape prog r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
       Pr{let r ← splitExperiment A}[
         Flags (fun x ↦ x) (mainLog r.1 (leanVmReferee prog r.2.1 r.2.2) r.2.2) ∨
-        ((∃ s ∈ Finset.range Q, TrialAt (anyTest S G) r.1
-            (recAt S.seeds S.P (leanVmReading prog s)) r.2.2 s) ∨
-          ∃ c ∈ Finset.range verifierQueries, TrialAt (anyTest S G) r.1
-            (recAt S.seeds S.P (leanVmReading prog r.2.2.length))
-            (mainLog r.1 (leanVmReferee prog r.2.1 r.2.2) r.2.2)
-            (r.2.2.length + 2 * (ivBlocks prog + c)))] := by
+        (StepEv (TrialSteps (anyTest S G) recA) r.1 0 r.2.2 ∨
+          StepEv (TrialSteps (anyTest S G) (recR r.2.2)) r.1 r.2.2.length
+            (mainLog r.1 (leanVmReferee prog r.2.1 r.2.2) r.2.2))] := by
     rw [prEvent_splitExperiment, prEvent_splitExperiment]
     gcongr with T
     refine prEvent_mono_of_support _ _ _ fun z hz hE ↦ ?_
@@ -131,11 +140,8 @@ theorem splitGroupEscape : SplitGroupEscape := by
         absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0) (ivInput prog) ++
           verifyCalls (dictOf (ivInput prog) (fun _ x ↦ x)
             (Id.run (keccak256With (fun s ↦ pure (T.perm s)) (ivInput prog))) ℓA) T.perm
-            (verifierComp (seedOf prog input) (programOf prog input) π) :=
-      refereeCalls_eq _ _ _ _ _
-    have hkb : (ivInput prog).length / rate + 1 = ivBlocks prog := rfl
-    have htot := pcalls_length_le T.perm _ _ (hR (input, π) ℓA)
-    rw [← refereeCalls_def, hcalls, List.length_append, absorbCalls_length, hkb] at htot
+            (verifierComp (seedOf prog input) (programOf prog input) π) := by
+      rw [leanVmReferee, refereeCalls_eq, List.flatMap_singleton]
     have hdict := dictOf_eq_listedTable hcA prog
     have hlook : lookH (derivedLog (leanVmReading prog ℓA.length)
         (mainLog T (leanVmReferee prog (input, π) ℓA) ℓA)) =
@@ -147,37 +153,32 @@ theorem splitGroupEscape : SplitGroupEscape := by
       rcases (read_hashReading (fun _ _ ↦ rfl)).mp h with ⟨hm, -⟩ | ⟨-, -, hne, -⟩
       · exact hm
       · exact absurd rfl hne
-    rcases recover S G hδ hcA hlr (seededLeanVm prog input) input rfl rfl hacc hpre hbd hge hDh
-        hnDhe (leanVmReferee prog (input, π) ℓA) (ivInput prog) _ hcalls (by omega)
-        (fun x hx ↦ by
-          rw [hcalls, hdict]
-          exact List.mem_append_right _ hx)
-        (duplexVm_verifierComp prog input π) (leanVmReading prog)
-        (fun c c' j m h1 h2 ↦ by simp [leanVmReading, hashReading, h1, h2])
-        hread (fun c j ↦ (by simp [leanVmReading, hashReading] :
-          (leanVmReading prog c).read j (ivInput prog) = some (ivInput prog))) hf hlook with
-      ⟨s, hs, -, -, -, -, ht⟩ | ⟨c, hc1, hc2, ht⟩
-    · exact Or.inl ⟨s, Finset.mem_range.mpr hs, ht⟩
-    · rw [hkb] at hc1 hc2
-      refine Or.inr ⟨c - ivBlocks prog, Finset.mem_range.mpr (by omega), ?_⟩
-      rwa [show ivBlocks prog + (c - ivBlocks prog) = c by omega]
-  have hF := flags_le (fun x ↦ x) A Q hA (leanVmReferee prog) m hR
-  rw [hmn] at hF
-  have hT := fun c ↦ trialAt_referee_le A Q hA (leanVmReferee prog) m hR (anyTest S G)
-    (fun c ↦ recAt S.seeds S.P (leanVmReading prog c))
-    (fun c ℓ x ↦ recAt_shapeOk S.seeds S.P (leanVmReading prog c) ℓ x) (ivBlocks prog + c)
-  simp only [hmn] at hT
+    exact recover S G hδ hcA (seededLeanVm prog input) input rfl rfl hacc hpre hbd hge hDh
+      hnDhe (leanVmReferee prog (input, π) ℓA)
+      (fun x hx ↦ by
+        rw [hcalls, hdict]
+        exact List.mem_append_right _ hx)
+      (duplexVm_verifierComp prog input π) (ivInput prog)
+      (fun y hy ↦ halves_mem_mainLog T _ ℓA (by rw [hcalls]; exact List.mem_append_left _ hy))
+      (leanVmReading prog)
+      (fun c c' j m h1 h2 ↦ by simp [leanVmReading, hashReading, h1, h2]) hread
+      (fun c j ↦ (by simp [leanVmReading, hashReading] :
+        (leanVmReading prog c).read j (ivInput prog) = some (ivInput prog))) hf hlook
+      recA (recR ℓA) (fun j _ hj _ _ ↦ by simp only [recA, List.length_take, Nat.min_eq_left hj.le])
+      (fun _ _ _ _ ↦ rfl)
+  have hA' : QueryCostThenAtMost A halfCost (fun _ ↦ 2 * m) n := by
+    rw [← hmn]; exact QueryCostThenAtMost.of_queryCostAtMost hA fun _ ↦ le_rfl
+  have hF := flags_le (fun x ↦ x) A n (fun _ ↦ m) hA' (leanVmReferee prog) hR
+  have hT := sum_ext_mainLog_trials_le A n (fun _ ↦ m) hA' (leanVmReferee prog) hR []
+    (anyTest S G) recA recR (fun ℓ x ↦ recAt_shapeOk S.seeds S.P _ ℓ x)
+    (fun ℓA ℓ x ↦ recAt_shapeOk S.seeds S.P _ ℓ x)
+  simp only [List.length_nil, zero_add] at hT
+  have hu : openU [] = 0 := by simp [openU, fwdUOuts]
+  rw [hu, Nat.cast_zero, zero_mul, add_zero] at hT
   refine hev.trans ((prEvent_or_le _ _ _).trans ((add_le_add hF
-    ((prEvent_or_le _ _ _).trans (add_le_add
-      (prEvent_exists_finset_le_card_mul _ _ _ fun s _ ↦
-        trialAt_adversary_le A Q hA n (by omega) (anyTest S G)
-          (fun c ↦ recAt S.seeds S.P (leanVmReading prog c))
-          (fun c ℓ x ↦ recAt_shapeOk S.seeds S.P (leanVmReading prog c) ℓ x) s)
-      (prEvent_exists_finset_le_card_mul _ _ _ fun c _ ↦ hT c)))).trans ?_))
-  rw [Finset.card_range, Finset.card_range]
-  apply le_of_eq
-  push_cast
-  ring
+    (prEvent_splitExperiment_le A _ _ hT)).trans (le_of_eq ?_)))
+  rw [mul_add, mul_div_assoc]
+  exact (add_assoc _ _ _).symm
 
 /-- The IV of a program has `(9 + 128 · 2^logSize) / 136 + 1` blocks of the byte sponge. -/
 theorem ivBlocks_eq (prog : LeanIsaProgram) :
@@ -201,19 +202,19 @@ theorem guestSplitGroupEscape
     (A : SplitAdversary) (Q : ℕ) (hA : Common.QueryCostAtMost A halfCost Q) :
     Pr{let r ← splitExperiment A}[
         SplitEscape Guest.guestProgram r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
-      min 1 ((Q + 12674 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 + eOrd (Q + 1012244) +
-        (Q + 12674 : ℕ) * eCouple 12675 (Q + 137439991068)) := by
+      min 1 (eOrd (Q + 1012244) + (Q + 1012244 : ℕ) * aDisc (Q + 137439965716) +
+        (Q + 1012244 : ℕ) * ((2 : ℝ≥0∞)⁻¹ ^ 128 + eCouple 12675 (Q + 137439991068)) / 2) := by
   have h := splitGroupEscape Guest.guestProgram (2 ^ 37) _ A Q hA G
   have hv : verifierQueries = 12674 := rfl
   have hk := ivBlocks_guest
   have hw : (2 : ℕ) ^ 37 = 137438953472 := by norm_num
-  have e1 : Q + verifierQueries = Q + 12674 := by omega
   have e2 : Q + 2 * ivBlocks Guest.guestProgram + 2 * verifierQueries = Q + 1012244 := by omega
-  have e3 : Q + 2 * ivBlocks Guest.guestProgram + 2 * verifierQueries + 2 ^ 37 +
-      2 * (verifierQueries + 1) + 2 = Q + 137439991068 := by
+  have e3 : Q + 1012244 + 2 ^ 37 + 2 * (verifierQueries + 1) + 2 = Q + 137439991068 := by
     rw [hw]; omega
+  have e5 : Q + 1012244 + 2 ^ 37 = Q + 137439965716 := by rw [Nat.add_assoc, hw]
   have e4 : verifierQueries + 1 = 12675 := by omega
-  rw [e1, e3, e2, e4] at h
+  simp only [e2] at h
+  rw [e3, e5, e4] at h
   exact h
 
 end Recursion.Split

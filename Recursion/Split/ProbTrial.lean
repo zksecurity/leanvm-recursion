@@ -1,8 +1,8 @@
 /-
   Recursion.Split.ProbTrial
 
-  The private trial: a group followed on the tables from a new forward `U` query hits with
-  probability at most `δ + eCouple g M`, at the adversary's queries and at the referee's calls.
+  The private trial: at a forward completion `V m` of a forward `U` query, the group followed on
+  the tables hits with probability at most `δ + eCouple g M`; and the alias at the `U` query.
 -/
 
 module
@@ -12,9 +12,10 @@ public import Recursion.Split.ProbEngine
 /-!
 # The private trial
 
-Fix a split log `ℓ` of at most `n` entries, a new forward `U` query at `x` and a record `κ` with
-`ShapeOk`. Over the completions of `ℓ`, the group of `κ` followed on the tables from the state
-`V (U x)` hits (`HitT`) on at most `δ + eCouple g M` of them (`sum_ext_hitT_le`), with
+Fix a split log `ℓ` of at most `n` entries in which a new forward `U` query at `x` was answered by
+`m`, a new forward `V` query at `m`, and a record `κ` with `ShapeOk` whose view leaves `m` outside
+the known domain of `V`. Over the completions of `ℓ`, the group of `κ` followed on the tables from
+the state `V m` hits (`HitT`) on at most `δ + eCouple g M` of them (`sum_ext_trialC_le`), with
 `g = groupStates` and `M = n + w + 2g + 2`. The proof averages over the completions one answer
 at a time; there is no coupling with an ideal tape, only the three costs of the paper's Lemma 4
 at each state.
@@ -24,9 +25,9 @@ at each state.
   answers there; within one part, doom along the group is the doom of any one of its tables
   (`GroupTest.reads`, `termF_congr`). A part is the set of completions of the log extended by the
   view, of at most `n + w` entries.
-* **The alias** (`sum_ext_alias_le`). The answer `U x` lies in the known domain of `V` after the
-  view with probability at most `(n + w) / (2^1600 - n)`: the `V` features are a function of `V`
-  alone, and `U x` is a fresh answer of `U`.
+* **The alias** (`sum_ext_alias_le`). At the forward `U` query, its answer `U x` lies in the known
+  domain of `V` after the view with probability at most `(n + w) / (2^1600 - n)`: the `V` features
+  are a function of `V` alone, and `U x` is a fresh answer of `U`.
 * **A `U` draw** (`sum_ext_udraw_le`) costs the alias of its answer with the known domain of `V`;
   **a `V` draw** (`sum_ext_vdraw_le`) costs the difference between an average over fresh answers
   and over all states (`avg_fresh_le`) and the tail: the next squeeze's input, a function of the
@@ -35,15 +36,19 @@ at each state.
   group on the tables with `r` more squeezes is on average at most `esc` plus `r` costs `epsC M`:
   at a squeeze, a `U` draw and a `V` draw, then the challenge of a uniform state is uniform
   (`avg_esc_sample`). `grpF` is truncated, so the bound holds without its fuel running out.
-* **The first state** (`sum_termF_first_le`). The state `V (U x)` is a `V` draw; the proof of
+* **The first state** (`sum_termF_first_le`). The state `V m` is a `V` draw; the proof of
   work on its challenge passes with probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and
   the test's sparsity at the view's tables bounds `2^-min(b,64) esc` by `δ` (`rho_le`).
 
-The trial theorems (`trialAt_adversary_le`, `trialAt_referee_le`) run the step engine with the
-trial as the bad step at one position: the adversary's `s`-th query, or the `U` query of the
-referee's `c`-th call after the adversary's log. They take the record as a function of the log
-before the query and the address (`rec`), of the shape the decoder gives (`ShapeOk`), and the test
-of any verifier program.
+**The trials at forward completions.** An alias step (`AliasStep`, `sum_ext_aliasStep_le`) is a
+new forward `U` query at `x` whose answer lies in the known domain of `V` after the view of its
+record. A trial (`TrialC`, `sum_ext_trialC_le`) is a new forward `V` query at the answer `m` of the
+first forward `U` query at `x`, whose record leaves `m` outside the view's domain of `V`, and whose
+group hits: there `V m` is a fresh `V` draw (`sum_termF_first_le`). A trial is a forward completion
+(`FwdCompletes`), which closes an open forward `U` edge (`openU`); a half query opens at most one,
+so the trials cost `κ` per half query from the potential `κ · openU` (`trialPotential_step`), with
+`2κ` a trial's bound. The records are functions of the log before the query and the address
+(`rec`), of the shape the decoder gives (`ShapeOk`), and the test is of any verifier program.
 -/
 
 namespace Recursion.Split
@@ -60,9 +65,6 @@ open scoped ENNReal
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Costs -/
-
-/-- The cost of averaging over the fresh answers after `a` entries: `a / (2^1600 - a)`. -/
-noncomputable def aDisc (a : ℕ) : ℝ≥0∞ := a / (2 ^ 1600 - a)
 
 /-- The cost of a capacity tail against `a` known inputs: `a / 2^576`. -/
 noncomputable def aTail (a : ℕ) : ℝ≥0∞ := a / 2 ^ 576
@@ -600,30 +602,6 @@ theorem sum_termF_first_le (D : List Ev → Prop) (M : ℕ) (κ : Rom.Shape) (L 
         _ ≤ ind (D h) * esc D h p + 1 * x := by gcongr; exact ind_le_one _
         _ = _ := by rw [one_mul]
 
-/-- **The trial on a fixed doom**: the state `V (U x)`, away from the alias of `U x` with the
-known domain of `V`. -/
-theorem sum_termF_trial_le (D : List Ev → Prop) (M : ℕ) (κ : Rom.Shape) (L : SplitLog)
-    (x : KeccakState) (hL : L.length + 2 + 2 * (groupStates - 1) ≤ M) :
-    ∑ T ∈ ext L, ind (T.1 x ∉ vDom L) * termF D T.perm groupStates (κ, T.perm x) ≤
-      (rho D κ + (groupStates - 1 : ℕ) * epsC M + aTail (L.length + 1) +
-        aDisc (L.length + 1)) * (ext L).card := by
-  rw [sum_ext_eq_sum L (.fwd .u x), card_ext_eq_sum L (.fwd .u x), Finset.mul_sum]
-  refine Finset.sum_le_sum fun m _ ↦ ?_
-  have hmem : ∀ T ∈ ext (L ++ [(.fwd .u x, m)]), T.1 x = m := fun T hT ↦
-    (mem_ext_append.mp hT).2
-  by_cases hm : m ∈ vDom L
-  · rw [Finset.sum_eq_zero fun T hT ↦ by rw [hmem T hT, ind_of_not (not_not.mpr hm), zero_mul]]
-    exact zero_le
-  · have heq : ∑ T ∈ ext (L ++ [(.fwd .u x, m)]),
-        ind (T.1 x ∉ vDom L) * termF D T.perm groupStates (κ, T.perm x) =
-        ∑ T ∈ ext (L ++ [(.fwd .u x, m)]), termF D T.perm groupStates (κ, T.2 m) :=
-      Finset.sum_congr rfl fun T hT ↦ by
-        rw [hmem T hT, ind_of hm, one_mul, Tables.perm, hmem T hT]
-    rw [heq]
-    have := sum_termF_first_le D M κ (L ++ [(.fwd .u x, m)]) m (by rwa [vDom_append_u])
-      (by rw [length_append_one]; omega)
-    rwa [length_append_one] at this
-
 /-! ## The view -/
 
 /-- The answers of the tables at a batch of half queries. -/
@@ -748,207 +726,392 @@ theorem shapeOk_hist {P : VerifierProgram Bool} {κ : Rom.Shape} (hκ : ShapeOk 
   | st h p pw => exact ⟨hκ.1, hκ.2.1⟩
   | sq h p => exact ⟨hκ.1, hκ.2.1⟩
 
-/-- **The private trial.** Over the completions of a log of at most `n` entries, the group of a
-well-formed record, followed on the tables from the state `V (U x)` of a new forward `U` query,
-hits on at most `δ + eCouple g M` of them. -/
-theorem sum_ext_hitT_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
-    (n : ℕ) (ℓ : SplitLog) (hℓ : ℓ.length ≤ n) (x : KeccakState) (hx : IsNew ℓ (.fwd .u x))
-    (κ : Rom.Shape) (hκ : ShapeOk P κ) :
-    ∑ T ∈ ext ℓ, ind (HitT G T κ x) ≤
-      (δ + eCouple groupStates (n + w + 2 * groupStates + 2)) * (ext ℓ).card := by
-  set M := n + w + 2 * groupStates + 2
-  have hg1 : 1 ≤ groupStates := Nat.succ_pos _
-  have hHit : ∀ T, ind (HitT G T κ x) ≤ termF (G.D T) T.perm groupStates (κ, T.perm x) :=
-    fun T ↦ ind_one_le _
-  by_cases hne : κ = .none
-  · subst hne
-    calc ∑ T ∈ ext ℓ, ind (HitT G T .none x) ≤ ∑ _T ∈ ext ℓ, (0 : ℝ≥0∞) :=
-          Finset.sum_le_sum fun T _ ↦ hHit T
-      _ = 0 := Finset.sum_const_zero
-      _ ≤ _ := zero_le
-  obtain ⟨hr, hb⟩ := shapeOk_hist hκ hne
-  set K := G.keys (shapeHistory κ)
-  have hK : K.card ≤ w := G.card_keys _ hr hb
-  have hagree : ∀ T T0 : Tables, viewOf K T = viewOf K T0 →
-      Agree (G.D T) (G.D T0) (shapeHistory κ) := fun T T0 hv h' hp hn ↦
-    G.reads _ hr hb T T0 (ans_eq_of_view hv) h' hp hn
-  -- the alias
-  have part1 : ∑ T ∈ ext ℓ, ind (T.1 x ∈ vDom (ℓ ++ viewOf K T)) ≤ aDisc M * (ext ℓ).card := by
-    refine (sum_ext_alias_le ℓ x hx K).trans ?_
-    gcongr
-    rw [aDisc]
-    exact ENNReal.div_le_div (by exact_mod_cast (by omega : ℓ.length + K.card ≤ M))
-      (tsub_le_tsub_left (by exact_mod_cast (by omega : ℓ.length ≤ M)) _)
-  -- the parts of the view
-  have part2 : ∑ T ∈ ext ℓ, ind (T.1 x ∉ vDom (ℓ ++ viewOf K T)) *
-      termF (G.D T) T.perm groupStates (κ, T.perm x) ≤
-        (δ + (groupStates - 1 : ℕ) * epsC M + aTail M + aDisc M) * (ext ℓ).card := by
-    have hmaps : ∀ T ∈ ext ℓ, viewOf K T ∈ (ext ℓ).image (viewOf K) := fun T hT ↦
-      Finset.mem_image_of_mem _ hT
-    rw [← Finset.sum_fiberwise_of_maps_to hmaps, Finset.card_eq_sum_card_fiberwise hmaps,
-      Nat.cast_sum, Finset.mul_sum]
-    refine Finset.sum_le_sum fun vl hvl ↦ ?_
-    obtain ⟨T0, -, rfl⟩ := Finset.mem_image.mp hvl
-    have hfib : (ext ℓ).filter (fun T ↦ viewOf K T = viewOf K T0) = ext (ℓ ++ viewOf K T0) := by
-      ext T
-      rw [Finset.mem_filter, mem_ext_view]
-    rw [hfib]
-    have hLlen : (ℓ ++ viewOf K T0).length = ℓ.length + K.card := by
-      rw [List.length_append, length_viewOf]
-    have heq : ∑ T ∈ ext (ℓ ++ viewOf K T0), ind (T.1 x ∉ vDom (ℓ ++ viewOf K T)) *
-        termF (G.D T) T.perm groupStates (κ, T.perm x) =
-        ∑ T ∈ ext (ℓ ++ viewOf K T0), ind (T.1 x ∉ vDom (ℓ ++ viewOf K T0)) *
-          termF (G.D T0) T.perm groupStates (κ, T.perm x) :=
-      Finset.sum_congr rfl fun T hT ↦ by
-        have hv := ((mem_ext_view K T0 T).mp hT).2
-        rw [hv, termF_congr _ _ κ _ (hagree T T0 hv)]
-    rw [heq]
-    refine (sum_termF_trial_le (G.D T0) M κ _ x (by omega)).trans ?_
-    gcongr
-    · exact rho_le G T0 κ hκ
-    · exact aTail_mono (by omega)
-    · exact aDisc_mono (by omega)
-  have hgc : ((groupStates : ℕ) : ℝ≥0∞) = ((groupStates - 1 : ℕ) : ℝ≥0∞) + 1 := by
-    exact_mod_cast (Nat.sub_add_cancel hg1).symm
-  calc ∑ T ∈ ext ℓ, ind (HitT G T κ x)
-      ≤ ∑ T ∈ ext ℓ, (ind (T.1 x ∈ vDom (ℓ ++ viewOf K T)) +
-          ind (T.1 x ∉ vDom (ℓ ++ viewOf K T)) *
-            termF (G.D T) T.perm groupStates (κ, T.perm x)) := by
-        refine Finset.sum_le_sum fun T _ ↦ (hHit T).trans ?_
-        by_cases ha : T.1 x ∈ vDom (ℓ ++ viewOf K T)
-        · rw [ind_of ha, ind_of_not (not_not.mpr ha), zero_mul, add_zero]
-          exact termF_le_one _ _ _ _
-        · rw [ind_of_not ha, ind_of ha, zero_add, one_mul]
-    _ = ∑ T ∈ ext ℓ, ind (T.1 x ∈ vDom (ℓ ++ viewOf K T)) +
-          ∑ T ∈ ext ℓ, ind (T.1 x ∉ vDom (ℓ ++ viewOf K T)) *
-            termF (G.D T) T.perm groupStates (κ, T.perm x) := Finset.sum_add_distrib
-    _ ≤ aDisc M * (ext ℓ).card +
-          (δ + (groupStates - 1 : ℕ) * epsC M + aTail M + aDisc M) * (ext ℓ).card :=
-        add_le_add part1 part2
-    _ = (δ + eCouple groupStates M) * (ext ℓ).card := by
-        rw [eCouple_eq, hgc, epsC_eq]
-        ring
+/-! ## The record's keys -/
 
-/-! ## Trials at the adversary's queries and at the referee's calls -/
+variable {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞}
 
-/-- **A trial step** at position `j₀`: a new forward `U` query at `x` whose record, read off the
-log before it, hits. -/
-def trialStep {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
-    (rec : SplitLog → KeccakState → Rom.Shape) (j₀ : ℕ) (ℓ : SplitLog)
+/-- **The half queries a record's group reads**: the test's keys at the record's boundary, none
+for no record. -/
+noncomputable def recKeys (G : GroupTest P w δ) : Rom.Shape → Finset HalfQuery
+  | .none => ∅
+  | .st h p pw => G.keys (shapeHistory (.st h p pw))
+  | .sq h p => G.keys (shapeHistory (.sq h p))
+
+theorem card_recKeys_le (G : GroupTest P w δ) {κ : Rom.Shape} (hκ : ShapeOk P κ) :
+    (recKeys G κ).card ≤ w := by
+  cases κ with
+  | none => simp [recKeys]
+  | st h p pw => exact G.card_keys _ (shapeOk_hist hκ (by simp)).1 (shapeOk_hist hκ (by simp)).2
+  | sq h p => exact G.card_keys _ (shapeOk_hist hκ (by simp)).1 (shapeOk_hist hκ (by simp)).2
+
+theorem recKeys_of_ne (G : GroupTest P w δ) {κ : Rom.Shape} (h : κ ≠ .none) :
+    recKeys G κ = G.keys (shapeHistory κ) := by
+  cases κ with
+  | none => exact absurd rfl h
+  | st h p pw => rfl
+  | sq h p => rfl
+
+/-! ## The alias at a forward `U` query -/
+
+/-- **An alias step**: a new forward `U` query at `x` whose answer lies in the known domain of `V`
+after the view of its record's keys, the record read off the log before the query. -/
+def AliasStep (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
     (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
-  ℓ.length = j₀ ∧ ∃ x, e.1 = .fwd .u x ∧ IsNew ℓ (.fwd .u x) ∧ HitT G T (rec ℓ x) x
+  ∃ x, e.1 = .fwd .u x ∧ IsNew ℓ (.fwd .u x) ∧ T.1 x ∈ vDom (ℓ ++ viewOf (recKeys G (rec ℓ x)) T)
 
-theorem sum_ext_trialStep_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
-    (rec : SplitLog → KeccakState → Rom.Shape) (hrec : ∀ ℓ x, ShapeOk P (rec ℓ x))
-    (j₀ n : ℕ) (ℓ : SplitLog) (q : HalfQuery) (hℓ : ℓ.length ≤ n) :
-    ∑ T ∈ ext ℓ, ind (trialStep G rec j₀ ℓ (q, T.ans q) T) ≤
-      (if ℓ.length = j₀ then δ + eCouple groupStates (n + w + 2 * groupStates + 2) else 0) *
-        (ext ℓ).card := by
-  by_cases hj : ℓ.length = j₀
-  swap
-  · rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not fun h ↦ hj h.1]
-    exact zero_le
-  simp only [hj, ↓reduceIte]
+/-- **An alias step** is raised on at most `aDisc (n + w)` of the completions of a log of at most
+`n` entries. -/
+theorem sum_ext_aliasStep_le (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape)
+    (hrec : ∀ ℓ x, ShapeOk P (rec ℓ x)) (n : ℕ) (ℓ : SplitLog) (hℓ : ℓ.length ≤ n)
+    (q : HalfQuery) :
+    ∑ T ∈ ext ℓ, ind (AliasStep G rec ℓ (q, T.ans q) T) ≤ aDisc (n + w) * (ext ℓ).card := by
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
   · by_cases hx : IsNew ℓ (.fwd .u x)
     · refine le_trans (Finset.sum_le_sum fun T _ ↦ ind_mono fun h ↦ ?_)
-        (sum_ext_hitT_le G n ℓ hℓ x hx (rec ℓ x) (hrec ℓ x))
-      obtain ⟨-, x', hx', -, hhit⟩ := h
-      cases hx'
-      exact hhit
+        ((sum_ext_alias_le ℓ x hx (recKeys G (rec ℓ x))).trans ?_)
+      · obtain ⟨x', hx', -, ha⟩ := h
+        cases hx'
+        exact ha
+      · gcongr
+        rw [aDisc]
+        have hK := card_recKeys_le G (hrec ℓ x)
+        exact ENNReal.div_le_div (by exact_mod_cast (by omega : ℓ.length + _ ≤ n + w))
+          (tsub_le_tsub_left (by exact_mod_cast (by omega : ℓ.length ≤ n + w)) _)
     · rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not fun h ↦ ?_]
       · exact zero_le
-      · obtain ⟨-, x', hx', hnew, -⟩ := h
+      · obtain ⟨x', hx', hnew, -⟩ := h
         cases hx'
         exact hx hnew
   all_goals
     rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not fun h ↦ ?_]
     · exact zero_le
-    · obtain ⟨-, x', hx', -⟩ := h
+    · obtain ⟨x', hx', -⟩ := h
       cases hx'
 
-theorem stepEv_of_trialAt {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} {G : GroupTest P w δ}
-    {T : Tables} {rec : SplitLog → KeccakState → Rom.Shape} {ℓ : SplitLog} {s start : ℕ}
-    (hs : start ≤ s) (h : TrialAt G T rec ℓ s) : StepEv (trialStep G rec s) T start ℓ := by
-  obtain ⟨x, a, he, hnew, hhit⟩ := h
-  obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp he
-  exact ⟨s, (.fwd .u x, a), hs, he, by rw [List.length_take, min_eq_left hlt.le], x, rfl, hnew,
-    hhit⟩
+/-! ## The trial at a forward completion -/
 
-theorem sum_range_ite_le (a j₀ Q : ℕ) (c : ℝ≥0∞) :
-    ∑ i ∈ Finset.range Q, (if a + i = j₀ then c else 0) ≤ c := by
-  rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul]
-  calc (((Finset.range Q).filter fun i ↦ a + i = j₀).card : ℝ≥0∞) * c ≤ 1 * c := by
+/-- **A trial at a forward completion**: a new forward `V` query at `m`, where `m` is the answer of
+the first forward `U` query at some `x`, at position `i`, whose record `rec (ℓ.take i) x` keeps `m`
+out of the known domain of `V` in the view of its keys, and whose group, from the state `V (U x)`,
+hits. -/
+def TrialC (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
+    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+  ∃ m, e.1 = .fwd .v m ∧ IsNew ℓ (.fwd .v m) ∧ ∃ i x, ℓ[i]? = some (.fwd .u x, m) ∧
+    IsNew (ℓ.take i) (.fwd .u x) ∧
+    m ∉ vDom (viewOf (recKeys G (rec (ℓ.take i) x)) T) ∧ HitT G T (rec (ℓ.take i) x) x
+
+/-- The answers of the forward `U` queries of a log. -/
+def fwdUOuts (ℓ : SplitLog) : List KeccakState :=
+  ℓ.filterMap fun e ↦ match e with
+    | (.fwd .u _, m) => some m
+    | _ => none
+
+/-- **A forward completion**: a new forward `V` query at the answer of a forward `U` query. -/
+def FwdCompletes (ℓ : SplitLog) (q : HalfQuery) : Prop :=
+  ∃ m, q = .fwd .v m ∧ m ∉ vDom ℓ ∧ m ∈ fwdUOuts ℓ
+
+theorem fwdCompletes_of_trialC {G : GroupTest P w δ} {rec : SplitLog → KeccakState → Rom.Shape}
+    {ℓ : SplitLog} {e : HalfQuery × KeccakState} {T : Tables} (h : TrialC G rec ℓ e T) :
+    FwdCompletes ℓ e.1 := by
+  obtain ⟨m, hm, hnew, i, x, hi, -⟩ := h
+  refine ⟨m, hm, hnew, ?_⟩
+  simp only [fwdUOuts, List.mem_filterMap]
+  exact ⟨_, List.mem_of_getElem? hi, rfl⟩
+
+/-- Two first forward `U` queries with one answer in a log that tables complete are the same
+query. -/
+theorem first_fwdU_unique {ℓ : SplitLog} {T : Tables} (hT : T ∈ ext ℓ) {i i' : ℕ}
+    {x x' m : KeccakState} (hi : ℓ[i]? = some (.fwd .u x, m)) (hn : IsNew (ℓ.take i) (.fwd .u x))
+    (hi' : ℓ[i']? = some (.fwd .u x', m)) (hn' : IsNew (ℓ.take i') (.fwd .u x')) :
+    i = i' ∧ x = x' := by
+  have h1 := (mem_ext.mp hT) _ (List.mem_of_getElem? hi)
+  have h2 := (mem_ext.mp hT) _ (List.mem_of_getElem? hi')
+  simp only [Tables.ans] at h1 h2
+  have hx : x = x' := T.1.injective (h1.trans h2.symm)
+  subst hx
+  refine ⟨?_, rfl⟩
+  by_contra hne
+  rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+  · apply hn'
+    rw [← List.take_append_drop (i + 1) (ℓ.take i'), uDom_append_log]
+    refine List.mem_append_left _ ?_
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    have : (ℓ.take (i + 1)) = ℓ.take i ++ [(.fwd .u x, m)] := by
+      rw [List.take_add_one, hi]
+      rfl
+    rw [this, uDom_append_log]
+    simp [uDom, uEdges, uEdge]
+  · apply hn
+    rw [← List.take_append_drop (i' + 1) (ℓ.take i), uDom_append_log]
+    refine List.mem_append_left _ ?_
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    have : (ℓ.take (i' + 1)) = ℓ.take i' ++ [(.fwd .u x, m)] := by
+      rw [List.take_add_one, hi']
+      rfl
+    rw [this, uDom_append_log]
+    simp [uDom, uEdges, uEdge]
+
+/-- **The trial at a forward completion** is a hit on at most `δ + eCouple g M` of the completions
+of a log of at most `n` entries, `M = n + w + 2g + 2`. -/
+theorem sum_ext_trialC_le (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape)
+    (hrec : ∀ ℓ x, ShapeOk P (rec ℓ x)) (n : ℕ) (ℓ : SplitLog) (hℓ : ℓ.length ≤ n)
+    (q : HalfQuery) :
+    ∑ T ∈ ext ℓ, ind (TrialC G rec ℓ (q, T.ans q) T) ≤
+      (δ + eCouple groupStates (n + w + 2 * groupStates + 2)) * (ext ℓ).card := by
+  classical
+  set M := n + w + 2 * groupStates + 2
+  set b := δ + eCouple groupStates M
+  have hg1 : 1 ≤ groupStates := Nat.succ_pos _
+  -- the first forward `U` query answered by `m`, if any
+  by_cases hex : ∃ m, q = .fwd .v m ∧ IsNew ℓ (.fwd .v m) ∧ ∃ i x, ℓ[i]? = some (.fwd .u x, m) ∧
+      IsNew (ℓ.take i) (.fwd .u x)
+  swap
+  · rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not fun h ↦ ?_]
+    · exact zero_le
+    · obtain ⟨m, hm, hnew, i, x, hi, hn, -⟩ := h
+      exact hex ⟨m, hm, hnew, i, x, hi, hn⟩
+  obtain ⟨m, rfl, hnew, i, x, hi, hn⟩ := hex
+  set κ := rec (ℓ.take i) x
+  set K := recKeys G κ
+  have hκ := hrec (ℓ.take i) x
+  have hK : K.card ≤ w := card_recKeys_le G hκ
+  have hm : m ∉ vDom ℓ := hnew
+  -- on a completion, the trial is the one at `x`
+  have hred : ∀ T ∈ ext ℓ, ind (TrialC G rec ℓ (.fwd .v m, T.ans (.fwd .v m)) T) ≤
+      ind (m ∉ vDom (viewOf K T)) * termF (G.D T) T.perm groupStates (κ, T.2 m) := by
+    intro T hT
+    by_cases ht : TrialC G rec ℓ (.fwd .v m, T.ans (.fwd .v m)) T
+    · rw [ind_of ht]
+      obtain ⟨m', hm', -, i', x', hi', hn', hv, hhit⟩ := ht
+      simp only [HalfQuery.fwd.injEq, true_and] at hm'
+      subst hm'
+      obtain ⟨hii, hxx⟩ := first_fwdU_unique hT hi' hn' hi hn
+      rw [hii, hxx] at hv hhit
+      rw [ind_of hv, one_mul]
+      have hux : T.1 x = m := by
+        have := (mem_ext.mp hT) _ (List.mem_of_getElem? hi)
+        simpa [Tables.ans] using this
+      have : T.perm x = T.2 m := by rw [Tables.perm, hux]
+      rw [← this]
+      exact hhit
+    · rw [ind_of_not ht]
+      exact zero_le
+  by_cases hne : κ = .none
+  · rw [Finset.sum_eq_zero fun T hT ↦ le_antisymm ((hred T hT).trans (by
+      rw [hne]; simp [termF])) zero_le]
+    exact zero_le
+  obtain ⟨hr, hb⟩ := shapeOk_hist hκ hne
+  have hK' : K = G.keys (shapeHistory κ) := recKeys_of_ne G hne
+  have hagree : ∀ T T0 : Tables, viewOf K T = viewOf K T0 →
+      Agree (G.D T) (G.D T0) (shapeHistory κ) := fun T T0 hv h' hp hnb ↦
+    G.reads _ hr hb T T0 (by rw [← hK']; exact ans_eq_of_view hv) h' hp hnb
+  have hmaps : ∀ T ∈ ext ℓ, viewOf K T ∈ (ext ℓ).image (viewOf K) := fun T hT ↦
+    Finset.mem_image_of_mem _ hT
+  calc ∑ T ∈ ext ℓ, ind (TrialC G rec ℓ (.fwd .v m, T.ans (.fwd .v m)) T)
+      ≤ ∑ T ∈ ext ℓ, ind (m ∉ vDom (viewOf K T)) *
+          termF (G.D T) T.perm groupStates (κ, T.2 m) := Finset.sum_le_sum hred
+    _ = ∑ vl ∈ (ext ℓ).image (viewOf K), ∑ T ∈ (ext ℓ).filter (fun T ↦ viewOf K T = vl),
+          ind (m ∉ vDom (viewOf K T)) * termF (G.D T) T.perm groupStates (κ, T.2 m) :=
+        (Finset.sum_fiberwise_of_maps_to hmaps _).symm
+    _ ≤ ∑ vl ∈ (ext ℓ).image (viewOf K),
+          b * ((ext ℓ).filter (fun T ↦ viewOf K T = vl)).card := by
+        refine Finset.sum_le_sum fun vl hvl ↦ ?_
+        obtain ⟨T0, -, rfl⟩ := Finset.mem_image.mp hvl
+        have hfib : (ext ℓ).filter (fun T ↦ viewOf K T = viewOf K T0) =
+            ext (ℓ ++ viewOf K T0) := by
+          ext T
+          rw [Finset.mem_filter, mem_ext_view]
+        rw [hfib]
+        by_cases hv0 : m ∈ vDom (viewOf K T0)
+        · rw [Finset.sum_eq_zero fun T hT ↦ by
+            rw [((mem_ext_view K T0 T).mp hT).2, ind_of_not (not_not.mpr hv0), zero_mul]]
+          exact zero_le
+        have heq : ∑ T ∈ ext (ℓ ++ viewOf K T0), ind (m ∉ vDom (viewOf K T)) *
+            termF (G.D T) T.perm groupStates (κ, T.2 m) =
+            ∑ T ∈ ext (ℓ ++ viewOf K T0), termF (G.D T0) T.perm groupStates (κ, T.2 m) :=
+          Finset.sum_congr rfl fun T hT ↦ by
+            have hv := ((mem_ext_view K T0 T).mp hT).2
+            rw [hv, ind_of hv0, one_mul, termF_congr _ _ κ _ (hagree T T0 hv)]
+        rw [heq]
+        have hLlen : (ℓ ++ viewOf K T0).length = ℓ.length + K.card := by
+          rw [List.length_append, length_viewOf]
+        have hmL : m ∉ vDom (ℓ ++ viewOf K T0) := by
+          rw [vDom_append_log, List.mem_append, not_or]
+          exact ⟨hm, hv0⟩
+        refine (sum_termF_first_le (G.D T0) M κ _ m hmL (by omega)).trans ?_
         gcongr
-        exact_mod_cast Finset.card_le_one.mpr fun i hi i' hi' ↦ by
-          rw [Finset.mem_filter] at hi hi'
-          omega
-    _ = c := one_mul c
+        have hgc : ((groupStates : ℕ) : ℝ≥0∞) = ((groupStates - 1 : ℕ) : ℝ≥0∞) + 1 := by
+          exact_mod_cast (Nat.sub_add_cancel hg1).symm
+        calc rho (G.D T0) κ + (groupStates - 1 : ℕ) * epsC M + aTail (ℓ ++ viewOf K T0).length +
+              aDisc (ℓ ++ viewOf K T0).length
+            ≤ δ + (groupStates - 1 : ℕ) * epsC M + aTail M + aDisc M := by
+              gcongr
+              · exact rho_le G T0 κ hκ
+              · exact aTail_mono (by omega)
+              · exact aDisc_mono (by omega)
+          _ ≤ δ + eCouple groupStates M := by
+              rw [add_assoc, add_assoc, eCouple_eq, hgc, epsC_eq]
+              gcongr
+              calc ((groupStates - 1 : ℕ) : ℝ≥0∞) * (aDisc M + aDisc M + aTail M) +
+                    (aTail M + aDisc M)
+                  ≤ ((groupStates - 1 : ℕ) : ℝ≥0∞) * (aDisc M + aDisc M + aTail M) +
+                    (aDisc M + aDisc M + aTail M) := by
+                    exact add_le_add le_rfl (by
+                      rw [add_comm (aDisc M + aDisc M) (aTail M)]
+                      exact add_le_add le_rfl le_add_self)
+                _ = _ := by ring
+    _ = b * (ext ℓ).card := by
+        rw [← Finset.mul_sum, ← Nat.cast_sum, ← Finset.card_eq_sum_card_fiberwise hmaps]
 
-/-- **A trial at the adversary's `s`-th half query** has probability at most `δ + eCouple g M`,
-for records `rec c` read off the log before the query, every `M = n + w + 2g + 2` with `Q ≤ n`. -/
-theorem trialAt_adversary_le (A : SplitAdversary) (Q : ℕ)
-    (hA : Common.QueryCostAtMost A halfCost Q) (n : ℕ) (hn : Q ≤ n)
-    {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
-    (rec : ℕ → SplitLog → KeccakState → Rom.Shape) (hrec : ∀ c ℓ x, ShapeOk P (rec c ℓ x))
-    (s : ℕ) :
-    Pr{let r ← splitExperiment A}[TrialAt G r.1 (rec s) r.2.2 s] ≤
-      δ + eCouple groupStates (n + w + 2 * groupStates + 2) := by
-  set c := δ + eCouple groupStates (n + w + 2 * groupStates + 2)
-  have heng := sum_ext_prEvent_le Q (trialStep G (rec s) s)
-    (fun j ↦ if j = s then c else 0) (fun _ _ _ ↦ False) 0
-    (fun ℓ q hℓ ↦ sum_ext_trialStep_le G (rec s) (hrec s) s n ℓ q (by omega))
-    (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
-    A Q hA [] (by simp)
-  refine prEvent_splitExperiment_le A _ c (le_trans (Finset.sum_le_sum fun T _ ↦
-    prEvent_mono _ _ _ fun z h ↦ Or.inl (stepEv_of_trialAt (Nat.zero_le _) h)) (heng.trans ?_))
-  rw [add_zero]
+/-! ## The open forward edges -/
+
+/-- **The open forward `U` edges** of a log: the answers of its forward `U` queries outside the
+known domain of `V`. A forward completion closes one; a half query opens at most one. -/
+noncomputable def openU (ℓ : SplitLog) : ℕ :=
+  ((fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ)).card
+
+theorem fwdUOuts_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+    fwdUOuts (ℓ ++ [e]) = fwdUOuts ℓ ++ fwdUOuts [e] := List.filterMap_append
+
+theorem openU_append_le (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+    openU (ℓ ++ [e]) ≤ openU ℓ + 1 := by
+  unfold openU
+  have hsub : (fwdUOuts (ℓ ++ [e])).toFinset.filter (· ∉ vDom (ℓ ++ [e])) ⊆
+      (fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ) ∪ (fwdUOuts [e]).toFinset := by
+    intro z hz
+    rw [Finset.mem_filter, List.mem_toFinset, fwdUOuts_append, List.mem_append,
+      vDom_append_log] at hz
+    rw [Finset.mem_union, Finset.mem_filter, List.mem_toFinset, List.mem_toFinset]
+    rcases hz.1 with h | h
+    · exact .inl ⟨h, fun h' ↦ hz.2 (List.mem_append_left _ h')⟩
+    · exact .inr h
+  refine (Finset.card_le_card hsub).trans ((Finset.card_union_le _ _).trans ?_)
   gcongr
-  exact sum_range_ite_le _ _ _ _
+  have : (fwdUOuts [e]).length ≤ 1 := by
+    obtain ⟨q, a⟩ := e
+    rcases q with ⟨_ | _, _⟩ | ⟨_ | _, _⟩ <;> simp [fwdUOuts]
+  exact (List.toFinset_card_le _).trans this
 
-/-- **A trial at the `U` query of the referee's `c`-th call** has probability at most
-`δ + eCouple g M`, for a referee of at most `m` calls, records `rec |ℓA|` read off the log before
-the query and `M = Q + 2m + w + 2g + 2`. -/
-theorem trialAt_referee_le (A : SplitAdversary) (Q : ℕ)
-    (hA : Common.QueryCostAtMost A halfCost Q)
-    (ref : PublicInput × Proof → SplitLog → OracleComp PSpec Unit) (m : ℕ)
-    (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) m)
-    {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
-    (rec : ℕ → SplitLog → KeccakState → Rom.Shape) (hrec : ∀ c ℓ x, ShapeOk P (rec c ℓ x))
-    (c : ℕ) :
-    Pr{let r ← splitExperiment A}[TrialAt G r.1 (rec r.2.2.length)
-        (mainLog r.1 (ref r.2.1 r.2.2) r.2.2) (r.2.2.length + 2 * c)] ≤
-      δ + eCouple groupStates (Q + 2 * m + w + 2 * groupStates + 2) := by
-  set n := Q + 2 * m
+theorem openU_append_completes {ℓ : SplitLog} {q : HalfQuery} (hq : FwdCompletes ℓ q)
+    (a : KeccakState) : openU (ℓ ++ [(q, a)]) + 1 ≤ openU ℓ := by
+  obtain ⟨m, rfl, hm, hmu⟩ := hq
+  unfold openU
+  have hf : fwdUOuts (ℓ ++ [(.fwd .v m, a)]) = fwdUOuts ℓ := by
+    rw [fwdUOuts_append]
+    simp [fwdUOuts]
+  have hv : vDom (ℓ ++ [(.fwd .v m, a)]) = vDom ℓ ++ [m] := by
+    rw [vDom_append_log]
+    simp [vDom, vEdges, vEdge]
+  rw [hf, hv]
+  have h1 : (fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ ++ [m]) ⊆
+      (fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ) := by
+    intro z hz
+    rw [Finset.mem_filter] at hz ⊢
+    exact ⟨hz.1, fun h ↦ hz.2 (List.mem_append_left _ h)⟩
+  have h2 : m ∈ (fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ) := by
+    rw [Finset.mem_filter, List.mem_toFinset]
+    exact ⟨hmu, hm⟩
+  have h3 : m ∉ (fwdUOuts ℓ).toFinset.filter (· ∉ vDom ℓ ++ [m]) := by
+    rw [Finset.mem_filter]
+    exact fun h ↦ h.2 (List.mem_append_right _ (List.mem_singleton_self _))
+  exact Finset.card_lt_card ((Finset.ssubset_iff_of_subset h1).2 ⟨m, h2, h3⟩)
+
+/-- **The trial's potential**: a forward completion costs twice `κ`, paid from the open forward
+edges at `κ` each, which a half query raises by at most one. -/
+theorem trialPotential_step (κ : ℝ≥0∞) (ℓ : SplitLog) (q : HalfQuery) (y : KeccakState) :
+    ind (FwdCompletes ℓ q) * (2 * κ) + (openU (ℓ ++ [(q, y)]) : ℝ≥0∞) * κ ≤
+      (openU ℓ : ℝ≥0∞) * κ + κ := by
+  by_cases hq : FwdCompletes ℓ q
+  · rw [ind_of hq, one_mul]
+    have h := openU_append_completes hq y
+    have h' : ((openU (ℓ ++ [(q, y)]) + 2 : ℕ) : ℝ≥0∞) ≤ (openU ℓ + 1 : ℕ) := by
+      exact_mod_cast (by omega : openU (ℓ ++ [(q, y)]) + 2 ≤ openU ℓ + 1)
+    calc 2 * κ + (openU (ℓ ++ [(q, y)]) : ℝ≥0∞) * κ
+        = ((openU (ℓ ++ [(q, y)]) + 2 : ℕ) : ℝ≥0∞) * κ := by push_cast; ring
+      _ ≤ ((openU ℓ + 1 : ℕ) : ℝ≥0∞) * κ := by gcongr
+      _ = _ := by push_cast; ring
+  · rw [ind_of_not hq, zero_mul, zero_add]
+    have h' : ((openU (ℓ ++ [(q, y)]) : ℕ) : ℝ≥0∞) ≤ (openU ℓ + 1 : ℕ) := by
+      exact_mod_cast openU_append_le ℓ (q, y)
+    calc (openU (ℓ ++ [(q, y)]) : ℝ≥0∞) * κ ≤ ((openU ℓ + 1 : ℕ) : ℝ≥0∞) * κ := by gcongr
+      _ = _ := by push_cast; ring
+
+
+/-! ## The trials on the main log -/
+
+/-- **The steps of a trial**: an alias at a forward `U` query, or a trial at a forward completion,
+for the test `G` and records read off the log before the query by `rec`. -/
+def TrialSteps (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
+    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+  AliasStep G rec ℓ e T ∨ TrialC G rec ℓ e T
+
+/-- **One step of a trial**: an alias on at most `aDisc (n + w)` of the completions of a log of at
+most `n` entries, a trial on at most `b = δ + eCouple g M` of them and only at a forward
+completion. -/
+theorem sum_ext_trialSteps_le (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape)
+    (hrec : ∀ ℓ x, ShapeOk P (rec ℓ x)) (n : ℕ) (ℓ : SplitLog) (hℓ : ℓ.length ≤ n)
+    (q : HalfQuery) :
+    ∑ T ∈ ext ℓ, ind (TrialSteps G rec ℓ (q, T.ans q) T) ≤
+      (aDisc (n + w) + ind (FwdCompletes ℓ q) *
+        (δ + eCouple groupStates (n + w + 2 * groupStates + 2))) * (ext ℓ).card := by
+  have hT : ∑ T ∈ ext ℓ, ind (TrialC G rec ℓ (q, T.ans q) T) ≤
+      ind (FwdCompletes ℓ q) * (δ + eCouple groupStates (n + w + 2 * groupStates + 2)) *
+        (ext ℓ).card := by
+    by_cases hq : FwdCompletes ℓ q
+    · rw [ind_of hq, one_mul]
+      exact sum_ext_trialC_le G rec hrec n ℓ hℓ q
+    · rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not fun h ↦ hq (fwdCompletes_of_trialC h)]
+      exact zero_le
+  calc ∑ T ∈ ext ℓ, ind (TrialSteps G rec ℓ (q, T.ans q) T)
+      ≤ ∑ T ∈ ext ℓ, (ind (AliasStep G rec ℓ (q, T.ans q) T) +
+          ind (TrialC G rec ℓ (q, T.ans q) T)) :=
+        Finset.sum_le_sum fun T _ ↦ ind_or_le _ _
+    _ = _ := Finset.sum_add_distrib
+    _ ≤ aDisc (n + w) * (ext ℓ).card + ind (FwdCompletes ℓ q) *
+          (δ + eCouple groupStates (n + w + 2 * groupStates + 2)) * (ext ℓ).card :=
+        add_le_add (sum_ext_aliasStep_le G rec hrec n ℓ hℓ q) hT
+    _ = _ := by ring
+
+/-- **The trials on the main log**: for an adversary run from `ℓ₀` and a referee of at most
+`m z` calls on its output `z`, the adversary's half queries and `2 m z` together at most `Q` on
+every run, with records `recA` in the adversary's log and `recR ℓA` in the referee's, a step of a
+trial has probability at most `Q (aDisc (n + w) + b / 2)` and `b / 2` for each open forward edge
+of `ℓ₀`, per completion of `ℓ₀`, with `n = |ℓ₀| + Q`, `b = δ + eCouple g M` and
+`M = n + w + 2g + 2`. -/
+theorem sum_ext_mainLog_trials_le {β : Type} (A : OracleComp SplitOracles β) (Q : ℕ)
+    (m : β → ℕ) (hA : QueryCostThenAtMost A halfCost (fun z ↦ 2 * m z) Q)
+    (ref : β → SplitLog → OracleComp PSpec Unit)
+    (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) (m z)) (ℓ₀ : SplitLog)
+    (G : GroupTest P w δ) (recA : SplitLog → KeccakState → Rom.Shape)
+    (recR : SplitLog → SplitLog → KeccakState → Rom.Shape) (hrecA : ∀ ℓ x, ShapeOk P (recA ℓ x))
+    (hrecR : ∀ ℓA ℓ x, ShapeOk P (recR ℓA ℓ x)) :
+    ∑ T ∈ ext ℓ₀, Pr{let z ← (simulateQ (loggedSplit T) A).run ℓ₀}[
+        StepEv (TrialSteps G recA) T ℓ₀.length z.2 ∨
+          StepEv (TrialSteps G (recR z.2)) T z.2.length (mainLog T (ref z.1 z.2) z.2)] ≤
+      (Q * (aDisc (ℓ₀.length + Q + w) +
+          (δ + eCouple groupStates (ℓ₀.length + Q + w + 2 * groupStates + 2)) / 2) +
+        (openU ℓ₀ : ℝ≥0∞) *
+          ((δ + eCouple groupStates (ℓ₀.length + Q + w + 2 * groupStates + 2)) / 2)) *
+        (ext ℓ₀).card := by
+  set n := ℓ₀.length + Q
   set b := δ + eCouple groupStates (n + w + 2 * groupStates + 2)
-  have hTerm : ∀ (z : PublicInput × Proof) (ℓA : SplitLog), ℓA.length ≤ Q →
-      ∑ T ∈ ext ℓA, ind (TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
-        (ℓA.length + 2 * c)) ≤ b * (ext ℓA).card := by
-    intro z ℓA hℓA
-    have h := sum_ext_prEvent_le n (trialStep G (rec ℓA.length) (ℓA.length + 2 * c))
-      (fun j ↦ if j = ℓA.length + 2 * c then b else 0) (fun _ _ _ ↦ False) 0
-      (fun ℓ q hℓ ↦ sum_ext_trialStep_le G _ (hrec _) _ n ℓ q hℓ.le)
-      (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
-      (refereeR (ref z ℓA)) (2 * m) (queryCost_simulateQ_halfP _ _ (hR _ _)) ℓA
-      (by omega)
-    simp only [or_false, add_zero] at h
-    calc ∑ T ∈ ext ℓA, ind (TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
-          (ℓA.length + 2 * c))
-        ≤ ∑ T ∈ ext ℓA, Pr{let z' ← (simulateQ (loggedSplit T)
-            (refereeR (ref z ℓA))).run ℓA}[
-              StepEv (trialStep G (rec ℓA.length) (ℓA.length + 2 * c)) T ℓA.length z'.2] := by
-          refine Finset.sum_le_sum fun T _ ↦ ?_
-          rw [prEvent_run_refereeR]
-          exact ind_mono (stepEv_of_trialAt (Nat.le_add_right _ _))
-      _ ≤ _ := h.trans (by gcongr; exact sum_range_ite_le _ _ _ _)
-  have heng := sum_ext_prEvent_le Q (fun _ _ _ ↦ False) (fun _ ↦ 0)
-    (fun T z ℓA ↦ TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
-      (ℓA.length + 2 * c)) b
-    (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
-    hTerm A Q hA [] (by simp)
-  refine prEvent_splitExperiment_le A _ b (le_trans (Finset.sum_le_sum fun T _ ↦
-    prEvent_mono _ _ _ fun z h ↦ Or.inr h) (heng.trans ?_))
-  rw [Finset.sum_const_zero, zero_add]
+  have hb : 2 * (b / 2) = b := ENNReal.mul_div_cancel two_ne_zero ENNReal.ofNat_ne_top
+  refine sum_ext_mainLog_le A Q m hA ref hR ℓ₀ (TrialSteps G recA)
+    (fun ℓA ↦ TrialSteps G (recR ℓA))
+    (fun ℓ q ↦ aDisc (n + w) + ind (FwdCompletes ℓ q) * (2 * (b / 2)))
+    (fun ℓ ↦ (openU ℓ : ℝ≥0∞) * (b / 2)) (aDisc (n + w) + b / 2)
+    (fun ℓ q hℓ ↦ by
+      rw [hb]; exact sum_ext_trialSteps_le G recA hrecA n ℓ hℓ.le q)
+    (fun ℓA ℓ q hℓ ↦ by
+      rw [hb]; exact sum_ext_trialSteps_le G (recR ℓA) (hrecR ℓA) n ℓ hℓ.le q)
+    (fun ℓ q y _ ↦ ?_)
+  calc aDisc (n + w) + ind (FwdCompletes ℓ q) * (2 * (b / 2)) +
+        (openU (ℓ ++ [(q, y)]) : ℝ≥0∞) * (b / 2)
+      = aDisc (n + w) + (ind (FwdCompletes ℓ q) * (2 * (b / 2)) +
+        (openU (ℓ ++ [(q, y)]) : ℝ≥0∞) * (b / 2)) := by ring
+    _ ≤ aDisc (n + w) + ((openU ℓ : ℝ≥0∞) * (b / 2) + b / 2) :=
+        add_le_add le_rfl (trialPotential_step (b / 2) ℓ q y)
+    _ = _ := by ring
 
 end
 end Recursion.Split

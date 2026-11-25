@@ -269,7 +269,7 @@ variable {V}
 has the height of level `k`'s code and the width of its leaves. -/
 theorem commit_shape_wd {H : List Ev} (t : Trace V H)
     (hacc : V.program.after H = some (.ret true))
-    (hr : V.program.Reachable H) (hnoR : NoBad V H) {k : ℕ}
+    (hr : V.program.Reachable H) (hnoR : NoBadOpened V t) {k : ℕ}
     (hk : k ≤ t.o.mids.length) {lv : Whir.Level} (hlv : t.o.levels[k]? = some lv) :
     ∃ W, (commits H)[k]? = some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
   have hsep := thresholdsSeparate
@@ -320,20 +320,19 @@ theorem commits_getElem?_of_prefix {h H : List Ev} (hp : h <+: H) {j : ℕ}
 
 variable (V)
 
-/-- **An event of a proof's challenge groups on a list without a collision is a group with a bad
-end**: if the verifier accepts, through the list too, the list has no collision, and a group
-without an opening has bad challenges or an unsupported member or residual passes a query group,
-then a group of the history read through the list has a bad end. -/
-theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
-    {L : List Bytes} {π : Proof} (hacc : Accepted V hash perm π)
-    (hl : Accepted V (listedTable V.prog hash L) perm π) (hcol : ¬ Collision V.prog hash L)
-    (hev : BadGroup V hash perm L π ∨ ∃ i, QueryPassAt V hash perm L π i) :
+/-- **An unsupported member or residual passing a query group on a list without a collision is a
+group whose query event passes**: if the verifier accepts, through the list too, the list has no
+collision, an unsupported member or residual passes the query group of a level, and no group has bad
+challenges witnessed by a reading that keeps the opened columns of the stack's word, then a query
+group of the history read through the list lets it pass (`QueryPassEnd`). -/
+theorem queryPassEnd_of_queryPass {hash : Bytes → Option Digest}
+    {perm : KeccakState → Option KeccakState} {L : List Bytes} {π : Proof}
+    (hl : Accepted V (listedTable V.prog hash L) perm π) (hcol : ¬ Collision V.prog hash L) {i : ℕ}
+    (hev : QueryPassAt V hash perm L π i)
+    (hnoR : ∀ t : Trace V (listedHistory V hash perm L π), NoBadOpened V t) :
     ∃ h₁ h₂, h₂ <+: listedHistory V hash perm L π ∧ Boundary h₁ ∧
-      GroupEnd V.program h₁ h₂ ∧ BadEnd V h₁ h₂ := by
-  by_cases hR : BadGroup V hash perm L π
-  · obtain ⟨-, h₁, h₂, hp, hb, hg, hbc⟩ := hR
-    exact ⟨h₁, h₂, hp, hb, hg, Or.inl hbc⟩
-  obtain ⟨i, -, o, ho, hq⟩ := hev.resolve_left hR
+      GroupEnd V.program h₁ h₂ ∧ QueryPassEnd V h₁ h₂ := by
+  obtain ⟨-, o, ho, hq⟩ := hev
   have hinj := answersInj_of_not_collision hcol
   have hafter : V.program.after (listedHistory V hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
@@ -341,7 +340,7 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
   obtain ⟨t⟩ := trace_of_accepts V hafter
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
   subst hoo
-  have hnoR : NoBad V (listedHistory V hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR := hnoR t
   have hi : i ≤ t.o.mids.length := by rcases hq with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   obtain ⟨pre, e, g, q, hqp, hpre, hfr, hlay, hrate, hcl, hbat, hlev, hk, hmid, hfin⟩ :=
     queryPoint_of_openingRun V t.ho hi
@@ -363,7 +362,7 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
   obtain ⟨W, hW⟩ := commit_shape_wd t hafter hr hnoR hi hlv'
   have hcsk : (commits pre)[i]? = (commits (listedHistory V hash perm L π))[i]? :=
     commits_getElem?_of_prefix ((List.prefix_append _ _).trans hpre) (by omega)
-  refine ⟨pre, pre ++ e, hpre, hb, hge, Or.inr ⟨q, hqp, ⟨hκ0, hR0, hlf, W, ?_⟩, e, g, rfl, hfr, ?_⟩⟩
+  refine ⟨pre, pre ++ e, hpre, hb, hge, ⟨q, hqp, ⟨hκ0, hR0, hlf, W, ?_⟩, e, g, rfl, hfr, ?_⟩⟩
   · rw [hk, hcsk, hW, hcode]
   · obtain ⟨qlay, qrate, qcl, qbat, qlev, qk, qlv, qr, qpre⟩ := q
     dsimp only at hlay hrate hcl hbat hlev hk hmid hfin hcnt hR0 hκ0 hlf hnext ⊢
@@ -391,6 +390,24 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
       simp only [QueryPoint.Passes]
       rw [listedO_congr hcsk, foldedWord_congr _ _ hcsk]
       exact hql
+
+/-- **An event of a proof's challenge groups on a list without a collision is a group with a bad
+end**: if the verifier accepts, through the list too, the list has no collision, and a group
+without an opening has bad challenges or an unsupported member or residual passes a query group,
+then a group of the history read through the list has a bad end. -/
+theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
+    {L : List Bytes} {π : Proof} (hacc : Accepted V hash perm π)
+    (hl : Accepted V (listedTable V.prog hash L) perm π) (hcol : ¬ Collision V.prog hash L)
+    (hev : BadGroup V hash perm L π ∨ ∃ i, QueryPassAt V hash perm L π i) :
+    ∃ h₁ h₂, h₂ <+: listedHistory V hash perm L π ∧ Boundary h₁ ∧
+      GroupEnd V.program h₁ h₂ ∧ BadEnd V h₁ h₂ := by
+  by_cases hR : BadGroup V hash perm L π
+  · obtain ⟨-, h₁, h₂, hp, hb, hg, hbc⟩ := hR
+    exact ⟨h₁, h₂, hp, hb, hg, Or.inl hbc⟩
+  obtain ⟨i, hq⟩ := hev.resolve_left hR
+  obtain ⟨h₁, h₂, h1, h2, h3, h4⟩ := queryPassEnd_of_queryPass V hl hcol hq fun t ↦
+    noBadOpened_of_noBad t fun h ↦ hR ⟨hacc, h⟩
+  exact ⟨h₁, h₂, h1, h2, h3, Or.inr h4⟩
 
 /-! ## The first bad end -/
 
