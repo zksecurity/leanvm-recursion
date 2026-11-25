@@ -68,8 +68,8 @@ Write $e$ for `queries`. For $e \ge 1$ and $(S + 512) \cdot e \le 2^{250}$ (`Rec
 
 ```lean
 def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ,
-    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 ```
 
 The end theorem takes this property for each of the four games, at the same price of a call `c` (`hCollision`, `hProof`, `hBatching`, `hMembership`).
@@ -78,9 +78,12 @@ The end theorem takes this property for each of the four games, at the same pric
 - `𝔼[f | …]` is the average over all permutations of the 1600-bit state (`permutationAverage`).
 - The two sides use the same definition, the same programs, the same time, the same length and the same `c`. The supremum is taken for each permutation separately, so on each side a program may carry data computed from that permutation.
 - The factor 2 is there because a fixed permutation can be above the average by chance.
+- The cap `bits ≤ 2 ^ 64` is there because of tables. On the machine a literal array costs one step whatever its size, and reading an entry costs one step. So a long program can hold tables, for instance for the 64-bit rotations, that compute Keccak-f in fewer steps than `keccakFProgram`. The cap keeps such tables below $2^{64}$ bits, two exabytes of program.
+- The slack $2^{-200}$ is there for times so small that a game is won only by luck of the permutation. At a time at which a program can only output the empty list, the collision game is won exactly when the salt's own string has the zero digest (`WinsCollisionWith`). The advantage is then $X_f \cdot 2^{-256}$, with $X_f$ the number of such salts, and the average is $2^{-256}$. $X_f$ is a small number that varies with $f$: against a random permutation it is three or more with probability about 8%, which the factor 2 does not cover. The slack is far below every term of the bound, and the proof absorbs it ([the exact theorem](theorem.md#the-exact-theorem)).
+- The proof applies the hypotheses to the reduction, which has at most `A.bits + extractorBits + 439` bits, below $2^{64}$ for an adversary of at most $2^{63}$ bits ([the theorem](theorem.md#the-range-hypothesis-and-the-length)).
 - The proof bounds the average by the ideal advantage of the game's local game at `time / c` queries and `bits + 1` stored bits: the stored bits are the best program for the permutation, whose calls, each at least `c + 1` steps, and the evaluations of checking its output, `c` steps each, are together at most `time / c` on every run (`average_le_idealAdvantage`).
 
-What they assume: Keccak-f is not much easier than an average permutation for these four games. Read as a statement about all computations, a choice of `c` also assumes that Keccak-f is not computed on the machine in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)). The shares of bad challenges, the bounds against a random permutation and the counts of evaluations are proved, not assumed.
+What they assume: Keccak-f is not much easier than an average permutation for these four games. Read as a statement about all computations, a choice of `c` also assumes that no program of at most $2^{64}$ bits computes Keccak-f on the machine in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)). Nothing proves a lower bound on that cost, and `keccakFProgram`'s 13,196 steps are those of one program without tables. The shares of bad challenges, the bounds against a random permutation and the counts of evaluations are proved, not assumed.
 
 A point of care: leanVM proves Keccak evaluations inside its proofs, so whether a history is doomed depends on Keccak-f evaluated on committed rows. In `game.Wins f` the permutation `f` replaces Keccak-f in the hashing and in the challenges, while doom stays the fixed predicate of the verifier's certificate, which reads the fixed Keccak-f (`seededSecondDigest`, `RecursionStatement/SecondDigest/Seeded.lean`). Both sides of each hypothesis use this same fixed doom. The hypothesis on the proof-challenge game therefore also asserts that the Keccak-f inside doom gives a program no help against the Keccak-f that computes the challenges; [evidence](evidence.md#the-keccak-f-inside-doom) has what is proved about it.
 
@@ -91,6 +94,6 @@ Awareness is not a game. It is a condition in the theorem's event (`Aware`, `Rec
 - the verifier accepts the node's proof also when the hash answers only listed inputs; and
 - at every level at which an unsupported codeword passes the queries, the list holds the level's committed word completely.
 
-The second clause asks more than that the opened paths are listed. With an honest prover that lists only what it opens, the later rounds' codeword has too few listed columns that agree with it, so it is unsupported, and it passes. An honest prover that lists every input it hashes is aware, since every committed word is then complete.
+The second clause asks more than that the opened paths are listed. With an honest prover that lists only what it opens, the later rounds' codeword has too few listed columns that agree with it, so it is unsupported, and it passes. An honest prover that lists every input it hashes is aware, since every committed word is then complete. A cheating prover need not be: it can hash only part of a Merkle tree, use arbitrary strings for the roots of the parts it did not hash, and list every input it hashed; its committed word is then not complete in the list.
 
 Awareness factors out the non-black-box knowledge assumption (preimage awareness / extractable hashes): any real malicious prover outputs no list, so one assumes an extractor with access to the prover produces an `Aware` list alongside its proof, and the theorem applies to that augmented prover. Against a random permutation, even a malicious prover that lists the keyed inputs it hashed after the salt is aware except with small probability ([evidence](evidence.md#awareness-against-a-random-permutation)).

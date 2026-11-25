@@ -30,9 +30,9 @@ program run on the salt and its seed under `f`, its result read as an output of 
 run's steps and the evaluations of checking the output, at `callPrice` steps each, are together at
 most `time`. **The advantage** (`game.advantageFor G callPrice f time bits`) is the most any program
 of at most `bits` bits wins the game with it, over a uniformly random salt. **The hypothesis on
-Keccak** for a game (`KeccakAsHardAsRandomFor G callPrice game`): for every time and number of bits,
-the advantage against Keccak-f[1600] is at most twice the average advantage over the permutations of
-the Keccak state.
+Keccak** for a game (`KeccakAsHardAsRandomFor G callPrice game`): for every time and every number of
+bits up to `2^64`, the advantage against Keccak-f[1600] is at most twice the average advantage over
+the permutations of the Keccak state, and `2^-200`.
 
 **The local games on a player's whole records** (`LocalGame`, `localGame.WonFor G f salt records`)
 are the four games with one output, `Records`, which has a part for each. The bounds against a
@@ -166,10 +166,12 @@ noncomputable def permutationAverage (X : Permutation → ℝ≥0∞) : ℝ≥0�
 notation3 "𝔼[" (...) " | " r:(scoped X => permutationAverage X) "]" => r
 
 /-- **Keccak-f is at most twice as easy as the average permutation** in a game of the guest `G`,
-for programs of the same running time and length, at `c` steps a call. -/
+up to `2^-200`, for programs of the same running time and length of at most `2^64` bits, at `c`
+steps a call. -/
 def KeccakAsHardAsRandomFor (G : SaltedGuest) (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ,
-    game.advantageFor G c keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G c f time bits]
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantageFor G c keccakF time bits ≤
+      2 * 𝔼[f | game.advantageFor G c f time bits] + 2⁻¹ ^ 200
 
 /-! ## The local games on the whole records -/
 

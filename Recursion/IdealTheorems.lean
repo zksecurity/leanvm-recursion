@@ -27,7 +27,8 @@ The end theorem, `aggregationSoundness`, its exact form `aggregationSoundnessExa
 four games' ideal advantages (`Recursion/Bounded/IdealBounds.lean`), and are pinned here. They are
 stated for the salted guest, without a hypothesis about it: they are the forms for a general
 correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest, whose correctness is
-`saltedGuest_correct`. Their axioms are Lean's three.
+`saltedGuest_correct`. The reduction adds at most `2^47` bits to the adversary's program
+(`extractorBits_le`). Their axioms are Lean's three.
 
 `saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted
 collision, batching, membership and proof games against an ideal permutation, for adversaries
@@ -183,3 +184,7 @@ end Recursion
 /-- info: 'Recursion.aggregationFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.aggregationFigures
+
+/-- info: 'Recursion.extractorBits_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.extractorBits_le

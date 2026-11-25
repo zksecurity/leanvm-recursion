@@ -23,31 +23,36 @@ Keccak-f[1600] is not computed on the machine in fewer than `c` steps.
 definitions for a general guest at it (`RecursionStatement/AggregationSoundness.lean`). Assume that
 in each of the four games (`collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame`)
 Keccak-f[1600] is at most twice as easy as the average permutation (`KeccakAsHardAsRandom c`): for
-every running time and every number of bits, the advantage against Keccak-f[1600]
+every running time and every number of bits up to `2^64`, the advantage against Keccak-f[1600]
 (`game.advantage c keccakF`: the most a program of at most that many bits wins the game within that
 time, its output's check included) is at most twice the average advantage against a uniformly
-random permutation.
+random permutation, and `2^-200`. The cap of `2^64` bits keeps out programs that hold tables large
+enough to compute Keccak-f[1600] in fewer steps; the `2^-200` covers times so short that a game is
+won only by luck of the permutation.
 
-Then at every call price `c ≥ 32`, for every adversary `A`, running time, number of proofs and size,
-under two range hypotheses on them, the probability over the salt that `A`'s output
-(`AdversaryOutput`) has an accepted root (`RootAccepted`), that `A` is aware (`Aware`), that the
-tree extracted from it has at most `proofs` proofs (`proofCount`), that the output has size at most
-`size`, and that the extracted witnesses are not valid (`WitnessesExtracted`) is at most
+Then at every call price `c ≥ 32`, for every adversary `A` of at most `2^63` bits, running time,
+number of proofs and size, under a range hypothesis on them, the probability over the salt that
+`A`'s output (`AdversaryOutput`) has an accepted root (`RootAccepted`), that `A` is aware
+(`Aware`), that the tree extracted from it has at most `proofs` proofs (`proofCount`), that the
+output has size at most `size`, and that the extracted witnesses are not valid
+(`WitnessesExtracted`) is at most
 `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full.
-The range hypotheses bound that expression and the adversary's bits by `2^100`. The salted guest's
+The range hypothesis bounds that expression by `2^100`. The salted guest's
 seed takes at most `2^21` evaluations (`seedEvaluations_saltedGuest`), which the term in `proofs`
 absorbs.
 
 **The exact bound** (`aggregationSoundnessExact`): at every call price `c ≥ 1`, under the same
-hypotheses on Keccak, for an adversary of at most `2^100` bits and a work of at most `2^117`, the
+hypotheses on Keccak, for an adversary of at most `2^63` bits and a work of at most `2^117`, the
 probability is at most
 `4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + extractorBits) work`,
-with `work = aggregationWork c time proofs size`, the reduction's time divided by `c`. The end
-theorem is its rounding.
+with `work = aggregationWork c time proofs size`, the reduction's time divided by `c`. The
+reduction has at most `A.bits + extractorBits + 439` bits, below `2^64`, and the four `2^-200` of
+the hypotheses fit in the gap below `4 · work · 2^-177` (`bounds_sum_le`). The end theorem is its
+rounding.
 
-**The figures** (`aggregationFigures`): at `c = 2^12`, an adversary of at most `2^100` bits that
+**The figures** (`aggregationFigures`): at `c = 2^12`, an adversary of at most `2^63` bits that
 affords `2^60` calls, `2^12 · 2^60` steps, passes the event with at most `2^-65` for `40` proofs
 and outputs of size at most `2^45`, for `273` and `2^48`, and for `1,300` and `2^50`. They are
 evaluations of the exact bound.
@@ -60,7 +65,7 @@ salted guest.
 * `aggregationExtractor`: the program that extracts the tree, the salted tree extractor
   (`treeProgramOf`) at the node extractor of the salted guest (`nodeExtractorOf`).
 * `extractorBits`: the bits the reduction adds to the adversary's program, at the preparation's
-  program and that extractor (`oracleReductionBits`).
+  program and that extractor (`oracleReductionBits`), at most `2^47` (`extractorBits_le`).
 * `aggregationWork`: the work behind the exact bound (`aggregationWorkFor`).
 -/
 
@@ -86,6 +91,11 @@ reduction's entry, resumption, finish and its rest, and of the index at which th
 program is placed (`oracleReductionBits`). It is `extractorBitsFor` at the salted guest. -/
 noncomputable def extractorBits : ℕ := extractorBitsFor saltedGuest
 
+/-- **The reduction adds at most `2^47` bits**: at most the salted decoder's `2^26` bits and
+`2^46`. -/
+theorem extractorBits_le : extractorBits ≤ 2 ^ 47 :=
+  extractorBitsFor_le saltedGuest saltedGuest_correct
+
 /-- **The work behind the exact bound** at `c` steps a call: the reduction's time divided by `c`,
 the most calls it makes and evaluations of checking its records together. It is
 `aggregationWorkFor` at the salted guest. -/
@@ -97,7 +107,7 @@ theorem seedEvaluations_saltedGuest : seedEvaluations saltedGuest ≤ 2 ^ 21 :=
   seedEvaluations_le_of_logSize saltedGuest (Nat.le_of_eq rfl)
 
 /-- **Soundness of aggregation, the exact bound.** At a call price `c ≥ 1`, under the hypotheses
-on Keccak of `aggregationSoundness`, for every adversary `A` of at most `2^100` bits and every
+on Keccak of `aggregationSoundness`, for every adversary `A` of at most `2^63` bits and every
 running time, number of proofs and size whose work (`aggregationWork`, the reduction's time divided
 by `c`) is at most `2^117`, the event of `aggregationSoundness` has probability at
 most `4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + extractorBits)
@@ -112,7 +122,7 @@ theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : aggregationWork c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 100) :
+    (hWork : aggregationWork c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -124,22 +134,23 @@ theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
     hBatching hMembership A time proofs size hWork hBits
 
 /-- **Soundness of aggregation.** At a call price `c ≥ 32`: if in each of the four games, for every
-running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
-permutation, then for every adversary `A`, running time, number of proofs and size within the range
-hypotheses, the root of `A`'s output is accepted, `A` is aware, the extracted tree has at most
-`proofs` proofs, the output has size at most `size` and the extracted witnesses are not valid with
-probability at most `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) ·
-2^-125`. -/
+running time and number of bits up to `2^64`, Keccak-f[1600] is at most twice as easy as the
+average permutation up to `2^-200`, then for every adversary `A` of at most `2^63` bits, running
+time, number of proofs and size within the range hypothesis, the root of `A`'s output is
+accepted, `A` is aware, the extracted tree has at most `proofs` proofs, the output has size at most
+`size` and the extracted witnesses are not valid with probability at most
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. -/
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- Keccak-f is at most twice as easy as the average permutation in each of the four games,
-    -- for programs of the same running time and length, at `c` steps a call.
+    -- up to `2^-200`, for programs of the same running time and length of at most `2^64` bits,
+    -- at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
     (hProof : KeccakAsHardAsRandom c proofChallengeGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
     (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) :
+    (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -149,7 +160,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     hCollision hProof hBatching hMembership A time proofs size hWork hBits
 
 /-- **The figures**: under the hypotheses on Keccak at the call price `2^12`, an adversary of at
-most `2^100` bits that affords `2^60` calls, running `2^12 · 2^60` steps, passes the event with at
+most `2^63` bits that affords `2^60` calls, running `2^12 · 2^60` steps, passes the event with at
 most `40` proofs and an output of size at most `2^45` with probability at most `2^-65`, and
 likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures
@@ -157,7 +168,7 @@ theorem aggregationFigures
     (hProof : KeccakAsHardAsRandom (2 ^ 12) proofChallengeGame)
     (hBatching : KeccakAsHardAsRandom (2 ^ 12) batchingGame)
     (hMembership : KeccakAsHardAsRandom (2 ^ 12) membershipGame)
-    (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 100) :
+    (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.output (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
