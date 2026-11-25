@@ -8,7 +8,7 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# leanVM's formalization, `formal/lean_vm`, at branch `zks/salted` of the fork
+# leanVM's formalization, `formal/lean_vm`, at branch `zks/node-count` of the fork
 # mitschabaude-bot/leanVM. It is leanVM's e4dcb8d54 with one kernel check of
 # `Guest/SoundFacts.lean` split so that it fits in 12 GB, with at most 16 children in what
 # `GuestKnowledgeSoundness` gives, with its soundness argument's candidates and lists agreeing with
@@ -17,13 +17,16 @@ pp.unicode.fun = true
 # theorem at any doom (`Compile/Rom/Final.lean`), with range checks up to the largest memory size in
 # the guest's compiler (`Guest/Expand.lean`), and with the salted guest: the salted hashing
 # (`Salted/`), the verifier with a second public digest (`SecondDigest/`), the salted aggregation
-# program and its correctness (`SaltedGuest/`, `SaltedGuest/EndCorrect.lean`).
+# program and its correctness (`SaltedGuest/`, `SaltedGuest/EndCorrect.lean`), and with a node
+# count in the salted statement: the count in the statement's digest, one more than the sum of the
+# children's counts, each below `2^60`, so that a child's count is below its parent's and a tree of
+# held counts has at most its root's count of nodes (`Salted/Node.lean`).
 # It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
 # checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "090f23e216cbe23b81ed4b4f7ae92b08da5bc3d2"
+rev = "9b0c98787e2a958a49d9259e8aa92f41a0aca7ef"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.
