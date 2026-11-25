@@ -13,9 +13,15 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
+/-- The same for the proof-challenge game, in which Keccak-f's two halves are compared with
+a pair of permutations. -/
+def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakAsHardAsRandom c proofChallengeGame)
+    (hProof : KeccakHalvesAsHardAsRandom c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -28,7 +34,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
       ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
 
-In words: fix a price `c` of at least 32 steps for a call to the permutation, and suppose that Keccak-f is, in each of four small games, at most twice as easy to beat as an average permutation at that price, up to $2^{-200}$, for programs of at most $2^{64}$ bits. Take any program `A` of at most $2^{63}$ bits that runs for at most `time` steps and outputs an aggregated proof with a list of hash inputs, and draw the salt at random. Then the following is unlikely: the outer check accepts the output, the list covers what the proofs rely on, the root declares at most `proofs` proofs, and still the extractor does not find a valid signature for some claim, or the data for the DA root. Its probability is at most the last line: $2^{-125}$ for each Keccak evaluation the adversary can afford, `time / c`, and terms for the extractor's own work.
+In words: fix a price `c` of at least 32 steps for a call to the permutation, and suppose that Keccak-f is, in each of four small games, at most twice as easy to beat as an average permutation at that price, up to $2^{-200}$, for programs of at most $2^{64}$ bits; in the proof-challenge game, Keccak-f's two halves as an average pair of permutations. Take any program `A` of at most $2^{63}$ bits that runs for at most `time` steps and outputs an aggregated proof with a list of hash inputs, and draw the salt at random. Then the following is unlikely: the outer check accepts the output, the list covers what the proofs rely on, the root declares at most `proofs` proofs, and still the extractor does not find a valid signature for some claim, or the data for the DA root. Its probability is at most the last line: $2^{-125}$ for each Keccak evaluation the adversary can afford, `time / c`, and terms for the extractor's own work.
 
 The theorem is about one aggregation program, the salted guest, which is fixed inside these names. Each name is the definition for a general guest (its name ending in `For`) at the salted guest, in `RecursionStatement/AggregationSoundness.lean`. Likewise the theorem is the form for a general correct guest (`aggregationSoundness_of_correct`, `Recursion/Bounded/Soundness.lean`) at the salted guest.
 
@@ -48,10 +54,14 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 | `Aware salt output` | The list covers what the proofs rely on. At every node of the extracted tree, the verifier still accepts when the hash answers only the listed inputs; and at every level at which an unsupported codeword passes the queries, the list holds every column of the level's committed word ([the games](games.md#awareness)). | `RecursionStatement/Salted/Event.lean` |
 | `output.nodeCount` | The node count the root is accepted with: the number of proofs the root declares for its tree. A node's count is one more than the sum of its children's ([the salted leanVM](protocol.md#the-node-relation-and-the-guest)), so the extracted tree has at most that many nodes unless a node is not as its parent declared. | same |
 | `WitnessesExtracted salt output` | Every leanXMSS and leanSPHINCS claim of the root statement has, at some node, a raw signature that verifies; and for a DA root, some node's matrix opens the claim derived from the root, with Reed–Solomon codewords as rows. | same |
-| `Game`, `collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame` | What a game is, and the four games ([the games](games.md)). | `RecursionStatement/Salted/Comparison.lean`, `RecursionStatement/AggregationSoundness.lean` |
+| `Game`, `collisionGame`, `batchingGame`, `membershipGame` | What a game is, and three of the four games ([the games](games.md)). | `RecursionStatement/Salted/Comparison.lean`, `RecursionStatement/AggregationSoundness.lean` |
 | `game.advantage c f time bits` | The best probability of winning a game against `f` at `c` steps a call ([the games](games.md#the-hypotheses)). | same |
 | `KeccakAsHardAsRandom c game` | The hypothesis on Keccak for one game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 | `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | `RecursionStatement/Salted/Comparison.lean` |
+| `KeccakHalves T` | The pair `T = (U, V)` of permutations is Keccak-f's two halves: `U` and `V` are its two segments of twelve rounds, and `V ∘ U` is Keccak-f. | `RecursionStatement/Seg/Test.lean` |
+| `proofAdvantage c T time bits` | The best probability of winning the proof-challenge game over the pair `T`, for programs that may ask for `V ∘ U` at `c` steps and for `U` or `V` alone at $\lfloor (c + 1)/2 \rfloor$ ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
+| `tablesAverage X` | The average of `X` over all pairs of permutations of the 1600-bit state. | `RecursionStatement/Salted/Halves.lean` |
+| `KeccakHalvesAsHardAsRandom c` | The hypothesis on Keccak for the proof-challenge game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 
 ## The model of computation
 
@@ -62,6 +72,8 @@ An oracle program is a program of leanVM's cost machine, the machine on which le
 - **The price of a call** `c` is a parameter of the model. `aggregationSoundness` holds at every `c` from 32 on, `aggregationSoundnessExact` at every `c` from 1 on. Nothing is assumed about what an evaluation of Keccak-f costs on the machine: a program that computes it pays the machine's price for it. Read as a statement about all computations, the theorem at a price `c` assumes that no program of at most $2^{64}$ bits computes Keccak-f on the machine in fewer than `c` steps. Nothing proves a lower bound on that cost. `keccakFProgram`, one program without tables, is proved to take at most 13,196 steps (`keccakFProgram_price`). The machine charges one step for a literal array whatever its size, and one step for reading an entry of an array (`.literal`, `.arrayGet` in leanVM's `Statement/CostMachine.lean`), so a program with tables, for instance for the 64-bit rotations, can take fewer. The [README](../README.md#the-assumptions-about-keccak) says what a choice of `c` means.
 - **The input** is the salt and its seed, computed with `f`. The run does not pay for the seed; in a game, the check counts its evaluations.
 - **In a game**, a program's output counts only if the run's steps and `c` steps for each evaluation of checking the output are together at most `time` (`checkedOutputFor`, `RecursionStatement/Salted/Comparison.lean`). So on every run whose output counts, the program's calls and the evaluations of checking its output are together at most `time / c`.
+
+In the proof-challenge game a program may also ask for one half of a pair of permutations, at $\lfloor (c + 1)/2 \rfloor$ steps, so that both halves cost at least a call (`pairPrice`). The adversary of the end theorem asks only for Keccak-f.
 
 The same programs, with the same two resources `time` and `bits` and the same `c`, run against Keccak-f and against a random permutation. Programs are deterministic: by averaging over coins, this covers randomized adversaries whose random tape fits in the bit bound, and PRG-seeded randomness unconditionally.
 
@@ -78,14 +90,14 @@ The rounding also uses `c ≥ 32`, and that the salted guest's seed takes at mos
 `aggregationSoundnessExact` holds at every `c ≥ 1`, with the same four hypotheses on Keccak at `c` and the same event, with `hWork : aggregationWork c time proofs size ≤ 2 ^ 88` and `hBits : A.bits ≤ 2 ^ 63`. Its bound is
 
 ```lean
-4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday work + 8 * storedData (A.bits + extractorBits) work
+4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 320 * birthday work + 2 ^ 48 * storedData (A.bits + extractorBits) work
 ```
 
 with `work = aggregationWork c time proofs size` ([below](#the-work)). Its terms:
 
-- **The share of bad challenges.** $2^{-128}$ is the share of bad challenges in a proof's groups. $2^{-177}$ bounds the shares for the batching and the membership test, $17 \cdot 2^{-191} + (2^{14} - 1) \cdot 2^{-192}$, and absorbs the at most 440 bits that the reduction adds beyond `A.bits + extractorBits` and the four slacks $2^{-200}$ of the hypotheses, since the work is at least 1 (`gap_le`, `bounds_sum_le`). The factor 4 is the 2 of the hypotheses times the 2 of the bound against a random permutation with stored data.
-- **`birthday e`** is $e^2 (2^{-256} + 2^{-508})$: the chance that among $e$ evaluations two outputs agree on the 256 bits of a digest, or two states on the 512 bits a digest does not show. The collision game contributes it twice, each challenge game fourteen times, and the hypotheses double the sum: $2 \cdot (2 + 3 \cdot 14) = 88$.
-- **`storedData S e`** is $25 \cdot (S + 512) \cdot e \cdot 2^{-256}$: what $S$ bits computed from the whole permutation before the salt can add to a game's chance. It comes from the transfer of Coretti, Dodis and Guo from stored bits to values of the permutation fixed in advance. Each of the four games contributes it once, doubled by the hypotheses. `extractorBits` is the bits the reduction adds to the adversary's program: the code of the preparation, of the extractor, of the records writer and of the records checker, the reduction's entry, resumption, finish and rest, and the index at which the adversary's program is placed (`oracleReductionBits`). It is at most $2^{47}$ (`extractorBits_le`): the guest decoder's bits and $2^{46}$ (`oracleReductionBits_le`).
+- **The share of bad challenges.** $2^{-128}$ is the share of bad challenges in a proof's groups. $2^{-177}$ bounds the shares for the batching and the membership test, $17 \cdot 2^{-191} + (2^{14} - 1) \cdot 2^{-192}$, and absorbs the at most 440 bits that the reduction adds beyond `A.bits + extractorBits` the four slacks $2^{-200}$ of the hypotheses and a rest of the proof-challenge game's bound, $\text{work} \cdot 2^{-190}$, since the work is at least 1 (`gap_le`, `bounds_sum_le`). The factor 4 is the 2 of the hypotheses times the 2 of the bound against a random permutation with stored data.
+- **`birthday e`** is $e^2 (2^{-256} + 2^{-508})$: the chance that among $e$ evaluations two outputs agree on the 256 bits of a digest, or two states on the 512 bits a digest does not show. The collision game contributes it twice, the batching and the membership game fourteen times each, and the hypotheses double the sum, 60; the proof-challenge game over a pair contributes 256 (`halvesTerm_le`).
+- **`storedData S e`** is $25 \cdot (S + 512) \cdot e \cdot 2^{-256}$: what $S$ bits computed from the whole permutation before the salt can add to a game's chance. It comes from the transfer of Coretti, Dodis and Guo from stored bits to values of the permutation fixed in advance. The collision, batching and membership games contribute it once each, doubled by the hypotheses. The proof-challenge game contributes it $2^{47}$ times: its bound fixes about $2^{23}$ times as many values in advance as the bound for one permutation, and a fixed value counts for each half query of the seed's hash, at most $2^{22}$ of them. For a program of $2^{40}$ bits and a work of $2^{60}$ the term is about $2^{-103}$. `extractorBits` is the bits the reduction adds to the adversary's program: the code of the preparation, of the extractor, of the records writer and of the records checker, the reduction's entry, resumption, finish and rest, and the index at which the adversary's program is placed (`oracleReductionBits`). It is at most $2^{47}$ (`extractorBits_le`): the guest decoder's bits and $2^{46}$ (`oracleReductionBits_le`).
 
 All are in `RecursionStatement/Salted/Statement.lean` and `Recursion/AggregationSoundness.lean`.
 
@@ -105,9 +117,9 @@ Under the range hypothesis, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{13} \
 [A toy version](toy.md) gives the same argument for one Merkle tree and one game.
 
 1. **The reduction.** A program runs the adversary and passes on each of its calls. On the adversary's output it runs the preparation, which asks for Keccak-f to hash the key, the listed inputs, the root statement's claim lists and the root statement; then the tree extractor on the prepared output, which walks at most `proofs` nodes; then it writes records of the extracted proofs and checks them. If every node of the walk satisfies the node relation with the statement and the count its parent gave it, the tree has no more nodes than the root's count, the walk has entered all of them, and every claim of the root reaches a signature (`length_le_of_explained`). So on the event some node fails, and one game's part of the records wins that game against Keccak-f within the reduction's time (`event_wins`).
-2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, at most $2^{64}$, so with at most twice the average advantage and $2^{-200}$.
-3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), whose queries and checking evaluations are together at most `time / c` on every run, and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`).
-4. **A random permutation.** The four advantages against a random permutation are bounded by proved theorems (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`, `Recursion/Bounded/IdealBounds.lean`; [evidence](evidence.md)). Their sum is the exact bound.
+2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, at most $2^{64}$, so with at most twice the average advantage and $2^{-200}$. For the proof-challenge game, the reduction's run against Keccak-f is its run against Keccak-f's halves, and a win is a win over that pair (`halvesOutputFor_of_run`, `winsProofAt_of_winsProof`).
+3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), whose queries and checking evaluations are together at most `time / c` on every run, and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`). For the proof-challenge game it stores the best program for the pair, and its half queries are at most twice `time / c` (`tablesAverage_le`, `Recursion/Bounded/Halves.lean`).
+4. **A random permutation.** The advantages against a random permutation are bounded by proved theorems (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`, `Recursion/Bounded/IdealBounds.lean`), and so is the proof-challenge game's against a random pair (`SaltedSplitStoredBound`, `halvesTerm_le`; [evidence](evidence.md)). Their sum is the exact bound.
 
 ## Where the three bits go
 

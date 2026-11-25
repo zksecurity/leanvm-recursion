@@ -7,7 +7,7 @@
 | Where | What |
 |---|---|
 | `Recursion/AggregationSoundness.lean` | `aggregationSoundness`, `aggregationSoundnessExact`, `aggregationFigures`, `aggregationExtractor`, `extractorBits`, `aggregationWork`. |
-| `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest: the four games, the advantage, `KeccakAsHardAsRandom`, the output and the event. |
+| `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest: the games, the advantages, `KeccakAsHardAsRandom`, `KeccakHalvesAsHardAsRandom`, the output and the event. |
 | `Recursion/IdealTheorems.lean` | The end theorems and the results against a random permutation, with their axioms checked. |
 | `Recursion/Theorems.lean` | The other pinned results (extractor, prices, verifier with a second public input, evidence), with their axioms checked. |
 
@@ -16,7 +16,8 @@
 | Where | What |
 |---|---|
 | `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs at a price of a call, their run and output. |
-| `RecursionStatement/Salted/Comparison.lean` | `Game`, the four games (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`), the checked output, `Game.advantageFor`, `𝔼[f \| …]`, `KeccakAsHardAsRandomFor`; the local games on whole records (`LocalGame`), `IdealAdversary`, `LocalGame.idealAdvantage`. |
+| `RecursionStatement/Salted/Comparison.lean` | `Game`, three of the four games (`collisionGameFor`, `batchingGameFor`, `membershipGameFor`), the checked output, `Game.advantageFor`, `𝔼[f \| …]`, `KeccakAsHardAsRandomFor`; the local games on whole records (`LocalGame`), `IdealAdversary`, `LocalGame.idealAdvantage`. |
+| `RecursionStatement/Salted/Halves.lean` | The proof-challenge game over a pair of permutations: queries to the pair and their prices (`PairQuery`, `pairAnswer`, `pairPrice`), `WinsProofAt`, `proofAdvantageFor`, `tablesAverage`, `KeccakHalvesAsHardAsRandomFor`. |
 | `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The games' records and checks, and the counts of checking evaluations (`seedEvaluations`, `Records.evaluations`). |
 | `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`. |
 | `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt and the tree extracted to a depth. |
@@ -29,7 +30,7 @@
 | `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor for one proof, its statement about one proof, the erasure decoder, and the prices of the extractor's parts, among them a lookup in an index of one level (`lookupPrice`) and the index built in one go (`buildIndexPrice`). |
 | `RecursionStatement/Events.lean`, `BadChallenges.lean` | The events of one proof, and bad challenges. |
 | `RecursionStatement/Aggregation.lean` | The batching and membership errors. |
-| `RecursionStatement/Doom.lean`, `Doom/`, `SecondDigest/Doom.lean`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `SplitSalted.lean`, `SplitSaltedGuest.lean`, `RootGuard.lean` | Evidence for leanVM's verifier with one public input and for the salted verifier with two: doom with Keccak's two segments as parameters, the split permutation, and roots absorbed before challenges. |
+| `RecursionStatement/Doom.lean`, `Doom/`, `SecondDigest/Doom.lean`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `SplitSalted.lean`, `RootGuard.lean` | Doom with Keccak's two segments as parameters, for leanVM's verifier with one public input and for the salted verifier with two; the model of two random halves; the proof-challenge game against a random pair with stored data (`SaltedSplitStoredBound`); and roots absorbed before challenges. |
 
 On the fork branch:
 
@@ -45,7 +46,7 @@ On the fork branch:
 
 | Where | What |
 |---|---|
-| `Recursion/Bounded/` | The end theorem's proof: the reduction (`Forward.lean`, `Simulation.lean`), its time (`Event.lean`, `Extraction.lean`) and bits (`Bits.lean`), the average (`Average.lean`, `IdealRun.lean`), the ideal bounds (`IdealBounds.lean`), the work and the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
+| `Recursion/Bounded/` | The end theorem's proof: the reduction (`Forward.lean`, `Simulation.lean`), its time (`Event.lean`, `Extraction.lean`) and bits (`Bits.lean`), the average (`Average.lean`, `IdealRun.lean`), the ideal bounds (`IdealBounds.lean`), the proof-challenge game over Keccak-f's halves and against a random pair (`HalvesEvent.lean`, `Halves.lean`, `HalvesBound.lean`), the work and the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
 | `Recursion/GuestCorrect.lean` | `saltedGuest_correct`, from the fork. |
 | `Recursion/Salted/` | The salted tree and its records; the rest of an oracle program's run (`Continues.lean`); the games against a random permutation (`Ideal/`, `Preset/`, `Proof/`, `Advice.lean`); awareness at the chain reading (`Chain/`). |
 | `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs; leanVM's transfer to the random-oracle model with one bound on each run's queries and checking (`Rpm/Joint.lean`). |
@@ -57,6 +58,6 @@ On the fork branch:
 | `Recursion/Extractor/`, `Recursion/Density/`, `Recursion/SecondDigest/` | The extractor's statement about one proof, its step cap, and the shares of bad challenges for the verifier with a second public input. |
 | `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled backward pass with its prices. |
 | `Recursion/ErasureCost/Build.lean`, `BuildCost.lean` | The index built in one go: a merge sort of the listed pairs into one sorted array, its answers (`buildIndex_getD`, `preimageIn_buildIndex`), its shape (`oneLevel_buildIndex`) and its price. |
-| `Recursion/Doom/`, `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public input and for the salted verifier with two. |
+| `Recursion/Doom/`, `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | Doom at any two segments, the model of two random halves and the proof-challenge game's bound in it, with values fixed in advance and with stored data; roots absorbed before challenges. |
 
 `notes/` holds research and design notes written by LLM agents during the work; they are not maintained with the code.

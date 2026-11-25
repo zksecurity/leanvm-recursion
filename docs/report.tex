@@ -33,7 +33,7 @@ We prove, in Lean~4 and on top of their formalization, a knowledge-soundness bou
 The adversary is a program that is charged $c$ steps for each evaluation of Keccak-f it asks for.
 If it runs $t$ steps and outputs an accepted root proof with the hash inputs its proofs rely on, then for a root that declares at most $n$ proofs and an output of size $s$ the extractor misses a witness with probability at most $((t + 2^{51} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-125}$ over the salt.
 The bound has no factor for the depth of the tree, and the extractor's running time is inside it.
-It rests on four hypotheses, one for each of four games about the salted hash: Keccak-f is at most twice as easy as the average permutation, up to $2^{-200}$, for programs of the same running time and length of at most $2^{64}$ bits.
+It rests on four hypotheses, one for each of four games about the salted hash: Keccak-f is at most twice as easy as the average permutation, up to $2^{-200}$, for programs of the same running time and length of at most $2^{64}$ bits. In the game about a proof's challenges, where Keccak-f is also evaluated inside the proof, the comparison is between its two halves and a pair of random permutations, so that the random side has the self-reference of the real one.
 The rest is proved: the shares of bad challenges, the games against a random permutation with stored data, the extractor's running time and the correctness of the salted aggregation program.
 \end{abstract}
 
@@ -91,6 +91,12 @@ Table~\ref{tab:games} lists the games.
 \emph{For a game $g$, all $t$ and all $b\le 2^{64}$:\quad $\Adv_g(c,f,t,b)\le 2\,\Ex_\pi\Adv_g(c,\pi,t,b)+2^{-200}$, the average over all permutations $\pi$ of the 1600-bit state.}
 
 \smallskip
+\textbf{The proof game over a pair.} leanVM proves Keccak-f inside its proofs in two segments of twelve rounds, $f=f_2\circ f_1$, with the state between them committed, so the definition of a bad challenge evaluates $f_1$ and $f_2$.
+The proof game is therefore stated over a pair $(U,V)$ of permutations: the hashing and the challenges run over $V\circ U$, bad challenges are defined with $U$ and $V$ in the place of the segments, and a player may also ask for $U$ or $V$ alone, forwards or backwards, at $\lfloor(c+1)/2\rfloor$ steps.
+For this game, $\mathsf{H}_g(c)$ reads $\Adv_g(c,(f_1,f_2),t,b)\le 2\,\Ex_{U,V}\Adv_g(c,(U,V),t,b)+2^{-200}$, the average over all pairs.
+With $f$ replaced by one permutation in the hashing only, the random side would have two unrelated functions where the real side has one, and the hypothesis would also assume that this sharing gives no help.
+
+\smallskip
 A hypothesis compares two advantages and contains no bound of its own; the numbers of the result come from theorems about random permutations.
 On both sides the supremum over programs is taken knowing the permutation, so a program may carry data computed from it.
 The factor 2 allows a fixed permutation to be above the average by chance.
@@ -120,7 +126,7 @@ The theorem is about the salted guest, which is proved correct, so it has no hyp
 
 \textbf{The exact bound.} The range hypothesis only rounds the exact bound (\texttt{aggregationSoundnessExact}), which holds at every $c\ge 1$: for $W\le 2^{88}$ and $|\A|\le 2^{63}$,
 \[
-\Pr_\rho[\text{event}] \;\le\; 4W\,(2^{-128}+2^{-177}) + 88\,W^2(2^{-256}+2^{-508}) + 200\,(|\A|+E+512)\,W\,2^{-256}.
+\Pr_\rho[\text{event}] \;\le\; 4W\,(2^{-128}+2^{-177}) + 320\,W^2(2^{-256}+2^{-508}) + 2^{48}\cdot 25\,(|\A|+E+512)\,W\,2^{-256}.
 \]
 The first term is the share of bad challenges, with $2^{-177}$ for the batching and membership shares; the second is the birthday term; the third is the price of data stored before the salt, with $E\le 2^{47}$ the bits the reduction adds to $\A$.
 The four slacks $2^{-200}$ of the hypotheses fit in the first term's $4W\cdot 2^{-177}$, since $W\ge 1$.
@@ -163,7 +169,7 @@ batching & a challenge that folds the claims of at most 16 children of the bytec
 membership & a matrix opens the claim derived from its root under $\sigma$, and a row is not a codeword & $\le(2^{14}{-}1)\,2^{-192}$ \\
 \bottomrule
 \end{tabular}
-\caption{The four games of the hypotheses. The shares are theorems.}\label{tab:games}
+\caption{The four games of the hypotheses. The shares are theorems; in the proof game the share holds at every two functions in the place of the segments.}\label{tab:games}
 \end{table}
 
 A challenge is \emph{bad} when it lets a false claim pass, and its \emph{share} is the probability that a uniformly random challenge is bad.
@@ -193,12 +199,13 @@ With $R_g$ the reduction for game $g$, $T$ its time, $b\le|\A|+E+440$ its length
 &\;\overset{(4)}{\le}\; \sum_g \big(2\,\Adv^{\mathrm{rp}}_g(\lfloor T/c\rfloor,\,b+1)+2^{-200}\big)
 \;\overset{(5)}{\le}\; \text{the exact bound}.
 \end{align*}
+For the proof game, $\pi$ stands for a pair $(U,V)$, $f$ for $(f_1,f_2)$, and $\Adv^{\mathrm{rp}}_g$ is against a random pair; the reduction asks only for $f$, and its run against $f$ is its run against the pair $(f_1,f_2)$.
 \begin{enumerate}
 \item \textbf{Reduction.} $R_g$ runs $\A$ and passes on each of its calls. On $\A$'s output it runs a preparation, which asks for $f$ to hash the key, the listed inputs and the root statement, then the extractor, and writes records of the extracted proofs, of which it outputs the part of game $g$. On the event, one game's part wins that game. This step uses the extractor's statement about one proof (Section~6) at every node and the guest's correctness.
 \item \textbf{One program among many.} $R_g$ is a program of time $T$ and length $b$, and the advantage is the best over all such programs.
 \item \textbf{Hypotheses.} $\mathsf{H}_g(c)$ at $T$ and $b$, where $b\le 2^{63}+2^{47}+440\le 2^{64}$.
 \item \textbf{Average.} For each $\pi$ the best program is one of finitely many. An adversary against a random permutation that stores it in $b+1$ bits and runs it does at least as well as the average. Its calls and the evaluations of checking its output are at most $T/c$ together on every run.
-\item \textbf{Random permutation.} $\Adv^{\mathrm{rp}}_g(e,S)$ is at most $2e^2(2^{-256}+2^{-508})+25(S+512)e\,2^{-256}$ for the collision game, and at most $2(e\delta+7e^2(2^{-256}+2^{-508}))+25(S+512)e\,2^{-256}$ for a game with share $\delta$. These follow from bounds without stored data, from bounds with values of the permutation fixed in advance, and the transfer of Coretti, Dodis and Guo~\cite[Theorem~1]{CDG18}, all proved in Lean. The second kind uses that every chain of the check's calls starts at a state with $\rho$ or $\sigma$ in its first lanes and zero capacity.
+\item \textbf{Random permutation.} $\Adv^{\mathrm{rp}}_g(e,S)$ is at most $2e^2(2^{-256}+2^{-508})+25(S+512)e\,2^{-256}$ for the collision game, and at most $2(e\delta+7e^2(2^{-256}+2^{-508}))+25(S+512)e\,2^{-256}$ for the batching and membership games with their shares $\delta$. For the proof game against a random pair with $S$ stored bits, a trial is counted for each completed forward evaluation of $V\circ U$, and its term in the work $W$ is at most $4W\,2^{-128}+256\,W^2(2^{-256}+2^{-508})+2^{47}\cdot 25(S+512)W\,2^{-256}+W\,2^{-190}$. These follow from bounds without stored data, from bounds with values of the permutation fixed in advance, and the transfer of Coretti, Dodis and Guo~\cite[Theorem~1]{CDG18}, all proved in Lean. The second kind uses that every chain of the check's calls starts at a state with $\rho$ or $\sigma$ in its first lanes and zero capacity. The transfer is proved for any objects that answer queries, a pair among them.
 \end{enumerate}
 Steps 1 and 5 are a proof in the random-permutation model with stored data; steps 2 to 4 are the bridge to Keccak-f.
 The bridge is why the extractor's running time is inside the bound.
@@ -223,7 +230,7 @@ Hashing the adversary's list and root statement is done by asking for $f$, one c
 \section{Evidence}
 \begin{itemize}
 \item \textbf{Awareness against a random permutation.} Read the list off the adversary's queries as the strings $x$ whose keyed input $\sigma\,\|\,0^{240}\,\|\,x$ is absorbed by a chain of its forward queries after the salt. In the proof game's experiment, awareness fails at this list with probability at most $e\,2^{-128}+10e^2 2^{-256}+2e^2 2^{-508}$ without stored data, and within a bound of the same form with $S$ stored bits. So for a random permutation a prover that lists what it hashed after the salt is aware.
-\item \textbf{The Keccak-f inside doom.} leanVM proves Keccak-f inside its proofs, so its doom evaluates the fixed $f$ on committed rows, in both worlds of the hypotheses. For the salted verifier we prove that its doom, with the two twelve-round segments of $f$ as parameters, reads them at no more than $2^{37}$ states fixed before a group's challenges, and that its groups stay within leanVM's error at any two functions in place of the segments. With two independent random permutations in place of the segments, in the hashing and inside doom alike, a prover without stored data finds a bad group with small probability only.
+\item \textbf{The Keccak-f inside doom.} These are the facts behind the proof game's bound against a random pair. For the salted verifier we prove that its doom, with the two twelve-round segments of $f$ as parameters, reads them at no more than $2^{37}$ states fixed before a group's challenges, and that its groups stay within leanVM's error at any two functions in place of the segments. The readings with fewer listed columns read the segments at states among those of the full reading, so the count survives the game's quantifier over readings.
 \item \textbf{Diagonalization attacks.} The attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} need preconditions on what the transcript absorbs. We prove for both leanVM's base verifier and the salted verifier with a second public input that every commitment's root is absorbed before each later challenge.
 \end{itemize}
 
@@ -235,7 +242,7 @@ The end theorem depends only on Lean's axioms \texttt{propext}, \texttt{Classica
 \section{Limits}
 \begin{itemize}
 \item The hypotheses $\mathsf{H}_g(c)$ are assumed for Keccak-f and are not derived from another assumption. Keccak-f is one fixed permutation, and the theorems against a random permutation say nothing about one particular permutation. The hypothesis on the proof game assumes that leanVM's Fiat--Shamir transform is sound with Keccak-f: that its challenges are as hard to steer as those of a random permutation. That the interactive protocol is sound is not assumed; its round-by-round soundness, the share of bad challenges, is proved. No hash function is known to satisfy such correlation intractability under a standard assumption, and there are contrived hash functions and IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}.
-\item The hypothesis on the proof game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+\item The random pair of the proof game has independent halves. The hypothesis on that game assumes that the two halves of Keccak-f have no structure that a prover can use and that two independent random permutations lack.
 \item No lower bound is proved on what Keccak-f costs to compute; a choice of $c$, read as a statement about all computations, assumes that no program of at most $2^{64}$ bits computes it in fewer than $c$ steps. A program with tables can take fewer than the $13{,}196$ steps of the program without tables.
 \item Awareness is proved for a random permutation at the list read off the queries, for the records of one game; for Keccak, and at the list the adversary outputs, it is an assumption.
 \item The theorem says nothing about an adversary that knows or influences the salt, or about adversaries that are not aware.

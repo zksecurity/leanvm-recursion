@@ -32,7 +32,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- up to `2^-200`, for programs of the same running time and length of at most `2^64` bits,
     -- at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakAsHardAsRandom c proofChallengeGame)
+    (hProof : KeccakHalvesAsHardAsRandom c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -63,7 +63,7 @@ def Game.advantageFor (game : Game) (G : SaltedGuest) (callPrice : ℕ)
     Pr[salt | ∃ output ∈ P.checkedOutputFor G game callPrice f salt time, game.Wins f salt output]
 ```
 
-The four games are `collisionGame`, `proofChallengeGame`, `batchingGame` and `membershipGame`; each counts the seed's evaluations (`seedEvaluations G`) and its own records'.
+Three games have this form: `collisionGame`, `batchingGame` and `membershipGame`; each counts the seed's evaluations (`seedEvaluations G`) and its own records'. The proof-challenge game is stated over a pair of permutations in the place of Keccak-f's two halves, because leanVM proves Keccak-f inside its proofs in two halves and the definition of a bad challenge evaluates them: the hashing and the challenges run over `V ∘ U`, doom reads `U` and `V`, and a program may ask for a half at half the price of a call (`RecursionStatement/Salted/Halves.lean`). Its hypothesis is `KeccakHalvesAsHardAsRandom c`: at Keccak-f's halves the advantage is at most twice the average over pairs, and the slack. With one permutation in the hashing and the fixed Keccak-f inside doom, the ideal world would lack the sharing of one function between the two that the real world has.
 
 The model of computation:
 
@@ -71,7 +71,7 @@ The model of computation:
 - The same programs run in both worlds, with the same two resources, `time` and `bits`, and the same `c`. In the real world the permutation is Keccak-f, in the ideal world a uniformly random `f`. Stored data needs no mention: on both sides the supremum over programs is taken knowing the permutation.
 - The adversary lists the hash inputs its proofs rely on in its output, and `Aware` says the list covers them. The list is not the log of the program's calls: the extractor's work grows with what is listed, and a program need not list the calls of a search.
 
-What is proved inside the theorem and not assumed: the bound on each game's average advantage (through the adversary against a random permutation with stored bits and a number of queries in the game on whole records, `LocalGame.idealAdvantage`, and its bounds `2 * birthday + storedData` for collisions and `2 * (queries * share + 7 * birthday) + storedData` for a challenge game at the proved bound on its share of bad challenges), the extraction time and the checking work as closed formulas, and the exact bound `4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday work + 8 * storedData (A.bits + extractorBits) work`, at every `c ≥ 1`, of which the theorem's bound is the rounding under the range hypothesis.
+What is proved inside the theorem and not assumed: the bound on each game's average advantage (through the adversary against a random permutation with stored bits and a number of queries in the game on whole records, `LocalGame.idealAdvantage`, and its bounds `2 * birthday + storedData` for collisions and `2 * (queries * share + 7 * birthday) + storedData` for a challenge game at the proved bound on its share of bad challenges), the extraction time and the checking work as closed formulas, and the exact bound `4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 320 * birthday work + 2 ^ 48 * storedData (A.bits + extractorBits) work`, at every `c ≥ 1`, of which the theorem's bound is the rounding under the range hypothesis.
 
 - The factor `2` in the hypotheses: a fixed permutation can be above the average without any attack on it.
 - The cap `bits ≤ 2 ^ 64` in the hypotheses: on the cost machine a literal array costs one step whatever its size and `arrayGet` one step, so a long program can hold tables that compute Keccak-f in fewer steps; the cap keeps such tables below `2^64` bits. The adversary has at most `2^63` bits, so that the reduction, at most `A.bits + extractorBits + 439` bits with `extractorBits ≤ 2^47`, stays within the cap.
