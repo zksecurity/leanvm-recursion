@@ -346,6 +346,21 @@ theorem queryCost_seededSplit (B : SaltedSplitAdversary) {Q : ℕ}
   unfold seededSplit
   exact h.mono (by omega)
 
+/-- **The seeded adversary's run**: the seed's calls, then the adversary's run on the seed after
+them, then the listing calls of its list. -/
+theorem run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt) (ℓ : SplitLog) :
+    (simulateQ (loggedSplit T) (seededSplit G B salt)).run ℓ =
+      (fun y ↦ (y.1, y.2 ++ listingLog T (splitSeed G T salt) y.1.1)) <$>
+        (simulateQ (loggedSplit T) (B salt (splitSeed G T salt))).run
+          (ℓ ++ seedLog G T salt) := by
+  rw [seededSplit, simulateQ_bind, StateT.run_bind, run_splitSeedCalls, pure_bind, simulateQ_bind,
+    StateT.run_bind, map_eq_bind_pure_comp]
+  congr 1
+  funext y
+  rw [simulateQ_bind, StateT.run_bind, run_listingCalls, pure_bind, simulateQ_pure,
+    StateT.run_pure]
+  rfl
+
 /-- **The seeded adversary's runs**: its log is the seed's calls, then the adversary's half queries
 on the seed, answered by the tables, then the listing calls of its list. -/
 theorem log_of_mem_support_seeded (T : Tables) (B : SaltedSplitAdversary) {Q : ℕ}
@@ -354,16 +369,11 @@ theorem log_of_mem_support_seeded (T : Tables) (B : SaltedSplitAdversary) {Q : �
     (hz : z ∈ support ((simulateQ (loggedSplit T) (seededSplit G B salt)).run [])) :
     ∃ r, z.2 = seedLog G T salt ++ r ++ listingLog T (splitSeed G T salt) z.1.1 ∧
       Consistent T r := by
-  rw [seededSplit, simulateQ_bind, StateT.run_bind, run_splitSeedCalls, pure_bind,
-    List.nil_append, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
-  obtain ⟨y, hy, hz⟩ := hz
+  rw [run_seededSplit, support_map, Set.mem_image] at hz
+  obtain ⟨y, hy, rfl⟩ := hz
   obtain ⟨r, hr, hcr, -⟩ := log_of_mem_support T (B salt (splitSeed G T salt)) Q
     (hB _ _).queryCostAtMost _ hy
-  rw [simulateQ_bind, StateT.run_bind, run_listingCalls, pure_bind, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
-  subst hz
-  exact ⟨r, by rw [hr], hcr⟩
-
+  exact ⟨r, by rw [hr, List.nil_append], hcr⟩
 
 theorem consistent_seedLog (T : Tables) (salt : Salt) : Consistent T (seedLog G T salt) :=
   consistent_keccakLog T _

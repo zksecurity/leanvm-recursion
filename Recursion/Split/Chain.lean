@@ -139,16 +139,15 @@ theorem FwdEdge.entry {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x :
 
 /-! ## The chain lemma -/
 
-/-- **First discovery along a chain.** Off the flags, an edge whose halves the log knows completes
-forward if its input has zero capacity or the capacity of a forward edge's output. -/
-theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
-    {x : KeccakState} (hu : x ∈ uDom ℓ) (hv : T.1 x ∈ vDom ℓ)
+/-- **First discovery of a chain's input.** Off the flags, an input the log knows was first
+learned by a new forward `U` query, if it has zero capacity or the capacity of a forward edge's
+output. -/
+theorem first_fwdU_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ) {x : KeccakState} (hu : x ∈ uDom ℓ)
     (hcap : cap8 x = zero8 ∨ ∃ x', FwdEdge T ℓ x' ∧ cap8 x = cap8 (T.perm x')) :
-    FwdEdge T ℓ x := by
+    ∃ (i : ℕ) (hi : i < ℓ.length), ℓ[i] = (.fwd .u x, T.1 x) ∧ x ∉ uDom (ℓ.take i) := by
   obtain ⟨i, hi, hix, hni⟩ := first_uDom hu
-  obtain ⟨j, hj, hjm, hnj⟩ := first_vDom hv
   have hai := hc _ (List.getElem_mem hi)
-  have haj := hc _ (List.getElem_mem hj)
   -- the `U` half was first learned forward
   have hfwdU : ℓ[i] = (.fwd .u x, T.1 x) := by
     rcases hei : ℓ[i] with ⟨q, a⟩
@@ -193,6 +192,17 @@ theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (
             rw [hm']; exact h1
           · simp only [capSet, List.mem_cons, List.mem_append, List.mem_map]
             exact Or.inr (Or.inl ⟨x, mem_uDom_take_of_lt hik' hi (by rw [heq]; rfl), hcx⟩)
+  exact ⟨i, hi, hfwdU, hni⟩
+
+/-- **First discovery along a chain.** Off the flags, an edge whose halves the log knows completes
+forward if its input has zero capacity or the capacity of a forward edge's output. -/
+theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+    {x : KeccakState} (hu : x ∈ uDom ℓ) (hv : T.1 x ∈ vDom ℓ)
+    (hcap : cap8 x = zero8 ∨ ∃ x', FwdEdge T ℓ x' ∧ cap8 x = cap8 (T.perm x')) :
+    FwdEdge T ℓ x := by
+  obtain ⟨i, hi, hfwdU, hni⟩ := first_fwdU_of_chain hc hf hu hcap
+  obtain ⟨j, hj, hjm, hnj⟩ := first_vDom hv
+  have haj := hc _ (List.getElem_mem hj)
   -- the `V` half was learned forward after the `U` half
   have hij : i < j := by
     rcases lt_trichotomy i j with h | rfl | h

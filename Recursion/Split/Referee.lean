@@ -286,39 +286,70 @@ theorem refereeCalls_eq (T : Tables) (s₀ : Bytes) (H : Digest → Bytes → Op
 
 /-! ## The verifier's calls keep the capacity -/
 
-/-- **The duplex discipline on the calls.** In a computation that follows the duplex discipline
-from the answers `hist`, every permutation query it makes under the answers keeps lanes `16 … 24`
-of the zero state, of an answer of `hist`, or of the answer of an earlier query. -/
-theorem verifyCalls_admissible (H : Bytes → Option Digest) (f : KeccakState → KeccakState)
-    {α : Type} : ∀ (oa : OracleComp KeccakCalls α) (hist : List KeccakState), DuplexVm oa hist →
+/-- **A discipline on the calls**: every permutation query is admissible for `Adm` after the
+answers of the earlier ones (`hist`, newest first). -/
+def CallsOk (Adm : List KeccakState → KeccakState → Prop) {α : Type} :
+    OracleComp KeccakCalls α → List KeccakState → Prop
+  | .pure _, _ => True
+  | .liftBind (.inr x) k, hist => Adm hist x ∧ ∀ y, CallsOk Adm (k y) (y :: hist)
+  | .liftBind _ k, hist => ∀ u, CallsOk Adm (k u) hist
+
+theorem callsOk_of_duplexVm {α : Type} :
+    ∀ (oa : OracleComp KeccakCalls α) (hist : List KeccakState), DuplexVm oa hist →
+      CallsOk AdmissibleVm oa hist
+  | PFunctor.FreeM.pure _, _, _ => trivial
+  | PFunctor.FreeM.liftBind (.inl _) k, hist, hd => fun u ↦ callsOk_of_duplexVm (k u) hist (hd u)
+  | PFunctor.FreeM.liftBind (.inr _) k, hist, hd =>
+    ⟨hd.1, fun y ↦ callsOk_of_duplexVm (k y) (y :: hist) (hd.2 y)⟩
+
+theorem verifyCalls_liftBind_hash (H : Bytes → Option Digest) (f : KeccakState → KeccakState)
+    {α : Type} (x : Bytes) (k : Digest → OracleComp KeccakCalls α) :
+    verifyCalls H f (PFunctor.FreeM.liftBind (.inl x) k) =
+      match H x with
+      | some u => verifyCalls H f (k u)
+      | none => [] := by
+  simp only [verifyCalls, queriesUnder, answersImpl, List.filterMap_cons]
+  cases H x <;> rfl
+
+theorem verifyCalls_liftBind_perm (H : Bytes → Option Digest) (f : KeccakState → KeccakState)
+    {α : Type} (s : KeccakState) (k : KeccakState → OracleComp KeccakCalls α) :
+    verifyCalls H f (PFunctor.FreeM.liftBind (.inr s) k) = s :: verifyCalls H f (k (f s)) := by
+  simp only [verifyCalls, queriesUnder, answersImpl, List.filterMap_cons]
+
+/-- **A discipline on the calls holds of the calls under the answers.** In a computation that
+follows the discipline for `Adm` from the answers `hist`, every permutation query it makes under
+the answers is admissible after `hist` and the answers of the earlier queries. -/
+theorem verifyCalls_callsOk (H : Bytes → Option Digest) (f : KeccakState → KeccakState)
+    (Adm : List KeccakState → KeccakState → Prop) {α : Type} :
+    ∀ (oa : OracleComp KeccakCalls α) (hist : List KeccakState), CallsOk Adm oa hist →
       ∀ (i : ℕ) (hi : i < (verifyCalls H f oa).length),
-        AdmissibleVm ((((verifyCalls H f oa).take i).map f).reverse ++ hist)
-          (verifyCalls H f oa)[i]
+        Adm ((((verifyCalls H f oa).take i).map f).reverse ++ hist) (verifyCalls H f oa)[i]
   | PFunctor.FreeM.pure a, hist, _ => fun i hi ↦ by simp [verifyCalls, queriesUnder] at hi
   | PFunctor.FreeM.liftBind (.inl x) k, hist, hd => by
-    have hv : verifyCalls H f (PFunctor.FreeM.liftBind (.inl x) k) =
-        match H x with
-        | some u => verifyCalls H f (k u)
-        | none => [] := by
-      simp only [verifyCalls, queriesUnder, answersImpl, List.filterMap_cons]
-      cases H x <;> rfl
-    rw [hv]
+    rw [verifyCalls_liftBind_hash]
     split
     · rename_i u hu
-      exact verifyCalls_admissible H f (k u) hist (hd u)
+      exact verifyCalls_callsOk H f Adm (k u) hist (hd u)
     · intro i hi; simp at hi
   | PFunctor.FreeM.liftBind (.inr s) k, hist, hd => by
-    have hv : verifyCalls H f (PFunctor.FreeM.liftBind (.inr s) k) =
-        s :: verifyCalls H f (k (f s)) := by
-      simp only [verifyCalls, queriesUnder, answersImpl, List.filterMap_cons]
     obtain ⟨hs, hk⟩ := hd
-    rw [hv]
+    rw [verifyCalls_liftBind_perm]
     intro i hi
     cases i with
     | zero => simpa using hs
     | succ i =>
-      have := verifyCalls_admissible H f (k (f s)) (f s :: hist) (hk (f s)) i (by simpa using hi)
+      have := verifyCalls_callsOk H f Adm (k (f s)) (f s :: hist) (hk (f s)) i (by simpa using hi)
       simpa [List.take_succ_cons, List.reverse_cons, List.append_assoc] using this
+
+/-- **The duplex discipline on the calls.** In a computation that follows the duplex discipline
+from the answers `hist`, every permutation query it makes under the answers keeps lanes `16 … 24`
+of the zero state, of an answer of `hist`, or of the answer of an earlier query. -/
+theorem verifyCalls_admissible (H : Bytes → Option Digest) (f : KeccakState → KeccakState)
+    {α : Type} (oa : OracleComp KeccakCalls α) (hist : List KeccakState) (hd : DuplexVm oa hist)
+    (i : ℕ) (hi : i < (verifyCalls H f oa).length) :
+    AdmissibleVm ((((verifyCalls H f oa).take i).map f).reverse ++ hist)
+      (verifyCalls H f oa)[i] :=
+  verifyCalls_callsOk H f AdmissibleVm oa hist (callsOk_of_duplexVm oa hist hd) i hi
 
 theorem cap8_of_admissible {hist : List KeccakState} {x : KeccakState} (h : AdmissibleVm hist x) :
     cap8 x = zero8 ∨ ∃ y ∈ hist, cap8 x = cap8 y := by

@@ -56,7 +56,7 @@ structure CheckShape (G : SaltedGuest) (check : Salt → Records → OracleComp 
     Prop where
   rest : ∃ k : Digest → Records → OracleComp KeccakCalls Unit,
     (∀ salt r, check salt r = callKeccak256 (digestBytes salt ++ ivInput G.program) >>=
-      fun seed ↦ k seed r) ∧ ∀ seed r, SeedP seed (k seed r) [] fun _ _ ↦ True
+      fun seed ↦ k seed r) ∧ ∀ seed r, SeedP (keyedPrefix seed) seed (k seed r) [] fun _ _ ↦ True
   cost : ∀ salt r, Common.QueryCostAtMost (check salt r) Recursion.Salted.hashBlocks
     (r.evaluations G - seedBlocks G)
 

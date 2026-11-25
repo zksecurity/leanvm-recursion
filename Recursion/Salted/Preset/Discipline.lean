@@ -14,10 +14,11 @@ import Recursion.Split.NoFail
 /-!
 # The discipline of the checks under the seed
 
-**`SeedP σ X hist Q`**: every Keccak-256 input of `X` starts with the seed's bytes, every direct
-call is in the seed's root set (`InRoot σ`) or has the capacity of an earlier direct answer (`hist`,
-newest first), and every outcome satisfies `Q` with the answers at its end. A computation that only
-hashes inputs starting with the seed's bytes (`KeyedOnly σ`) keeps it.
+**`SeedP ok σ X hist Q`**: every Keccak-256 input of `X` satisfies `ok`, every direct call is in
+the seed's root set (`InRoot σ`) or has the capacity of an earlier direct answer (`hist`, newest
+first), and every outcome satisfies `Q` with the answers at its end. A computation that only hashes
+inputs satisfying `ok` (`HashOnly ok`) keeps it. Under the seed, `ok` is `keyedPrefix σ`: the input
+starts with the seed's bytes.
 
 The checks after the seed keep it from no answer (`seedP_collisionRest`, `seedP_batchingRest`,
 `seedP_matrixRest`, `seedP_proofRest`): the keyed hash and the statement preimage start with the
@@ -43,47 +44,49 @@ open scoped ENNReal
 
 /-! ## The discipline -/
 
-/-- **Calls under the seed** `σ`: every Keccak-256 input starts with the seed's bytes, every direct
-call is in the seed's root set or has the capacity of an earlier direct answer (`hist`, newest
-first), and every outcome satisfies `Q` with the answers at its end. -/
-def SeedP (σ : Digest) {α : Type} :
+/-- **Hash inputs under the seed** `σ`: those starting with the seed's bytes. -/
+def keyedPrefix (σ : Digest) (x : Bytes) : Prop := digestBytes σ <+: x
+
+/-- **Calls under the seed** `σ`: every Keccak-256 input satisfies `ok`, every direct call is in
+the seed's root set or has the capacity of an earlier direct answer (`hist`, newest first), and
+every outcome satisfies `Q` with the answers at its end. -/
+def SeedP (ok : Bytes → Prop) (σ : Digest) {α : Type} :
     OracleComp KeccakCalls α → List KeccakState → (α → List KeccakState → Prop) → Prop
   | .pure a, hist, Q => Q a hist
-  | .liftBind (.inl x) k, hist, Q => digestBytes σ <+: x ∧ ∀ u, SeedP σ (k u) hist Q
+  | .liftBind (.inl x) k, hist, Q => ok x ∧ ∀ u, SeedP ok σ (k u) hist Q
   | .liftBind (.inr x) k, hist, Q =>
-      (InRoot σ x ∨ ∃ y ∈ hist, cap8 x = cap8 y) ∧ ∀ y, SeedP σ (k y) (y :: hist) Q
+      (InRoot σ x ∨ ∃ y ∈ hist, cap8 x = cap8 y) ∧ ∀ y, SeedP ok σ (k y) (y :: hist) Q
 
-/-- **Keyed hashes only**: every call is a Keccak-256 call of an input starting with the seed's
-bytes. -/
-def KeyedOnly (σ : Digest) {α : Type} : OracleComp KeccakCalls α → Prop
+/-- **Hashes only**: every call is a Keccak-256 call of an input satisfying `ok`. -/
+def HashOnly (ok : Bytes → Prop) {α : Type} : OracleComp KeccakCalls α → Prop
   | .pure _ => True
-  | .liftBind (.inl x) k => digestBytes σ <+: x ∧ ∀ u, KeyedOnly σ (k u)
+  | .liftBind (.inl x) k => ok x ∧ ∀ u, HashOnly ok (k u)
   | .liftBind (.inr _) _ => False
 
 section Rules
 
-variable {σ : Digest} {α β : Type}
+variable {ok : Bytes → Prop} {σ : Digest} {α β : Type}
 
 theorem seedP_query_bind (t : KeccakCalls.Domain)
     (k : KeccakCalls.Range t → OracleComp KeccakCalls α) (h : List KeccakState)
     (Q : α → List KeccakState → Prop) :
-    SeedP σ (liftM (KeccakCalls.query t) >>= k) h Q ↔
+    SeedP ok σ (liftM (KeccakCalls.query t) >>= k) h Q ↔
       match t with
-      | .inl x => digestBytes σ <+: x ∧ ∀ u, SeedP σ (k u) h Q
-      | .inr x => (InRoot σ x ∨ ∃ y ∈ h, cap8 x = cap8 y) ∧ ∀ y, SeedP σ (k y) (y :: h) Q := by
+      | .inl x => ok x ∧ ∀ u, SeedP ok σ (k u) h Q
+      | .inr x => (InRoot σ x ∨ ∃ y ∈ h, cap8 x = cap8 y) ∧ ∀ y, SeedP ok σ (k y) (y :: h) Q := by
   rcases t with x | x <;> exact Iff.rfl
 
 theorem keyedOnly_query_bind (t : KeccakCalls.Domain)
     (k : KeccakCalls.Range t → OracleComp KeccakCalls α) :
-    KeyedOnly σ (liftM (KeccakCalls.query t) >>= k) ↔
+    HashOnly ok (liftM (KeccakCalls.query t) >>= k) ↔
       match t with
-      | .inl x => digestBytes σ <+: x ∧ ∀ u, KeyedOnly σ (k u)
+      | .inl x => ok x ∧ ∀ u, HashOnly ok (k u)
       | .inr _ => False := by
   rcases t with x | x <;> exact Iff.rfl
 
 theorem SeedP.mono {X : OracleComp KeccakCalls α} {h : List KeccakState}
-    {Q R : α → List KeccakState → Prop} (hX : SeedP σ X h Q) (hQR : ∀ a h', Q a h' → R a h') :
-    SeedP σ X h R := by
+    {Q R : α → List KeccakState → Prop} (hX : SeedP ok σ X h Q) (hQR : ∀ a h', Q a h' → R a h') :
+    SeedP ok σ X h R := by
   induction X using OracleComp.inductionOn generalizing h with
   | pure a => exact hQR a h hX
   | query_bind t k ih =>
@@ -94,8 +97,8 @@ theorem SeedP.mono {X : OracleComp KeccakCalls α} {h : List KeccakState}
 
 theorem SeedP.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp KeccakCalls β}
     {h : List KeccakState} {Q : α → List KeccakState → Prop} {R : β → List KeccakState → Prop}
-    (hX : SeedP σ X h Q) (hf : ∀ a h', Q a h' → SeedP σ (f a) h' R) :
-    SeedP σ (X >>= f) h R := by
+    (hX : SeedP ok σ X h Q) (hf : ∀ a h', Q a h' → SeedP ok σ (f a) h' R) :
+    SeedP ok σ (X >>= f) h R := by
   induction X using OracleComp.inductionOn generalizing h with
   | pure a => simpa using hf a h hX
   | query_bind t k ih =>
@@ -106,10 +109,10 @@ theorem SeedP.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp Keccak
     · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
 
 theorem seedP_pure (a : α) (h : List KeccakState) :
-    SeedP σ (pure a : OracleComp KeccakCalls α) h fun _ h' ↦ h' = h := rfl
+    SeedP ok σ (pure a : OracleComp KeccakCalls α) h fun _ h' ↦ h' = h := rfl
 
-theorem KeyedOnly.seedP {X : OracleComp KeccakCalls α} (hX : KeyedOnly σ X) (h : List KeccakState) :
-    SeedP σ X h fun _ h' ↦ h' = h := by
+theorem HashOnly.seedP {X : OracleComp KeccakCalls α} (hX : HashOnly ok X) (h : List KeccakState) :
+    SeedP ok σ X h fun _ h' ↦ h' = h := by
   induction X using OracleComp.inductionOn with
   | pure a => rfl
   | query_bind t k ih =>
@@ -119,10 +122,10 @@ theorem KeyedOnly.seedP {X : OracleComp KeccakCalls α} (hX : KeyedOnly σ X) (h
     · exact ⟨hX.1, fun u ↦ ih u (hX.2 u)⟩
     · exact hX.elim
 
-theorem keyedOnly_pure (a : α) : KeyedOnly σ (pure a : OracleComp KeccakCalls α) := trivial
+theorem keyedOnly_pure (a : α) : HashOnly ok (pure a : OracleComp KeccakCalls α) := trivial
 
-theorem KeyedOnly.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp KeccakCalls β}
-    (hX : KeyedOnly σ X) (hf : ∀ a, KeyedOnly σ (f a)) : KeyedOnly σ (X >>= f) := by
+theorem HashOnly.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp KeccakCalls β}
+    (hX : HashOnly ok X) (hf : ∀ a, HashOnly ok (f a)) : HashOnly ok (X >>= f) := by
   induction X using OracleComp.inductionOn with
   | pure a => simpa using hf a
   | query_bind t k ih =>
@@ -132,22 +135,22 @@ theorem KeyedOnly.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp Ke
     · exact ⟨hX.1, fun u ↦ ih u (hX.2 u)⟩
     · exact hX
 
-theorem keyedOnly_callKeccak256 {x : Bytes} (hx : digestBytes σ <+: x) :
-    KeyedOnly σ (callKeccak256 x) := by
-  have : KeyedOnly σ (callKeccak256 x >>= pure) :=
+theorem keyedOnly_callKeccak256 {x : Bytes} (hx : ok x) :
+    HashOnly ok (callKeccak256 x) := by
+  have : HashOnly ok (callKeccak256 x >>= pure) :=
     (keyedOnly_query_bind (.inl x) pure).mpr ⟨hx, fun _ ↦ trivial⟩
   simpa using this
 
 theorem keyedOnly_mapM {γ : Type} (f : γ → OracleComp KeccakCalls β)
-    (hf : ∀ c, KeyedOnly σ (f c)) : ∀ l : List γ, KeyedOnly σ (l.mapM f)
+    (hf : ∀ c, HashOnly ok (f c)) : ∀ l : List γ, HashOnly ok (l.mapM f)
   | [] => trivial
   | c :: l => by
     rw [List.mapM_cons]
     exact (hf c).bind fun _ ↦ (keyedOnly_mapM f hf l).bind fun _ ↦ trivial
 
 theorem seedP_mapM {γ : Type} (f : γ → OracleComp KeccakCalls β)
-    (hf : ∀ c h, SeedP σ (f c) h fun _ _ ↦ True) :
-    ∀ (l : List γ) (h : List KeccakState), SeedP σ (l.mapM f) h fun _ _ ↦ True
+    (hf : ∀ c h, SeedP ok σ (f c) h fun _ _ ↦ True) :
+    ∀ (l : List γ) (h : List KeccakState), SeedP ok σ (l.mapM f) h fun _ _ ↦ True
   | [], _ => trivial
   | c :: l, h => by
     rw [List.mapM_cons]
@@ -157,26 +160,26 @@ end Rules
 
 /-! ## The sponge -/
 
-variable {σ : Digest}
+variable {ok : Bytes → Prop} {σ : Digest}
 
 theorem cap8_duplexInput (sp : Sponge) : cap8 (duplexInput sp) = cap8 sp.state :=
   cap8_of_capOf (capOf_duplexInput' sp)
 
 theorem seedP_duplex {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    SeedP σ (duplex callKeccakF1600 sp) h fun sp' h' ↦ sp'.state ∈ h' := by
+    SeedP ok σ (duplex callKeccakF1600 sp) h fun sp' h' ↦ sp'.state ∈ h' := by
   simp only [duplex]
   exact (seedP_query_bind (.inr _) _ _ _).mpr
     ⟨Or.inr ⟨sp.state, hs, cap8_duplexInput sp⟩, fun y ↦ List.mem_cons_self⟩
 
 theorem seedP_absorb {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (x : E) (tag : ℕ) :
-    SeedP σ (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
+    SeedP ok σ (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
   simp only [Compile.absorb]
   split
   · exact (seedP_duplex hs).bind fun sp' h' hsp ↦ hsp
   · exact hs
 
 theorem seedP_squeeze {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    SeedP σ (squeeze callKeccakF1600 sp) h fun r h' ↦ r.2.state ∈ h' := by
+    SeedP ok σ (squeeze callKeccakF1600 sp) h fun r h' ↦ r.2.state ∈ h' := by
   simp only [squeeze]
   exact (seedP_duplex hs).bind fun sp' h' hsp ↦ hsp
 
@@ -211,11 +214,11 @@ theorem prefix_keyedInput (seed : Digest) (x : Bytes) : digestBytes seed <+: key
   exact List.prefix_append _ _
 
 theorem keyedOnly_keyedHashCall (seed : Digest) (x : Bytes) :
-    KeyedOnly seed (keyedHashCall seed x) :=
+    HashOnly (keyedPrefix seed) (keyedHashCall seed x) :=
   keyedOnly_callKeccak256 (prefix_keyedInput seed x)
 
 theorem keyedOnly_statementDigestCall (seed : Digest) (s : NodeStatement) :
-    KeyedOnly seed (statementDigestCall seed s) := by
+    HashOnly (keyedPrefix seed) (statementDigestCall seed s) := by
   unfold statementDigestCall
   refine (keyedOnly_keyedHashCall seed _).bind fun _ ↦ (keyedOnly_keyedHashCall seed _).bind
     fun _ ↦ keyedOnly_callKeccak256 ?_
@@ -223,14 +226,14 @@ theorem keyedOnly_statementDigestCall (seed : Digest) (s : NodeStatement) :
   exact List.prefix_append _ _
 
 theorem keyedOnly_keyedAnswerCall (guest : LeanIsaProgram) (seed : Digest) (x : Bytes) :
-    KeyedOnly seed (keyedAnswerCall guest seed x) := by
+    HashOnly (keyedPrefix seed) (keyedAnswerCall guest seed x) := by
   unfold keyedAnswerCall
   split
   · exact keyedOnly_pure _
   · exact keyedOnly_keyedHashCall seed x
 
 theorem seedP_membershipChallengeCall (seed root : Digest) (h : List KeccakState) :
-    SeedP seed (membershipChallengeCall seed root) h fun _ _ ↦ True := by
+    SeedP (keyedPrefix seed) seed (membershipChallengeCall seed root) h fun _ _ ↦ True := by
   unfold membershipChallengeCall
   refine (seedP_query_bind (.inr _) _ h _).mpr
     ⟨Or.inl (inRoot_membershipSeedInput _ _ _), fun state ↦ ?_⟩
@@ -242,18 +245,18 @@ theorem seedP_membershipChallengeCall (seed root : Digest) (h : List KeccakState
 
 section Verifier
 
-variable (H : Bytes → OracleComp KeccakCalls Digest) (hH : ∀ a, KeyedOnly σ (H a))
+variable (H : Bytes → OracleComp KeccakCalls Digest) (hH : ∀ a, HashOnly ok (H a))
 include hH
 
 theorem keyedOnly_climb : ∀ (node : Digest) (q : ℕ) (path : List Digest),
-    KeyedOnly σ (climbWithHash H node q path)
+    HashOnly ok (climbWithHash H node q path)
   | _, _, [] => trivial
   | node, q, s :: ss => by
     simp only [climbWithHash]
     split <;> exact (hH _).bind fun _ ↦ keyedOnly_climb _ _ ss
 
 theorem keyedOnly_openOne (root : Digest) (height width q : ℕ) (o : Opening) :
-    KeyedOnly σ (openOneWithHash H root height width q o) := by
+    HashOnly ok (openOneWithHash H root height width q o) := by
   simp only [openOneWithHash]
   split
   · exact (hH _).bind fun _ ↦ (keyedOnly_climb H hH _ _ _).bind fun _ ↦ trivial
@@ -261,7 +264,7 @@ theorem keyedOnly_openOne (root : Digest) (height width q : ℕ) (o : Opening) :
 
 theorem keyedOnly_openAll (root : Digest) (height width : ℕ) :
     ∀ (qs : List ℕ) (os : List Opening),
-      KeyedOnly σ (openAllWithHash H root height width qs os)
+      HashOnly ok (openAllWithHash H root height width qs os)
   | [], _ => trivial
   | _ :: _, [] => trivial
   | q :: qs, o :: os => by
@@ -272,7 +275,7 @@ theorem keyedOnly_openAll (root : Digest) (height width : ℕ) :
     · trivial
 
 theorem keyedOnly_openPhase (root : Digest) (height width : ℕ) (ps : List ℕ)
-    (phase : List Opening) : KeyedOnly σ (openPhaseWithHash H root height width ps phase) := by
+    (phase : List Opening) : HashOnly ok (openPhaseWithHash H root height width ps phase) := by
   unfold openPhaseWithHash
   split
   · exact (keyedOnly_openAll H hH root height width ps phase).bind fun _ ↦ by split <;> trivial
@@ -281,7 +284,7 @@ theorem keyedOnly_openPhase (root : Digest) (height width : ℕ) (ps : List ℕ)
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem seedP_run {α : Type} (P : VerifierProgram α) :
     ∀ (s : VerifierProgramState) (h : List KeccakState), s.sponge.state ∈ h →
-      SeedP σ (Compile.runWithHash H callKeccakF1600 P s) h fun _ _ ↦ True := by
+      SeedP ok σ (Compile.runWithHash H callKeccakF1600 P s) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro s h _; trivial
   | fail => intro s h _; trivial
@@ -328,7 +331,7 @@ theorem seedP_run {α : Type} (P : VerifierProgram α) :
 
 theorem seedP_runProof (P : VerifierProgram Bool) {seed : KeccakState} {h : List KeccakState}
     (hs : seed ∈ h) (π : Proof) :
-    SeedP σ (runProofWithHash H callKeccakF1600 P seed π) h fun _ _ ↦ True := by
+    SeedP ok σ (runProofWithHash H callKeccakF1600 P seed π) h fun _ _ ↦ True := by
   simp only [runProofWithHash]
   refine (seedP_run H hH P _ h hs).bind fun r h' _ ↦ ?_
   split <;> trivial
@@ -340,7 +343,7 @@ seed call is the seed's input for two digests, in the seed's root set, the rest 
 keyed hashes. -/
 theorem seedP_verifyKeyed (guest : LeanIsaProgram) (seed : Digest)
     (input : SecondDigest.PublicInput₂) (π : Proof) (h : List KeccakState) :
-    SeedP seed (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600
+    SeedP (keyedPrefix seed) seed (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600
       (SecondDigest.seedOf₂ guest input) (SecondDigest.programOf₂ guest input) π) h
       fun _ _ ↦ True := by
   have hseed : (SecondDigest.seedOf₂ guest input).run (keyedAnswerCall guest seed)
@@ -355,7 +358,7 @@ theorem seedP_verifyKeyed (guest : LeanIsaProgram) (seed : Digest)
 /-! ## The checks after the seed -/
 
 theorem seedP_collisionRecordCheck (seed : Digest) (r : CollisionRecord) (h : List KeccakState) :
-    SeedP seed (r.check seed) h fun _ _ ↦ True := by
+    SeedP (keyedPrefix seed) seed (r.check seed) h fun _ _ ↦ True := by
   cases r with
   | payloads inputs =>
     exact ((keyedOnly_mapM _ (keyedOnly_keyedHashCall seed) inputs).seedP h).mono
@@ -376,7 +379,7 @@ theorem seedP_collisionRecordCheck (seed : Digest) (r : CollisionRecord) (h : Li
 
 theorem seedP_absorbAllCall :
     ∀ (xs : List E) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
-      SeedP σ (absorbAllCall sp xs) h fun sp' h' ↦ sp'.state ∈ h'
+      SeedP (keyedPrefix σ) σ (absorbAllCall sp xs) h fun sp' h' ↦ sp'.state ∈ h'
   | [], _, _, hs => hs
   | x :: xs, sp, h, hs => by
     unfold absorbAllCall
@@ -385,7 +388,7 @@ theorem seedP_absorbAllCall :
 
 theorem seedP_childrenFold (seed : Digest) :
     ∀ (children : List Child) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
-      SeedP seed (children.foldlM (fun sponge child ↦ do
+      SeedP (keyedPrefix seed) seed (children.foldlM (fun sponge child ↦ do
           let digest ← statementDigestCall seed child.statement
           let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
           absorbAllCall sponge (Guest.Batch.childCells claims)) sp) h
@@ -401,7 +404,7 @@ theorem seedP_childrenFold (seed : Digest) :
 
 theorem seedP_roundsCall :
     ∀ (rounds : List (E × E)) {state : KeccakState} {h : List KeccakState}, state ∈ h →
-      SeedP σ (roundsCall state rounds) h fun _ _ ↦ True
+      SeedP (keyedPrefix σ) σ (roundsCall state rounds) h fun _ _ ↦ True
   | [], _, _, _ => trivial
   | round :: rounds, state, h, hs => by
     unfold roundsCall
@@ -411,7 +414,7 @@ theorem seedP_roundsCall :
         exact (seedP_roundsCall rounds h3).bind fun _ _ _ ↦ trivial
 
 theorem seedP_batchingRecordCheck (seed : Digest) (r : BatchingRecord) (h : List KeccakState) :
-    SeedP seed (r.check seed) h fun _ _ ↦ True := by
+    SeedP (keyedPrefix seed) seed (r.check seed) h fun _ _ ↦ True := by
   unfold BatchingRecord.check
   refine (seedP_query_bind (.inr _) _ h _).mpr ⟨Or.inl (inRoot_seedInput _ _), fun state ↦ ?_⟩
   refine (seedP_absorbAllCall _ (sp := ⟨state, []⟩) List.mem_cons_self).bind fun _ _ h1 ↦ ?_
@@ -421,8 +424,9 @@ theorem seedP_batchingRecordCheck (seed : Digest) (r : BatchingRecord) (h : List
   exact (seedP_roundsCall _ h3).bind fun _ _ _ ↦ trivial
 
 theorem keyedOnly_keyedMerkleRootM (seed : Digest) :
-    ∀ (d : ℕ) (f : ℕ → OracleComp KeccakCalls Common.DigestBytes), (∀ i, KeyedOnly seed (f i)) →
-      KeyedOnly seed (LeanDa.merkleRootMWithHash (keyedDaHash seed) d f)
+    ∀ (d : ℕ) (f : ℕ → OracleComp KeccakCalls Common.DigestBytes),
+      (∀ i, HashOnly (keyedPrefix seed) (f i)) →
+        HashOnly (keyedPrefix seed) (LeanDa.merkleRootMWithHash (keyedDaHash seed) d f)
   | 0, _, hf => hf 0
   | d + 1, _, hf => keyedOnly_keyedMerkleRootM seed d _ fun _ ↦
       (hf _).bind fun _ ↦ (hf _).bind fun _ ↦ by
@@ -430,10 +434,10 @@ theorem keyedOnly_keyedMerkleRootM (seed : Digest) :
         exact (keyedOnly_keyedHashCall seed _).bind fun _ ↦ keyedOnly_pure _
 
 theorem seedP_matrixRecordCheck (seed : Digest) (r : MatrixRecord) (h : List KeccakState) :
-    SeedP seed (r.check seed) h fun _ _ ↦ True := by
+    SeedP (keyedPrefix seed) seed (r.check seed) h fun _ _ ↦ True := by
   unfold MatrixRecord.check
   refine (seedP_membershipChallengeCall seed r.root h).bind fun _ h' _ ↦ ?_
-  have hc : KeyedOnly seed (LeanDa.commitCellsMWithHash (keyedDaHash seed)
+  have hc : HashOnly (keyedPrefix seed) (LeanDa.commitCellsMWithHash (keyedDaHash seed)
       (LeanDa.cellsOfRows r.matrix.rows)) :=
     keyedOnly_keyedMerkleRootM seed _ _ fun _ ↦ keyedOnly_keyedMerkleRootM seed 7 _ fun _ ↦ by
       rw [LeanDa.cellLeavesMWithHash, keyedDaHash, map_eq_bind_pure_comp]
@@ -441,7 +445,8 @@ theorem seedP_matrixRecordCheck (seed : Digest) (r : MatrixRecord) (h : List Kec
   exact (hc.seedP h').bind fun _ _ _ ↦ trivial
 
 theorem seedP_proofRecordsCheck (guest : LeanIsaProgram) (seed : Digest) (r : ProofRecords)
-    (h : List KeccakState) : SeedP seed (ProofRecords.check guest seed r) h fun _ _ ↦ True := by
+    (h : List KeccakState) :
+    SeedP (keyedPrefix seed) seed (ProofRecords.check guest seed r) h fun _ _ ↦ True := by
   unfold ProofRecords.check
   refine ((keyedOnly_mapM _ (keyedOnly_keyedAnswerCall guest seed) _).seedP h).bind
     fun _ h' _ ↦ ?_
@@ -452,8 +457,8 @@ theorem seedP_proofRecordsCheck (guest : LeanIsaProgram) (seed : Digest) (r : Pr
 /-! ## Recording the answers -/
 
 theorem seedP_logImpl {α : Type} {X : OracleComp KeccakCalls α} {h : List KeccakState}
-    {Q : α → List KeccakState → Prop} (hX : SeedP σ X h Q) :
-    ∀ ℓ : Log, SeedP σ ((simulateQ logImpl X).run ℓ) h fun r h' ↦ Q r.1 h' := by
+    {Q : α → List KeccakState → Prop} (hX : SeedP (keyedPrefix σ) σ X h Q) :
+    ∀ ℓ : Log, SeedP (keyedPrefix σ) σ ((simulateQ logImpl X).run ℓ) h fun r h' ↦ Q r.1 h' := by
   induction X using OracleComp.inductionOn generalizing h with
   | pure a =>
     intro ℓ
@@ -541,8 +546,9 @@ theorem rootedR_keccak256 (ρ : Digest) {x : Bytes} (hx : digestBytes σ <+: x)
 /-- **Over the permutation, a computation under the discipline is rooted** at the root sets of the
 salt and the seed. -/
 theorem rootedR_of_seedP (ρ : Digest) {α : Type} (X : OracleComp KeccakCalls α) :
-    ∀ (hK hR : List KeccakState) (Q : α → List KeccakState → Prop), SeedP σ X hK Q → hK ⊆ hR →
-      RootedR (IsRoot ρ (some σ)) (simulateQ keccakCallsOverQueryPermutation X) hR := by
+    ∀ (hK hR : List KeccakState) (Q : α → List KeccakState → Prop),
+      SeedP (keyedPrefix σ) σ X hK Q → hK ⊆ hR →
+        RootedR (IsRoot ρ (some σ)) (simulateQ keccakCallsOverQueryPermutation X) hR := by
   induction X using OracleComp.inductionOn with
   | pure a => intro _ _ _ _ _; trivial
   | query_bind t k ih =>
