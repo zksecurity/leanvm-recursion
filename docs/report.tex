@@ -166,13 +166,12 @@ A group's challenges are bad when some reading of the history before them with f
 A codeword that the later rounds determine is \emph{unsupported} when it agrees with the committed word on fewer listed columns than the level's threshold.
 For any list $L'\supseteq L$ without a collision, a bad group read on $L$ is a bad group read on $L'$, so the bad set is fixed before the challenges.
 The share $2^{-128}$ rests on leanVM's analysis of WHIR~\cite{WHIR}, of the sumchecks and of proof of work; $17\cdot 2^{-191}$ is leanVM's theorem on its batching, and $(2^{14}{-}1)\,2^{-192}$ leanDA's count.
-The proof game is correlation intractability~\cite{CGH98,CCH19} for this relation; the games are modelled on zero-testing~\cite{LS24,FS26}.
+The proof game is correlation intractability~\cite{CGH98,CCH19} for this relation; because its winning condition quantifies over sub-readings and list-decoding doom, it is not efficiently checkable (non-falsifiable), unlike the other three games. The games are modelled on zero-testing~\cite{LS24,FS26}.
 
 \textbf{Awareness} is a condition of the event, not a game: at every node, the verifier also accepts with the hash answering only inputs in $L$, and at every level where an unsupported codeword passes the queries, $L$ holds the committed word completely.
 The second clause asks more than that opened paths are listed: an honest prover that lists only what it opens leaves the later rounds' codeword with too few agreeing listed columns.
-A prover that lists every input it hashes is aware.
-Awareness is an assumption about provers and cannot be refuted by an experiment, since any adversary can list nothing.
-It is the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a relative of extractable hashes~\cite{BCCT12}; some non-falsifiable assumption is unavoidable for succinct arguments under black-box reductions~\cite{GW11}.
+An honest prover that lists every input it hashes is aware.
+A real malicious prover outputs no list; putting awareness in the event factors out the unavoidable non-black-box knowledge assumption~\cite{GW11} (preimage awareness~\cite{DRS09} / extractable hashes~\cite{BCCT12})---that an extractor with access to the prover supplies an aware list $L$ alongside its proof---and the theorem applies to that augmented prover.
 
 \section{The proof}
 With $R_g$ the reduction for game $g$, $T$ its time, $b\le|\A|+E+440$ its length and $\Adv^{\mathrm{rp}}_g(e,S)$ the best probability of winning $g$ against a random permutation with $S$ bits stored before the salt and $e$ evaluations after it:
