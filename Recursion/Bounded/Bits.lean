@@ -22,8 +22,8 @@ A program's code length (`MachineProgram.bits`) is computed here as a number, wi
 `bodiesCode` term by term (`bits_eq`). The kernel evaluates these lengths on the compiled programs.
 
 * **`bits_oracleReductionProgram_le`**: the oracle reduction's bits are at most the adversary's,
-  `oracleReductionBits` of its preparation and extractor, and twice the binary digits of the depth
-  and of the bound.
+  `oracleReductionBits` of its preparation and extractor, and twice the binary digits of the number
+  of nodes and of the bound.
 * **`oracleReductionBits_le`**: at the preparation's program and the aggregation extractor (the
   salted tree extractor at the node extractor of the guest), `oracleReductionBits` is at most the
   guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the preparation's),
@@ -529,11 +529,11 @@ theorem termCodeLength_forwardEntry (a : ℕ) :
   simp only [forwardEntry, termCodeLength, termsCodeLength]
   omega
 
-/-- The finish's rest's code at a depth, a bound and a part of at most `3`: at most its code at
-`0`, `0` and the part `3`, and twice the binary digits of the depth and of the bound. -/
-theorem termCode_reductionRest (depth bound part w c e : ℕ) (hp : part ≤ 3) :
-    (termCode 3 (reductionRest depth bound part w c e)).length ≤
-      (termCode 3 (reductionRest 0 0 3 w c e)).length + 2 * depth.bits.length +
+/-- The finish's rest's code at a number of nodes, a bound and a part of at most `3`: at most its code at
+`0`, `0` and the part `3`, and twice the binary digits of the number of nodes and of the bound. -/
+theorem termCode_reductionRest (nodes bound part w c e : ℕ) (hp : part ≤ 3) :
+    (termCode 3 (reductionRest nodes bound part w c e)).length ≤
+      (termCode 3 (reductionRest 0 0 3 w c e)).length + 2 * nodes.bits.length +
         2 * bound.bits.length := by
   have h : (natCode part).length ≤ (natCode 3).length := by
     rw [natCode_length_eq, natCode_length_eq]
@@ -543,25 +543,25 @@ theorem termCode_reductionRest (depth bound part w c e : ℕ) (hp : part ≤ 3) 
   omega
 
 /-- **The oracle reduction's bits** are at most the adversary's, the bits the reduction adds
-(`oracleReductionBits`), and twice the binary digits of the depth and of the bound. -/
-theorem bits_oracleReductionProgram_le (A E T : MachineProgram) (depth bound part : ℕ)
+(`oracleReductionBits`), and twice the binary digits of the number of nodes and of the bound. -/
+theorem bits_oracleReductionProgram_le (A E T : MachineProgram) (nodes bound part : ℕ)
     (hp : part ≤ 3) :
-    (oracleReductionProgram A E T depth bound part).bits ≤
-      A.bits + oracleReductionBits E T + 2 * depth.bits.length + 2 * bound.bits.length := by
+    (oracleReductionProgram A E T nodes bound part).bits ≤
+      A.bits + oracleReductionBits E T + 2 * nodes.bits.length + 2 * bound.bits.length := by
   let c := 4 + recordsWriter.toList.length
   let p := c + recordsChecker.toList.length
   let e := p + E.toList.length
   let a := e + T.toList.length
-  have hB : (oracleReductionProgram A E T depth bound part).toList =
+  have hB : (oracleReductionProgram A E T nodes bound part).toList =
       [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish p 3,
-        reductionRest depth bound part 4 c e] ++
+        reductionRest nodes bound part 4 c e] ++
         recordsWriter.toList.map (Term.shift 4) ++ recordsChecker.toList.map (Term.shift c) ++
         E.toList.map (Term.shift p) ++ T.toList.map (Term.shift e) ++
         A.toList.map (Term.shift a) := by
     simp only [oracleReductionProgram, Array.toList_append, toList_shift, List.cons_append,
       List.nil_append]
     rfl
-  have hlen : (oracleReductionProgram A E T depth bound part).toList.length =
+  have hlen : (oracleReductionProgram A E T nodes bound part).toList.length =
       a + A.toList.length := by
     rw [hB]
     simp only [List.length_append, List.length_map, List.length_cons, List.length_nil, a, e, p, c]
@@ -577,7 +577,7 @@ theorem bits_oracleReductionProgram_le (A E T : MachineProgram) (depth bound par
       E.toList.length) = 0 + e by rfl, bodiesCodeLength_shift,
     show 0 + (0 + 1 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length +
       E.toList.length + T.toList.length) = 0 + a by rfl, bodiesCodeLength_shift]
-  have hf := termCode_reductionRest depth bound part 4 c e hp
+  have hf := termCode_reductionRest nodes bound part 4 c e hp
   rw [termCode_length_eq, termCode_length_eq] at hf
   have hsum := bits_length_add_le a A.toList.length
   have hA := bits_eq A
