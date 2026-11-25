@@ -8,6 +8,7 @@
 module
 
 public import Recursion.Density.Nest
+public import Recursion.Seg.GroupSpec
 
 /-!
 # Where a history sits
@@ -105,7 +106,7 @@ reads it: `dm` computes a doom from a source of candidates and a tail; at the de
 the doom does not hold at the empty history; the proofs of work of a reachable history have at
 most `64` bits; at every source given by a list of at most `listMax`
 stacks per sizes and rate, and the tail `true`, `dm` decides a specification of the program whose
-groups escape with at most `2^-128`; and every reachable history is in the front or in the opening
+groups escape with at most `2^-128`, a group specification (`GroupSpec`); and every reachable history is in the front or in the opening
 for `dm`. -/
 structure ComputedDoom (V : SeededVerifier)
     (dm : CandSource V.prog → DoomTail V.prog → List Ev → Bool) : Prop where
@@ -116,11 +117,12 @@ structure ComputedDoom (V : SeededVerifier)
   doom_nil : ¬ V.doom []
   /-- A reachable history's proofs of work have at most `64` bits. -/
   grind_le : ∀ h, V.program.Reachable h → grindBits h ≤ 64
-  /-- At a constant source and the tail `true`, the computed doom decides a specification. -/
+  /-- At a constant source and the tail `true`, the computed doom decides a group
+  specification. -/
   front : ∀ (Cl : (s : Sizes) → ℕ → List (Column (verifierLayout V.prog s).stackLog)),
     (∀ s ρ, Whir.Admissible (verifierLayout V.prog s).stackLog ρ →
       {q | q ∈ Cl s ρ}.ncard ≤ (code₀ (verifierLayout V.prog s).stackLog ρ).listMax) →
-    ∃ S : Spec V.program (fun _ ↦ False) (fun _ _ ↦ True) εLean 0 0,
+    ∃ S : GroupSpec V.program (fun _ ↦ False) (fun _ _ ↦ True) εLean 0 0,
       Decides (· = []) (fun _ l ↦ dm (fun s ρ _ ↦ Cl s ρ) (fun _ _ _ _ _ _ _ ↦ true) l) V.program
         S.D
   /-- Every reachable history is in the front or in the opening. -/

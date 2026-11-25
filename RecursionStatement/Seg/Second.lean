@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Seg.Test
 public import RecursionStatement.SecondDigest.Doom
+public import RecursionStatement.SecondDigest.Seeded
 
 /-!
 # The doom for two digests at two segment functions
@@ -29,7 +30,8 @@ on all of them from the public input on. The keys of a history (`Seg.segmentKeys
   every reachable history.
 
 `Seg.splitDoom₂ prog input T` is the doom at the segment functions of a pair of tables of the
-split experiment (`Seg.tableSegments`).
+split experiment (`Seg.tableSegments`). `Seg.seededAt₂ σ prog input` is the seeded verifier with a
+second public digest with its doom at `σ`.
 -/
 
 namespace Recursion
@@ -46,6 +48,12 @@ namespace Seg
 tables. -/
 def splitDoom₂ (prog : LeanIsaProgram) (input : PublicInput₂) (T : Tables) (h : List Ev) : Prop :=
   doomAt₂ (tableSegments T) prog input h = true
+
+/-- **The verifier with a second public digest with its doom at two segment functions**: the seeded
+verifier `seededSecondDigest prog input` with the doom `doomAt₂ σ`. -/
+abbrev seededAt₂ (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput₂) :
+    SeededVerifier :=
+  { seededSecondDigest prog input with doom := fun h ↦ doomAt₂ σ prog input h = true }
 
 end Seg
 

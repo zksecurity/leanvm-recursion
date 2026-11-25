@@ -10,20 +10,25 @@ module
 
 public import Recursion.SecondDigest.Front
 public import Recursion.Density
+public import RecursionStatement.Seg.Second
 
 /-!
 # The front and the opening, for two digests
 
-The computed doom `leanVmWith₂` has the nest of leanVM's (`Recursion.Density.Nest`) phase by phase:
-the candidates that hold the second digest are the source's candidates filtered by a test of the
-stack (`formD_holding`), so a conjunction over them is one over the source's
-(`splitD_keccakPart₂`, `splitD_pubPart₂`, `splitD_restPub₂`, `splitD_rest₂`, `splitD_real₂`). So
-every run is in the front or in the opening (`doom_split₂`), and `leanVmWith₂` is a computed doom
-of the verifier (`secondDigestComputedDoom`): it is the certificate's on reachable histories
-(`leanVmWith₂_iff`), and at a constant source it decides `frontSpec₂` (`decides_frontSpecWith₂`).
+The computed doom `leanVmWith₂ σ` at segment functions `σ` has the nest of leanVM's
+(`Recursion.Density.Nest`) phase by phase: the candidates that hold the second digest are the
+source's candidates filtered by a test of the stack (`formD_holding`), so a conjunction over them
+is one over the source's (`splitD_keccakPart₂`, `splitD_pubPart₂`, `splitD_restPub₂`,
+`splitD_rest₂`, `splitD_real₂`). So every run is in the front or in the opening (`doom_split₂`),
+and at a constant source `leanVmWith₂ σ` decides `frontSpec₂ σ` (`decides_frontSpecWith₂`). It is a
+computed doom of the verifier with its doom at `σ` (`computedDoomAt₂`), and at Keccak's segments of
+the verifier with its certificate's doom, which it is on reachable histories (`leanVmWith₂_iff`,
+`secondDigestComputedDoom`).
 
-**`secondDigestBadChallengesRare`**: the density of the bad challenges of the verifier with a second
-public digest, `BadChallengesDensity (seededSecondDigest prog input)`.
+**`badChallengesRareAt₂`**: the density of the bad challenges of the verifier with a second public
+digest with its doom at any segment functions `σ` (`computedDoomAt₂`, `Seg.seededAt₂`), and
+**`secondDigestBadChallengesRare`** with the doom of its certificate
+(`secondDigestComputedDoom`).
 -/
 
 namespace Recursion.SecondDigest
@@ -77,16 +82,16 @@ end Filter
 
 section Nest
 
-variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (input : PublicInput₂)
+variable (σ : Segments) (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (input : PublicInput₂)
 
 /-- What follows the public input for two digests, from the source and with the tail of `o`. -/
 noncomputable abbrev keccakAt₂ (o : SourceTail prog) (cl : List ColumnClaim) :
     List Ev → List Ev → Bool :=
-  keccakPartB₂ deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) (stackedAt prog s ρ o) cl
+  keccakPartB₂ σ prog s ρ (firstCandsWith (o.1 s ρ)) (stackedAt prog s ρ o) cl
 
 theorem formD_pubPhaseB₂ (cl : List ColumnClaim) (p : List E) :
     FormD (rdAt prog s ρ) fun o ↦
-      pubPhaseB₂ deployedSegments prog s (firstCandsWith (o.1 s ρ)) input cl p := by
+      pubPhaseB₂ σ prog s (firstCandsWith (o.1 s ρ)) input cl p := by
   unfold pubPhaseB₂ pubPostB
   repeat
     with_reducible
@@ -97,62 +102,62 @@ theorem formD_pubPhaseB₂ (cl : List ColumnClaim) (p : List E) :
 /-- **The Keccak reduction for two digests, ring switching and the stacked opening.** -/
 theorem splitD_keccakPart₂ (cl : List ColumnClaim) :
     SplitD prog s ρ (keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
-      fun o ↦ keccakAt₂ prog s ρ o cl := by
+      fun o ↦ keccakAt₂ σ prog s ρ o cl := by
   unfold keccakAt₂ keccakPartB₂
-  exact splitD_bindB _ _ (formD_stackShape (formD_keccakPhaseKB deployedSegments prog s cl))
+  exact splitD_bindB _ _ (formD_stackShape (formD_keccakPhaseKB σ prog s cl))
     fun r _ _ ↦
     (splitD_ite_false (splitD_ringPart prog s ρ r.1 r.2.1 r.2.2)).ne
 
 /-- **The public input for two digests at a point, then the Keccak reduction.** -/
 theorem splitD_pubPart₂ (cl : List ColumnClaim) (p : List E) :
     SplitD prog s ρ (pubProg₂ (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ pubPartB₂ deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) input cl p
-        (keccakAt₂ prog s ρ o) := by
+      fun o ↦ pubPartB₂ σ prog s ρ (firstCandsWith (o.1 s ρ)) input cl p
+        (keccakAt₂ σ prog s ρ o) := by
   unfold pubPartB₂
   exact splitD_ite_false (splitD_bindB _ _ (formD_stackShape
-    (formD_pubPhaseB₂ prog s ρ input cl p))
-    fun pc _ _ ↦ (splitD_ite_false (splitD_keccakPart₂ prog s ρ (cl ++ pc))).ne)
+    (formD_pubPhaseB₂ σ prog s ρ input cl p))
+    fun pc _ _ ↦ (splitD_ite_false (splitD_keccakPart₂ σ prog s ρ (cl ++ pc))).ne)
 
 /-- **The public input for two digests at the table point, then the Keccak reduction.** -/
 theorem splitD_restPub₂ (cl : List ColumnClaim) :
     SplitD prog s ρ (pubProg₂ (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ restPubB₂ deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) input
-        (firstCandsWith (holdingSource prog input.second o.1 s ρ)) cl (keccakAt₂ prog s ρ o) := by
+      fun o ↦ restPubB₂ σ prog s ρ (firstCandsWith (o.1 s ρ)) input
+        (firstCandsWith (holdingSource prog input.second o.1 s ρ)) cl (keccakAt₂ σ prog s ρ o) := by
   unfold restPubB₂ pubGuardB
   rcases pubPointOf cl with _ | p₀
   · exact fun h₀ l ↦ .inl (formD_false h₀ l)
   · dsimp only
     exact splitD_andH (formH_and (formH_and (formH_const _ fun _ _ _ ↦ rfl)
-      (formH_holding input.second (formH_pubPreB deployedSegments prog s cl input.first _)))
+      (formH_holding input.second (formH_pubPreB σ prog s cl input.first _)))
       (formH_stackShapeB _ _))
-      (splitD_pubPart₂ prog s ρ input cl _)
+      (splitD_pubPart₂ σ prog s ρ input cl _)
 
 /-- **The bus phase and the table sumcheck, then the public input for two digests.** -/
 theorem splitD_rest₂ :
     SplitD prog s ρ ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
         (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
           pubProg₂ (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ restB₂ deployedSegments prog input o.1 s ρ (keccakAt₂ prog s ρ o) := by
+      fun o ↦ restB₂ σ prog input o.1 s ρ (keccakAt₂ σ prog s ρ o) := by
   refine splitD_congr (VerifierProgram.bind_assoc _ _ _) ?_
   unfold restB₂
   exact splitD_bindB _ _ (formD_stackShape (formD_holding input.second
-    (formD_map (φ := fun q _ ↦ toI prog s q) (formD_busTableB deployedSegments prog s input.first))))
-    fun cl _ _ ↦ (splitD_ite_false (splitD_restPub₂ prog s ρ input cl)).ne
+    (formD_map (φ := fun q _ ↦ toI prog s q) (formD_busTableB σ prog s input.first))))
+    fun cl _ _ ↦ (splitD_ite_false (splitD_restPub₂ σ prog s ρ input cl)).ne
 
 /-- **The stack's root, then the rest**: the opening's prefix holds the stack's root. -/
 theorem splitD_real₂ :
     ∀ h₀ l, FormAt (rdAt prog s ρ)
-      (fun o ↦ realB₂ deployedSegments prog input o.1 s ρ (keccakAt₂ prog s ρ o)) h₀ l ∨
+      (fun o ↦ realB₂ σ prog input o.1 s ρ (keccakAt₂ σ prog s ρ o)) h₀ l ∨
       ∃ m, TailAtM prog s ρ (veBody₂ (publicInputDigest input.first)
           (publicInputDigest input.second) (verifierLayout prog s) ρ)
-        (fun o ↦ realB₂ deployedSegments prog input o.1 s ρ (keccakAt₂ prog s ρ o)) h₀ l m ∧
+        (fun o ↦ realB₂ σ prog input o.1 s ρ (keccakAt₂ σ prog s ρ o)) h₀ l m ∧
         (firstWord (l.take m)).isSome := by
   intro h₀ l
   have hS : FormD (rdAt prog s ρ) fun o ↦
-      commitB deployedSegments prog input.first (holdingSource prog input.second o.1)
+      commitB σ prog input.first (holdingSource prog input.second o.1)
         (verifierLayout prog s, ρ) :=
     formD_holding input.second
-      (formD_commitB deployedSegments prog input.first (cands := fun o : SourceTail prog ↦
+      (formD_commitB σ prog input.first (cands := fun o : SourceTail prog ↦
         holdingSource prog input.second o.1) s ρ)
   unfold realB₂
   rcases hs : (commitStack (verifierLayout prog s).stackLog ρ).retSplit l with _ | ⟨u, l₁, l₂⟩
@@ -161,7 +166,7 @@ theorem splitD_real₂ :
     · subst hl₂
       exact .inl (formAt_bindB_nil hs (hS h₀ l₁))
     · obtain ⟨hl, ha⟩ := VerifierProgram.retSplit_eq_some_iff.1 hs
-      rcases splitD_rest₂ prog s ρ input (h₀ ++ l₁) l₂ with hf | ⟨m, ht⟩
+      rcases splitD_rest₂ σ prog s ρ input (h₀ ++ l₁) l₂ with hf | ⟨m, ht⟩
       · exact .inl (formAt_bindB_cons hs hl₂ hf)
       · refine .inr ⟨_, tailAtM_bindB_cons hs ht, ?_⟩
         obtain ⟨level, rest, W, -, rfl⟩ := commitStack_after_ret ha
@@ -174,7 +179,7 @@ end Nest
 
 section Split
 
-variable (prog : LeanIsaProgram) (input : PublicInput₂)
+variable (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput₂)
 
 theorem shapedHist_take_of_reachable₂ {h : List Ev} (hr : (programOf₂ prog input).Reachable h)
     (k : ℕ) : ShapedHist (h.take k) := by
@@ -187,11 +192,11 @@ theorem shapedHist_take_of_reachable₂ {h : List Ev} (hr : (programOf₂ prog i
 verifier's run has not returned before the history's end. -/
 theorem leanVmWith₂_eq (cands : CandSource prog) (tail : DoomTail prog) {h : List Ev}
     (hne : (programOf₂ prog input).after h ≠ none) :
-    leanVmWith₂ deployedSegments prog input cands tail h =
+    leanVmWith₂ σ prog input cands tail h =
       bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ false)
         (fun a ↦ match sizesOf a.1 with
           | some s =>
-            realB₂ deployedSegments prog input cands s a.2 (keccakAt₂ prog s a.2 (cands, tail))
+            realB₂ σ prog input cands s a.2 (keccakAt₂ σ prog s a.2 (cands, tail))
           | none => fun _ _ ↦ false) [] h := by
   unfold leanVmWith₂ leanVmB₂
   rcases hs : (verifyExecutionClaims₂ computedBytecodeValue (bytecodeWords prog)
@@ -211,15 +216,15 @@ theorem leanVmWith₂_eq (cands : CandSource prog) (tail : DoomTail prog) {h : L
 
 /-- **Every run is in the front or in the opening.** -/
 theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h) :
-    FrontAtD prog (programOf₂ prog input) (leanVmWith₂ deployedSegments prog input) h ∨
-      TailAtD prog (programOf₂ prog input) (leanVmWith₂ deployedSegments prog input) h := by
+    FrontAtD prog (programOf₂ prog input) (leanVmWith₂ σ prog input) h ∨
+      TailAtD prog (programOf₂ prog input) (leanVmWith₂ σ prog input) h := by
   have hreach := VerifierProgram.reach_nil_iff.2 hr
   have hne : (programOf₂ prog input).after h ≠ none := after_ne_none_of_reach hreach
   have hne' : ∀ h', SameH h h' → (programOf₂ prog input).after h' ≠ none := fun h' hs ↦ by
     rwa [← after_sameH hs]
   rcases hs : (readAnnouncedSizes (bytecodeWords prog)).retSplit h with _ | ⟨a, la, l₂⟩
   · refine .inl (.inl fun c t h' hs' ↦ ?_)
-    rw [leanVmWith₂_eq prog input c t (hne' h' hs')]
+    rw [leanVmWith₂_eq σ prog input c t (hne' h' hs')]
     simp only [bindB, retSplit_none_sameH hs' _ hs]
   · obtain ⟨hl, ha⟩ := VerifierProgram.retSplit_eq_some_iff.1 hs
     by_cases hl₂ : l₂ = []
@@ -227,7 +232,7 @@ theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h)
       rw [List.append_nil] at hl
       subst hl
       refine .inl (.inl fun c t h' hs' ↦ ?_)
-      rw [leanVmWith₂_eq prog input c t (hne' h' hs')]
+      rw [leanVmWith₂_eq σ prog input c t (hne' h' hs')]
       simp only [bindB, retSplit_nil_sameH hs hs', List.isEmpty_nil, ↓reduceIte]
     · obtain ⟨s, hg⟩ := good_of_readSizes prog ha
       have hsz : sizesOf a.1 = some s := sizesOf_good hg
@@ -237,11 +242,11 @@ theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h)
       -- The doom at a history whose announced sizes are alike is the doom after them.
       have hval : ∀ c t h', (programOf₂ prog input).after h' ≠ none →
           SameH la (h'.take la.length) → la.length < h'.length →
-          leanVmWith₂ deployedSegments prog input c t h' =
-            realB₂ deployedSegments prog input c s a.2 (keccakAt₂ prog s a.2 (c, t))
+          leanVmWith₂ σ prog input c t h' =
+            realB₂ σ prog input c s a.2 (keccakAt₂ σ prog s a.2 (c, t))
             (h'.take la.length) (h'.drop la.length) := by
         intro c t h' hn h1 hlen
-        rw [leanVmWith₂_eq prog input c t hn]
+        rw [leanVmWith₂_eq σ prog input c t hn]
         have hs' : (readAnnouncedSizes (bytecodeWords prog)).retSplit h' =
             some (a, h'.take la.length, h'.drop la.length) :=
           VerifierProgram.retSplit_eq_some_iff.2
@@ -257,7 +262,7 @@ theorem doom_split₂ (h : List Ev) (hr : (programOf₂ prog input).Reachable h)
         have h1 := reach_of_reach_bind_const h0
         rw [verifyExecution₂_eq] at h1
         simpa using (VerifierProgram.reach_of_reach_bind_of_retSplit h1 hs).2
-      rcases splitD_real₂ prog s a.2 input la l₂ with ⟨b, f, H⟩ |
+      rcases splitD_real₂ σ prog s a.2 input la l₂ with ⟨b, f, H⟩ |
           ⟨m, ⟨hm, cl, y, ρ', b, f, hafter, hml, H⟩, hfw⟩
       · refine .inl (.inr ⟨s, a.2, b, f, ?_, fun _ ↦ hadm, fun c t h' W hs' hW ↦ ?_⟩)
         · -- The stack's root is the first event after the announced sizes.
@@ -345,8 +350,28 @@ end Split
 
 /-! ## The density of the bad challenges -/
 
-/-- **The computed doom of the verifier with a second public digest** is a computed doom of it, as
-the density reads it. -/
+/-- **The computed doom of the verifier with a second public digest at `σ`** is a computed doom of
+the verifier with its doom at `σ`. -/
+theorem computedDoomAt₂ (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput₂) :
+    ComputedDoom (Seg.seededAt₂ σ prog input) (leanVmWith₂ σ prog input) where
+  dm_iff _ _ := Iff.rfl
+  doom_nil h := by
+    change leanVmWith₂ σ prog input (stackCands prog) (whirTail prog) [] = true at h
+    rw [leanVmWith₂, leanVmB₂_nil] at h
+    exact Bool.false_ne_true h
+  grind_le _ hr := grindBits_le_of_reachable₂ _ _ _ hr
+  front Cl hCl := ⟨frontSpec₂ σ prog input Cl hCl, decides_frontSpecWith₂ σ prog input Cl hCl⟩
+  split h hr := doom_split₂ σ prog input h hr
+
+/-- **The bad challenges of the verifier with a second public digest at two segment functions are
+rare**: at every `σ` and every reachable boundary, the share of the challenges that are bad on it
+for the doom at `σ`, discounted by the proof of work before the group, is at most `2^-128`. -/
+theorem badChallengesRareAt₂ (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput₂) :
+    BadChallengesDensity (Seg.seededAt₂ σ prog input) :=
+  badChallenges_rare_of (computedDoomAt₂ σ prog input)
+
+/-- **The computed doom of the verifier with a second public digest** at Keccak's segments is a
+computed doom of it, as the density reads it. -/
 theorem secondDigestComputedDoom (prog : LeanIsaProgram) (input : PublicInput₂) :
     ComputedDoom (seededSecondDigest prog input) (leanVmWith₂ deployedSegments prog input) where
   dm_iff _ hr := leanVmWith₂_iff (listsStacks_stackCands prog) hr
@@ -357,8 +382,9 @@ theorem secondDigestComputedDoom (prog : LeanIsaProgram) (input : PublicInput₂
       Spec.toCert_D _] at h
     exact leanVmSpec₂_D_nil prog input h
   grind_le _ hr := grindBits_le_of_reachable₂ _ _ _ hr
-  front Cl hCl := ⟨frontSpec₂ prog input Cl hCl, decides_frontSpecWith₂ prog input Cl hCl⟩
-  split h hr := doom_split₂ prog input h hr
+  front Cl hCl := ⟨frontSpec₂ deployedSegments prog input Cl hCl,
+    decides_frontSpecWith₂ deployedSegments prog input Cl hCl⟩
+  split h hr := doom_split₂ deployedSegments prog input h hr
 
 /-- **The bad challenges of the verifier with a second public digest are rare**: at every
 reachable boundary, the share of the challenges that are bad on it, discounted by the proof of

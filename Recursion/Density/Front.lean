@@ -27,7 +27,7 @@ family (`F.front`) is doomed at `h`, and no bad challenge leaves it in doom: a g
 past a doomed reading that is not doomed after `g` is in the front again (`F.split`; a
 `TailAtD (h ++ g)` would put its read inside `h`, `tailAt_of_append`). So the share of bad
 challenges is at most the escape probability of the specification's doom (`esc_le_esc`), which
-`Spec.esc_le_V` and the specification's bound make at most `2^-128` (`frontDensity`).
+`GroupSpec.esc_le_V` and the specification's bound make at most `2^-128` (`frontDensity`).
 -/
 
 namespace Recursion.Density
@@ -349,8 +349,8 @@ theorem frontDensity (F : ComputedDoom V dm) (h : List Ev) (p : VerifierProgram 
   rw [min_eq_left (F.grind_le h hr)]
   calc (2 : ℝ≥0∞)⁻¹ ^ grindBits h * badShare V h p
       ≤ (2 : ℝ≥0∞)⁻¹ ^ grindBits h * S.V [] h :=
-        by gcongr; exact hle.trans (Spec.esc_le_V _ p hr hp)
-    _ ≤ εLean := Spec.bound _ (VerifierProgram.reach_nil_iff.2 hr) hne
+        by gcongr; exact hle.trans (GroupSpec.esc_le_V _ p hr hp)
+    _ ≤ εLean := S.bound (VerifierProgram.reach_nil_iff.2 hr) hne
         ((endsMove_iff_boundary hne).2 hb) hDh
 
 end
