@@ -89,6 +89,8 @@ structure RawProof where
 structure RawOutput where
   /-- The root statement. -/
   statement : RawStatement
+  /-- The root statement's node count. -/
+  nodeCount : ℕ
   /-- The root proof. -/
   proof : RawProof
   /-- The listed inputs' bytes. -/
@@ -379,17 +381,26 @@ theorem raw_bytes (v : MachineValue) (b : Bytes) (h : decodeValue v = some b) :
   raw_list (fun n : ℕ ↦ n.toUInt64.toUInt8) raw_UInt8 v b h
 
 /-- **A value that parses as a tree output is a raw output's encoding**, and the raw output's
-statement, proof and list normalize to the parsed output's. -/
+statement, node count, proof and list normalize to the parsed output's. -/
 theorem raw_of_decode (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some o) :
     ∃ r : RawOutput, v = encodeValue r ∧ normStatement r.statement = o.statement ∧
-      normProof r.proof = o.proof ∧ normList r.list = o.list := by
+      r.nodeCount = o.nodeCount ∧ normProof r.proof = o.proof ∧ normList r.list = o.list := by
   unfold decodeValue instMachineDecodingTreeOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s c p l d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, k, hk, π, hπ, L, hL, r, hr, rfl⟩ := h
+    have hc : c = encodeValue k := by
+      cases c with
+      | nat m =>
+        have : m = k := Option.some.inj hk
+        subst this
+        rfl
+      | constructor _ _ => cases hk
+      | array _ => cases hk
+      | closure _ _ => cases hk
     obtain ⟨rs, rfl, hrs⟩ := raw_statement s st hst
     obtain ⟨rp, rfl, hrp⟩ := raw_proof p π hπ
     obtain ⟨rl, rfl, hrl⟩ := raw_list normBytes raw_bytes l L hL
@@ -405,7 +416,8 @@ theorem raw_of_decode (v : MachineValue) (o : TreeOutput) (h : decodeValue v = s
         exact ⟨some ra, rfl⟩
       · cases hr
     obtain ⟨rd, rfl⟩ := hd
-    exact ⟨⟨rs, rp, rl, rd⟩, rfl, hrs, hrp, hrl⟩
+    subst hc
+    exact ⟨⟨rs, k, rp, rl, rd⟩, rfl, hrs, rfl, hrp, hrl⟩
   · cases h
 
 end

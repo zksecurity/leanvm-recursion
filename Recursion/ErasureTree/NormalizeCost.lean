@@ -263,20 +263,20 @@ theorem length_normList (r : List (List ℕ)) : (normList r).length = r.length :
   simp [normList]
 
 theorem sz_rawOutput (r : RawOutput) :
-    sz r = sz r.statement + sz r.proof + sz r.list + sz r.daRoot + 1 := by
-  show (MachineValue.constructor 0 [encodeValue r.statement, encodeValue r.proof,
-    encodeValue r.list, encodeValue r.daRoot]).size = _
+    sz r = sz r.statement + sz r.nodeCount + sz r.proof + sz r.list + sz r.daRoot + 1 := by
+  show (MachineValue.constructor 0 [encodeValue r.statement, encodeValue r.nodeCount,
+    encodeValue r.proof, encodeValue r.list, encodeValue r.daRoot]).size = _
   simp only [MachineValue.size, MachineValue.sizeList, sz]
   omega
 
 /-- **The setup** on a prepared output whose listed pairs are at most `2^D`, of at most `512`
 bytes each: the index of the pairs built in one go. -/
 theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput)
-    (D : ℕ) (hn : p.2.2.2.1.length ≤ 2 ^ D) (hp : ∀ q ∈ p.2.2.2.1, q.1.length ≤ 512) :
+    (D : ℕ) (hn : p.2.2.2.2.1.length ≤ 2 ^ D) (hp : ∀ q ∈ p.2.2.2.2.1, q.1.length ≤ 512) :
     machineCost P setupOfC.costIdx [encodeValue p] ≤
-      ErasureCost.buildIndexPrice p.2.2.2.1.length D + 30 := by
+      ErasureCost.buildIndexPrice p.2.2.2.2.1.length D + 40 := by
   rw [setupOfC.costEq P hP]
-  have := ErasureCost.buildIndexC_cost P (by includes) p.2.2.2.1 D hn hp
+  have := ErasureCost.buildIndexC_cost P (by includes) p.2.2.2.2.1 D hn hp
   omega
 
 end

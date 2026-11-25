@@ -14,14 +14,15 @@ public import RecursionStatement.Salted.TreeProgram
 
 For a salted guest `G` and a node extractor `X`, `treeProgramOf G X` is, from index `0`:
 
-* the entry (`entryBody`): on the input `treeExtractorInput seed depth prepared`, the setup
+* the entry (`entryBody`): on the input `treeExtractorInput seed nodes prepared`, the setup
   (`setupOf`) on the prepared output, the root's decoding at the root statement's digest that the
-  prepared output holds, then the walk from the decoded root with the sorted set of the nodes met
-  (`walkFromIn`), `depth` levels down, with a node's decoding a closure of `decodeBody` over the
-  seed, the key's state and the index;
+  prepared output holds, then the walk from the decoded root (`walkFrom`) of at most `nodes` nodes,
+  `nodes` levels down, with a node's decoding a closure of `decodeBody` over the seed, the key's
+  state and the index;
 * the compiled functions (`treePartsC.costDeps`, indices `3` to `treePartsC.costIdx`);
-* at `decodeIdx` a node's decoding (`decodeBody`): on a statement and a proof, the statement's
-  digest under the seed (`saltedDigestOf`), then the decoding at a digest;
+* at `decodeIdx` a node's decoding (`decodeBody`): on a statement, a node count and a proof, the
+  digest under the seed of the statement with the count (`saltedDigestOf`), then the decoding at a
+  digest;
 * at `decodeAtIdx` the decoding at a digest (`decodeAtBody`): on the seed, a statement digest, the
   index, a statement and a proof, the node extractor on the seed, the digest, the index and the
   proof, and on an execution `t` it returns, `some` of the guest decoder's output on `G`'s program
@@ -46,22 +47,24 @@ public section
 /-- The index of the node extractor's function `0`. -/
 @[expose] def nodeExtractorIdx : ℕ := decodeAtIdx + 1
 
-/-- **The entry**: the input's seed, depth and prepared output; the setup on the prepared output;
-the decoding at the root statement's digest of the root; then the walk from the decoded root with
-the decoding's closure over the seed, the key's state and the index. -/
+/-- **The entry**: the input's seed, number of nodes and prepared output; the setup on the
+prepared output; the decoding at the root statement's digest of the root; then the walk from the
+decoded root with the decoding's closure over the seed, the key's state and the index. -/
 @[expose] def entryBody : Term :=
   .case (.position 0) [
     .letIn (.call setupOfC.costIdx [.position 2])
       (.case (.position 0) [
-        .call walkFromInC.costIdx [.closure decodeIdx [.position 6, .position 2, .position 3],
-          .call decodeAtIdx [.position 6, .position 4, .position 3, .position 0, .position 1],
-          .position 7, .position 0, .position 1]])]
+        .call walkFromC.costIdx [.closure decodeIdx [.position 7, .position 3, .position 4],
+          .call decodeAtIdx [.position 7, .position 5, .position 4, .position 0, .position 2],
+          .position 8, .position 0, .position 1, .position 2]])]
 
-/-- **A node's decoding**, over the seed, the key's state and the index, on a statement and a
-proof: the decoding at `kAt` at the statement's digest under the seed. -/
+/-- **A node's decoding**, over the seed, the key's state and the index, on a statement, a node
+count and a proof: the decoding at `kAt` at the digest under the seed of the statement with the
+count. -/
 @[expose] def decodeBody (kAt : ℕ) : Term :=
-  .call kAt [.position 0, .call saltedDigestOfC.costIdx [.position 0, .position 1, .position 3],
-    .position 2, .position 3, .position 4]
+  .call kAt [.position 0,
+    .call saltedDigestOfC.costIdx [.position 0, .position 1, .position 3, .position 4],
+    .position 2, .position 3, .position 5]
 
 /-- **The decoding at a digest**, on the seed, a statement digest, the index, a statement and a
 proof: the node extractor at `kX` on the seed, the digest, the index and the proof, and on an

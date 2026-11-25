@@ -120,16 +120,16 @@ theorem seedWith_ext (hH : Extends H H') {G : SaltedGuest} {salt : Salt} {seed :
     (h : seedWith H G salt = some seed) : seedWith H' G salt = some seed :=
   hH _ _ h
 
-theorem statementPreimageWith_ext (hH : Extends H H') {seed : Digest} {s : NodeStatement}
-    {x : Bytes} (h : statementPreimageWith H seed s = some x) :
-    statementPreimageWith H' seed s = some x := by
+theorem statementPreimageWith_ext (hH : Extends H H') {seed : Digest} {s : NodeStatement} {n : ℕ}
+    {x : Bytes} (h : statementPreimageWith H seed s n = some x) :
+    statementPreimageWith H' seed s n = some x := by
   simp only [statementPreimageWith, keyedHashWith, bind, Option.bind_eq_some_iff, pure] at h ⊢
   obtain ⟨a, ha, b, hb, hx⟩ := h
   exact ⟨a, hH _ _ ha, b, hH _ _ hb, hx⟩
 
-theorem statementDigestWith_ext (hH : Extends H H') {seed : Digest} {s : NodeStatement}
-    {d : Digest} (h : statementDigestWith H seed s = some d) :
-    statementDigestWith H' seed s = some d := by
+theorem statementDigestWith_ext (hH : Extends H H') {seed : Digest} {s : NodeStatement} {n : ℕ}
+    {d : Digest} (h : statementDigestWith H seed s n = some d) :
+    statementDigestWith H' seed s n = some d := by
   simp only [statementDigestWith, Option.bind_eq_some_iff] at h ⊢
   obtain ⟨x, hx, hd⟩ := h
   exact ⟨x, statementPreimageWith_ext hH hx, hH _ _ hd⟩
@@ -146,23 +146,24 @@ theorem batchingSeedWith_ext (hF : Extends F F') {seed : Digest}
     batchingSeedWith F' seed = some state :=
   hF _ _ h
 
-theorem childClaimsWith_ext (hH : Extends H H') (seed : Digest) :
-    ∀ (children : List Child) {cs : List ChildClaims}, childClaimsWith H seed children = some cs →
-      childClaimsWith H' seed children = some cs
-  | [], _, h => h
-  | child :: children, cs, h => by
-    simp only [childClaimsWith, List.mapM_cons, bind, Option.bind_eq_some_iff, pure] at h ⊢
+theorem childClaimsWith_ext (hH : Extends H H') (seed : Digest) (children : List Child)
+    (counts : List ℕ) {cs : List ChildClaims} (h : childClaimsWith H seed children counts = some cs) :
+    childClaimsWith H' seed children counts = some cs := by
+  unfold childClaimsWith at h ⊢
+  generalize children.zip counts = ps at h ⊢
+  induction ps generalizing cs with
+  | nil => exact h
+  | cons p ps ih =>
+    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure] at h ⊢
     obtain ⟨c, ⟨d, hd, hc⟩, cs', hcs', hcs⟩ := h
-    exact ⟨c, ⟨d, statementDigestWith_ext hH hd, hc⟩, cs',
-      childClaimsWith_ext hH seed children hcs',
-      hcs⟩
+    exact ⟨c, ⟨d, statementDigestWith_ext hH hd, hc⟩, cs', ih hcs', hcs⟩
 
 theorem stringsWith_ext (hH : Extends H H') (hF : Extends F F') {seed : Digest}
     {r : CollisionRecord} {xs : List Bytes} (h : r.stringsWith H F seed = some xs) :
     r.stringsWith H' F' seed = some xs := by
   cases r with
   | payloads inputs => exact h
-  | statement s =>
+  | statement s n =>
     simp only [CollisionRecord.stringsWith, bind, Option.bind_eq_some_iff, pure] at h ⊢
     obtain ⟨x, hx, hxs⟩ := h
     exact ⟨x, statementPreimageWith_ext hH hx, hxs⟩
@@ -226,7 +227,7 @@ theorem winsBatchingWith_mono (hH : Extends H H') (hF : Extends F F') {G : Salte
     {salt : Salt} {records : List BatchingRecord} (h : WinsBatchingWith H F G salt records) :
     WinsBatchingWith H' F' G salt records := by
   obtain ⟨seed, hs, r, hr, cs, hcs, h16, hshape, hn, state, hst, hbad⟩ := h
-  exact ⟨seed, seedWith_ext hH hs, r, hr, cs, childClaimsWith_ext hH seed _ hcs, h16, hshape, hn,
+  exact ⟨seed, seedWith_ext hH hs, r, hr, cs, childClaimsWith_ext hH seed _ _ hcs, h16, hshape, hn,
     state, batchingSeedWith_ext hF hst, batchBadFromWith_ext hF hbad⟩
 
 theorem winsMembershipWith_mono (hH : Extends H H') (hF : Extends F F') {G : SaltedGuest}

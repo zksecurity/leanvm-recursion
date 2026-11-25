@@ -23,8 +23,8 @@ leanVM's sponge, a Keccak-256 call on `n` bytes evaluates Keccak-f[1600] `⌊n/1
 
 The weights of the checks (`QueryCostAtMost` with `hashBlocks`, on every answers):
 
-* a keyed hash on `x`: the blocks of `272 + |x|` bytes; a statement's digest:
-  `statementEvaluations`, the claim lists `64` bytes a claim and the preimage `128` and `24` a cell
+* a keyed hash on `x`: the blocks of `272 + |x|` bytes; a statement's digest with a node count:
+  `statementEvaluations`, the claim lists `64` bytes a claim and the preimage `144` and `24` a cell
   (`cost_statementDigestCall`);
 * the membership challenge: the label's blocks, the seed call and one squeeze
   (`cost_membershipChallengeCall`);
@@ -158,16 +158,20 @@ theorem length_sphincsClaims (l : List (Sphincs.PublicKey × HashSig.Message)) :
   length_flatMap_const _ 64 (fun c ↦ by
     simp [claimBytes, Sphincs.PublicKey.toBytes, HashSig.littleEndianBytes]) l
 
-theorem length_statementPreimageFrom (seed a b : Digest) (s : NodeStatement) :
-    (statementPreimageFrom seed a b s).length =
-      128 + 24 * (paddedDeferredClaimCells s.deferredClaim).length := by
-  simp only [statementPreimageFrom, List.length_append, digestBytes_length,
-    length_flatMap_const _ 24 length_E_toBytes]
+theorem length_nodeCountBytes (n : ℕ) : (nodeCountBytes n).length = 16 := by
+  simp [nodeCountBytes, length_K_toBytes]
 
-theorem length_saltedStatementPreimage (seed : Digest) (s : NodeStatement) :
-    (saltedStatementPreimage seed s).length =
-      128 + 24 * (paddedDeferredClaimCells s.deferredClaim).length :=
-  length_statementPreimageFrom _ _ _ _
+theorem length_statementPreimageFrom (seed a b : Digest) (s : NodeStatement) (n : ℕ) :
+    (statementPreimageFrom seed a b s n).length =
+      144 + 24 * (paddedDeferredClaimCells s.deferredClaim).length := by
+  simp only [statementPreimageFrom, List.length_append, digestBytes_length,
+    length_flatMap_const _ 24 length_E_toBytes, length_nodeCountBytes]
+  omega
+
+theorem length_saltedStatementPreimage (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    (saltedStatementPreimage seed s n).length =
+      144 + 24 * (paddedDeferredClaimCells s.deferredClaim).length :=
+  length_statementPreimageFrom _ _ _ _ _
 
 theorem length_daClaimPreimage (claim : DaClaim) : (daClaimPreimage claim).length = 64 := by
   simp [daClaimPreimage, digestBytes_length, length_E_toBytes]
@@ -196,12 +200,12 @@ theorem cost_keyedHashCall_of_length (seed : Digest) {x : Bytes} {n : ℕ} (h : 
   have := cost_keyedHashCall seed x
   rwa [h] at this
 
-theorem cost_statementDigestCall (seed : Digest) (s : NodeStatement) :
-    QueryCostAtMost (statementDigestCall seed s) hashBlocks (statementEvaluations s) := by
+theorem cost_statementDigestCall (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    QueryCostAtMost (statementDigestCall seed s n) hashBlocks (statementEvaluations s) := by
   unfold statementDigestCall statementEvaluations
   refine ((cost_keyedHashCall_of_length seed (length_xmssClaims s.claims.xmss)).bind fun a ↦
     (cost_keyedHashCall_of_length seed (length_sphincsClaims s.claims.sphincs)).bind fun b ↦
-      cost_callKeccak256_of_length (length_statementPreimageFrom seed a b s)).mono
+      cost_callKeccak256_of_length (length_statementPreimageFrom seed a b s n)).mono
     (le_of_eq (by ring))
 
 theorem cost_duplex (sp : Sponge) : QueryCostAtMost (duplex callKeccakF1600 sp) hashBlocks 1 := by
@@ -252,10 +256,10 @@ theorem cost_collisionCheck (seed : Digest) (r : CollisionRecord) :
     refine (cost_mapM _ _ (cost_keyedHashCall seed) inputs).mono (le_of_eq ?_)
     simp [CollisionRecord.evaluations, CollisionRecord.strings, Function.comp_def,
       length_keyedInput]
-  | statement s =>
+  | statement s n =>
     refine ((cost_keyedHashCall_of_length seed (length_xmssClaims s.claims.xmss)).bind fun a ↦
       (cost_keyedHashCall_of_length seed (length_sphincsClaims s.claims.sphincs)).bind fun b ↦
-        (cost_callKeccak256_of_length (length_statementPreimageFrom seed a b s)).bind fun _ ↦
+        (cost_callKeccak256_of_length (length_statementPreimageFrom seed a b s n)).bind fun _ ↦
           isWeightBound_pure _ _ 0).mono (le_of_eq ?_)
     simp only [CollisionRecord.evaluations, CollisionRecord.strings, List.map_cons, List.map_nil,
       List.sum_cons, List.sum_nil, length_keyedInput, length_saltedStatementPreimage,
@@ -310,53 +314,70 @@ theorem cost_absorbChild (sp : Sponge) (d : Digest) (fresh : BytecodeClaim)
   rwa [length_childCells d zeroDigest] at this
 
 theorem cost_childrenFold (seed : Digest) :
-    ∀ (children : List Child) (sp : Sponge),
+    ∀ (children : List (Child × ℕ)) (sp : Sponge),
       QueryCostAtMost (children.foldlM (fun sponge child ↦ do
-          let digest ← statementDigestCall seed child.statement
-          let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+          let digest ← statementDigestCall seed child.1.statement child.2
+          let claims : ChildClaims :=
+            ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
           absorbAllCall sponge (Guest.Batch.childCells claims)) sp) hashBlocks
-        (children.map childWeight).sum
+        (children.map fun c ↦ childWeight c.1).sum
   | [], sp => isWeightBound_pure _ _ _
   | child :: children, sp => by
     rw [List.foldlM_cons, List.map_cons, List.sum_cons]
-    exact ((cost_statementDigestCall seed child.statement).bind fun d ↦
-      cost_absorbChild sp d child.freshClaim child.statement.deferredClaim).bind fun sp' ↦
+    exact ((cost_statementDigestCall seed child.1.statement child.2).bind fun d ↦
+      cost_absorbChild sp d child.1.freshClaim child.1.statement.deferredClaim).bind fun sp' ↦
         cost_childrenFold seed children sp'
 
-theorem length_cellsBeforeChallenge :
-    ∀ children : List Child,
-      (Guest.Batch.cellsBeforeChallenge (saltedChildClaims zeroDigest children)).length =
-        (Guest.Batch.childCountCells children.length).length +
-          (children.map fun c ↦ (Guest.Batch.childCells
-            ⟨zeroDigest, c.freshClaim, c.statement.deferredClaim⟩).length).sum
-  | [] => by simp [Guest.Batch.cellsBeforeChallenge, saltedChildClaims]
-  | c :: cs => by
-    have h := length_cellsBeforeChallenge cs
-    simp only [Guest.Batch.cellsBeforeChallenge, saltedChildClaims, List.length_map,
-      List.length_append, List.map_cons, List.flatMap_cons, List.sum_cons, List.length_cons] at h ⊢
+theorem length_cellsBeforeChallenge (children : List Child) (counts : List ℕ) :
+    (Guest.Batch.cellsBeforeChallenge (saltedChildClaims zeroDigest children counts)).length =
+      (Guest.Batch.childCountCells (children.zip counts).length).length +
+        ((children.zip counts).map fun c ↦ (Guest.Batch.childCells
+          ⟨zeroDigest, c.1.freshClaim, c.1.statement.deferredClaim⟩).length).sum := by
+  unfold saltedChildClaims
+  generalize children.zip counts = ps
+  induction ps with
+  | nil => simp [Guest.Batch.cellsBeforeChallenge]
+  | cons p ps h =>
+    obtain ⟨c, k⟩ := p
+    simp only [Guest.Batch.cellsBeforeChallenge, List.length_map, List.length_append,
+      List.map_cons, List.flatMap_cons, List.sum_cons, List.length_cons] at h ⊢
     rw [length_childCells _ zeroDigest]
-    have hc : (Guest.Batch.childCountCells (cs.length + 1)).length =
-        (Guest.Batch.childCountCells cs.length).length := by
+    have hc : (Guest.Batch.childCountCells (ps.length + 1)).length =
+        (Guest.Batch.childCountCells ps.length).length := by
       simp [Guest.Batch.childCountCells, padToRate]
     rw [hc] at ⊢
+    omega
+
+/-- A sum over the first components of a zip is at most the sum over the first list. -/
+theorem sum_map_zip_fst_le {α β : Type} (f : α → ℕ) :
+    ∀ (l₁ : List α) (l₂ : List β), ((l₁.zip l₂).map fun c ↦ f c.1).sum ≤ (l₁.map f).sum
+  | [], _ => by simp
+  | _ :: _, [] => by simp
+  | a :: l₁, b :: l₂ => by
+    simp only [List.zip_cons_cons, List.map_cons, List.sum_cons]
+    have := sum_map_zip_fst_le f l₁ l₂
     omega
 
 theorem cost_batchingCheck (seed : Digest) (r : BatchingRecord) :
     QueryCostAtMost (r.check seed) hashBlocks r.evaluations := by
   unfold BatchingRecord.check
+  dsimp only
   refine ((cost_callKeccakF1600 _).bind fun state ↦
-    (cost_absorbAllCall _ _).bind fun sp ↦ (cost_childrenFold seed r.children sp).bind fun sp ↦
-      QueryCostAtMost.bind (b := r.hints.sumcheckMessages.length + 0) (cost_squeeze _)
-        fun p ↦ ?_).mono ?_
+    (cost_absorbAllCall _ _).bind fun sp ↦
+      (cost_childrenFold seed (r.children.zip r.childCounts) sp).bind fun sp ↦
+        QueryCostAtMost.bind (b := r.hints.sumcheckMessages.length + 0) (cost_squeeze _)
+          fun p ↦ ?_).mono ?_
   · rcases p with ⟨lambda, sp'⟩
     exact (cost_roundsCall _ _).bind fun _ ↦ isWeightBound_pure _ _ 0
-  · have hsum : (r.children.map childWeight).sum =
-        (r.children.map fun c ↦ statementEvaluations c.statement).sum +
-          (r.children.map fun c ↦ (Guest.Batch.childCells
-            ⟨zeroDigest, c.freshClaim, c.statement.deferredClaim⟩).length).sum := by
+  · have hsum : ((r.children.zip r.childCounts).map fun c ↦ childWeight c.1).sum =
+        ((r.children.zip r.childCounts).map fun c ↦ statementEvaluations c.1.statement).sum +
+          ((r.children.zip r.childCounts).map fun c ↦ (Guest.Batch.childCells
+            ⟨zeroDigest, c.1.freshClaim, c.1.statement.deferredClaim⟩).length).sum := by
       unfold childWeight
       rw [List.sum_map_add]
-    unfold BatchingRecord.evaluations
+    have hle := sum_map_zip_fst_le (fun c : Child ↦ statementEvaluations c.statement) r.children
+      r.childCounts
+    unfold BatchingRecord.evaluations BatchingRecord.claims
     rw [length_cellsBeforeChallenge, hsum]
     dsimp only
     omega
@@ -658,17 +679,18 @@ end Verifier
 theorem cost_proofCheck (guest : LeanIsaProgram) (seed : Digest) (r : ProofRecords) :
     QueryCostAtMost (ProofRecords.check guest seed r) hashBlocks
       (((ivInput guest :: r.list).map fun x ↦ keccakBlocks (272 + x.length)).sum +
-        (r.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2).sum) := by
+        (r.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum) := by
   unfold ProofRecords.check
   refine ((cost_mapM _ (fun x ↦ keccakBlocks (272 + x.length)) (fun x ↦ ?_) _).bind fun _ ↦
-    (cost_mapM _ (fun p : NodeStatement × Proof ↦ statementEvaluations p.1 + proofEvaluations p.2)
-      (fun p ↦ ?_) _).bind
+    (cost_mapM _ (fun p : NodeStatement × ℕ × Proof ↦
+        statementEvaluations p.1 + proofEvaluations p.2.2) (fun p ↦ ?_) _).bind
       fun _ ↦ isWeightBound_pure _ _ 0).mono (by omega)
   · unfold keyedAnswerCall
     split
     · exact isWeightBound_pure _ _ _
     · exact cost_keyedHashCall seed x
-  · exact (cost_statementDigestCall seed p.1).bind fun d ↦ cost_verifyKeyed guest seed _ p.2
+  · exact (cost_statementDigestCall seed p.1 p.2.1).bind fun d ↦
+      cost_verifyKeyed guest seed _ p.2.2
 
 /-- **The check of the records weighs at most `Records.evaluations`.** -/
 theorem cost_recordsCheck (G : SaltedGuest) (salt : Salt) (r : Records) :

@@ -52,12 +52,12 @@ the input and the test of what remains. -/
 def keccakBlockBudget : ℕ := 774000
 
 /-- **A node's public input** for a statement of at most `claims` signature claims and `cells`
-deferred cells: Keccak-256 of the two claim lists (`64` bytes a claim) and of the statement's
-preimage (`152` bytes and `24` a cell), `⌊n/136⌋ + 1` blocks for `n` bytes, the claims' and cells'
-bytes, and the digest's four lanes. -/
+deferred cells, with a node count below `2^64`: Keccak-256 of the two claim lists (`64` bytes a
+claim) and of the statement's preimage (`168` bytes and `24` a cell), `⌊n/136⌋ + 1` blocks for `n`
+bytes, the claims', cells' and node count's bytes, and the digest's four lanes. -/
 def statementDigestBudget (claims cells : ℕ) : ℕ :=
-  (64 * claims / 136 + (24 * cells + 152) / 136 + 3) * keccakBlockBudget + 3201 * claims +
-    1856 * cells + 12449
+  (64 * claims / 136 + (24 * cells + 168) / 136 + 3) * keccakBlockBudget + 3201 * claims +
+    2120 * cells + 19575
 
 end
 end Recursion
