@@ -26,19 +26,18 @@ tree extractor (the salted tree extractor at the node extractor of the guest, th
 bound `decoderBound` and `2^20` claims), for `proofs + 1` nodes, the records' bound
 `recordsBound proofs size` and the part.
 
-**`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time`
-steps against Keccak-f[1600] has an accepted root, is aware, its root's node count is at most
-`proofs < 2^64 - 2`, its size is at most `size < 2^124` and the extracted witnesses are not valid, one of
-the four games is won against Keccak-f[1600] by the checked output, within
-`reductionTime G c time proofs size` steps, of the reduction at that game's part of the records.
-The reduction forwards the adversary's run (`forward_run`), then finishes on its output, the
-preparation asking for Keccak-f[1600], within the extraction time and `c` steps for each of the
-preparation's calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`,
-`extraction_le`); the records it writes weigh at most the records' bound
-(`treeRecords_weight_le`), and checking a part of them takes at most their weight and the seed's
-evaluations (`evaluations_le_weight`, `evaluations_part_le`). The root's node count is below
-`proofs + 1` and below `2^64 - 1`, so the records of the first `proofs + 1` nodes of the tree win a
-game (`saltedTreeRecordsWin`).
+**`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time` steps
+against Keccak-f[1600] has an accepted root, is aware, its root's node count is at most
+`proofs < 2^64 - 2`, its size is at most `size < 2^124` and the extracted witnesses are not valid,
+one of the four games is won against Keccak-f[1600] by the checked output, within
+`reductionTime G c time proofs size` steps, of the reduction at that game's part of the records. The
+reduction forwards the adversary's run (`forward_run`), then finishes on its output, the preparation
+asking for Keccak-f[1600], within the extraction time and `c` steps for each of the preparation's
+calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`, `extraction_le`); the records
+it writes weigh at most the records' bound (`treeRecords_weight_le`), and checking a part of them
+takes at most their weight and the seed's evaluations (`evaluations_le_weight`,
+`evaluations_part_le`). The root's node count is below `proofs + 1` and below `2^64 - 1`, so the
+records of the first `proofs + 1` nodes of the tree win a game (`saltedTreeRecordsWin`).
 -/
 
 namespace Recursion.Bounded

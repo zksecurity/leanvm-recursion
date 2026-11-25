@@ -305,7 +305,8 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     (dec o.statement o.nodeCount o.proof) nodes o.statement o.nodeCount o.proof
   rw [walkFrom_eq] at hwalk
   have hW : 11 ≤ walkStepPrice nodes := by unfold walkStepPrice; omega
-  have hH : 4 * limbCount nodes + 16 * (limbCount nodes + 40) + 1100 ≤ walkStepPrice nodes - 11 := by
+  have hH :
+      4 * limbCount nodes + 16 * (limbCount nodes + 40) + 1100 ≤ walkStepPrice nodes - 11 := by
     unfold walkStepPrice
     omega
   have hwc := walkFromC_cost dec P decVal hdecSpec (by includes) nodes _ _ hH _

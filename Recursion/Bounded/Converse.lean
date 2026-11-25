@@ -260,7 +260,8 @@ theorem simulateQ_absorbAllCall (sp : Sponge) (xs : List E) :
   simulateQ_obsAllC H F sp xs
 
 theorem simulateQ_statementDigestCall (seed : Digest) (s : NodeStatement) (n : ℕ) :
-    simulateQ (answersImpl H F) (statementDigestCall seed s n) = statementDigestWith H seed s n := by
+    simulateQ (answersImpl H F) (statementDigestCall seed s n) =
+      statementDigestWith H seed s n := by
   simp only [statementDigestCall, keyedHashCall, simulateQ_bind, simulateQ_answers_callH,
     statementDigestWith, statementPreimageWith, keyedHashWith]
   rcases H (keyedInput seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss)) with _ | x <;>

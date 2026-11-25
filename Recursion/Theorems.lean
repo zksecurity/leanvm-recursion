@@ -60,23 +60,25 @@ The end theorem, `aggregationSoundness` (`Recursion/AggregationSoundness.lean`),
 pinned in `Recursion/IdealTheorems.lean` with the ideal-model statements behind them. This file
 pins the parts that are modules.
 
-The extraction behind the end theorem: the preparation (`Recursion/Prepare/`), then the salted
-tree extractor program (`Recursion/ErasureTree/`) at the node extractor program
+The extraction behind the end theorem: the preparation (`Recursion/Prepare/`), then the salted tree
+extractor program (`Recursion/ErasureTree/`) at the node extractor program
 `nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`). `preparationPrepares` is the
 preparation: in the oracle reduction, which holds its program, at a call price `c`, it continues,
 its calls for the permutation answered by Keccak-f[1600], as its continuation on the prepared output
 (`preparedOutput`), within `2700` steps a unit of the output's size and `300000`, and `c` steps for
-each of its calls, at most a `12`th of the output's size and `7`.
-`saltedTreeExtractorExtracts` is the tree extractor: the program, whose budget is `saltedTreeBudget`
-(`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
+each of its calls, at most a `12`th of the output's size and `7`. `saltedTreeExtractorExtracts` is
+the tree extractor: the program, whose budget is `saltedTreeBudget`
+(`RecursionStatement/Salted/TreeProgram.lean`), extracts the first nodes of the salted tree from the
 prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
-the listed pairs built in one go (`setupCompiled`, within `buildIndexPrice`), the node table's walk
-listing the distinct nodes (`nodeTableDistinct`), the walk with the sorted set of the nodes met,
-which the program runs, computing it (`nodeSetWalk`), and the validity for both digests of what the
-extractor of the verifier with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
-public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
-`acceptedProofSize = 706579` (`acceptedProofSizeFigure`), so every proof the deferring verifier
-accepts under a seed's keyed hash has at most that size (`acceptedProofsWithin`).
+the listed pairs built in one go (`setupCompiled`, within `buildIndexPrice`), the walk with a node
+budget, which the program runs, listing the tree's first nodes in preorder (`walkFirstNodes`), and
+the validity for both digests of what the extractor of the verifier with a second public digest
+returns (`secondDigestExtractorValid`). At a node whose decoding satisfies the salted node relation,
+every child's count is below the node's, so no node is its own child (`childCountsBelow`). The
+verifiers with a second public digest accept only proofs of the accepted shape
+(`acceptedProofShape`), whose size is at most `acceptedProofSize = 706579`
+(`acceptedProofSizeFigure`), so every proof the deferring verifier accepts under a seed's keyed hash
+has at most that size (`acceptedProofsWithin`).
 
 The reduction behind the end theorem (`Recursion/Bounded/`): on the event, the oracle reduction's
 checked records win one of the four games against Keccak-f[1600] within the reduction's time
@@ -90,13 +92,14 @@ Lean's three.
 **The salted leanVM**, its guest a parameter (`RecursionStatement/Salted/`). `saltedTreeRecordsWin`
 (`SaltedTreeRecordsWin`): for a knowledge-sound salted guest, every salt and tree output, an
 accepted root whose claims the tree extracted under the salt's seed with the erasure-decoding
-extractor does not hold, with awareness not broken, makes the records of every list of that tree's
-distinct nodes win one of the four local games. It rests on the statement about one proof for the
-erasure-decoding extractor (`erasureCore`) at the verifier with a second public digest and the
-answers under the salt's seed and the salted tree (`tree_soundAt`). `recordsCheckWithinEvaluations`
-(`RecordsCheckWithinEvaluations`): the challenger's check of any records, its calls to Keccak-256
-and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at most `Records.evaluations` times,
-the count of checking evaluations in the hypothesis on Keccak. Their axioms are Lean's three.
+extractor does not hold, with awareness not broken, makes the records of the tree's first nodes win
+one of the four local games, at a node budget above the root's count. It rests on the statement
+about one proof for the erasure-decoding extractor (`erasureCore`) at the verifier with a second
+public digest and the answers under the salt's seed and the salted tree (`tree_soundAt`).
+`recordsCheckWithinEvaluations` (`RecordsCheckWithinEvaluations`): the challenger's check of any
+records, its calls to Keccak-256 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at
+most `Records.evaluations` times, the count of checking evaluations in the hypothesis on Keccak.
+Their axioms are Lean's three.
 
 **The verifier with a second public digest** (leanVM's `LeanVM/SecondDigest/`): leanVM's verifier
 with a second digest in memory words `2` and `3`, bound by the public-input phase with its one
@@ -566,21 +569,21 @@ theorem erasureBackwardFigures :
 
 /-- **The salted tree extractor**: for a knowledge-sound salted guest whose decoder decodes within
 `B` and `C` and a node extractor that extracts for it, the program `treeProgramOf G X` with the
-budget `saltedTreeBudget G X B C` extracts the salted tree's distinct nodes. -/
+budget `saltedTreeBudget G X B C` extracts the first nodes of the salted tree. -/
 theorem saltedTreeExtractorExtracts (G : Salted.SaltedGuest) (X : Salted.NodeExtractor)
     (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C) (hX : X.Extracts G) :
     (ErasureTree.saltedTreeExtractor G X B C).Extracts G ∧
       (ErasureTree.saltedTreeExtractor G X B C).program = ErasureTree.treeProgramOf G X ∧
-      ∀ depth nodes size, (ErasureTree.saltedTreeExtractor G X B C).budget depth nodes size =
-        Salted.saltedTreeBudget G X B C depth nodes size :=
-  ⟨ErasureTree.saltedTreeExtractor_extracts G X hKS hdec hX, rfl, fun _ _ _ ↦ rfl⟩
+      ∀ nodes size, (ErasureTree.saltedTreeExtractor G X B C).budget nodes size =
+        Salted.saltedTreeBudget G X B C nodes size :=
+  ⟨ErasureTree.saltedTreeExtractor_extracts G X hKS hdec hX, rfl, fun _ _ ↦ rfl⟩
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction.Fast in
 /-- **The setup from the prepared output, compiled, with its price**: in every program holding its
 bodies, the compiled `setupOf` on the prepared output of a tree output `t` under a seed returns the
-root statement and proof, the key's state, the index of the listed pairs built in one go and the
-root statement's digest; the index, of at most `2^D` pairs, costs `buildIndexPrice`, at most one
-pair per `130` of the list's size; and at the lengths the inversions read (`64`, `384` and `512`
+root statement, node count and proof, the key's state, the index of the listed pairs built in one go
+and the root statement's digest; the index, of at most `2^D` pairs, costs `buildIndexPrice`, at most
+one pair per `130` of the list's size; and at the lengths the inversions read (`64`, `384` and `512`
 bytes) a lookup in it is the list's index under the seed's answers. -/
 theorem setupCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P ErasureTree.setupOfC.costDeps)
     (prog : LeanVM.Semantics.LeanIsaProgram) (seed : Digest) (t : TreeOutput) (D : ℕ)
@@ -591,8 +594,8 @@ theorem setupCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P ErasureTre
           [Cost.encodeValue (Salted.preparedOutput seed t)]) ∧
       Cost.machineCost P ErasureTree.setupOfC.costIdx
           [Cost.encodeValue (Salted.preparedOutput seed t)] ≤
-        ErasureCost.buildIndexPrice (Salted.preparedOutput seed t).2.2.2.1.length D + 30 ∧
-      130 * (Salted.preparedOutput seed t).2.2.2.1.length ≤ (Cost.encodeValue t.list).size ∧
+        ErasureCost.buildIndexPrice (Salted.preparedOutput seed t).2.2.2.2.1.length D + 40 ∧
+      130 * (Salted.preparedOutput seed t).2.2.2.2.1.length ≤ (Cost.encodeValue t.list).size ∧
       ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
         preimageIn (ErasureTree.setupOf (Salted.preparedOutput seed t)).index d len =
           listIndex (Salted.keyedAnswers prog seed) t.list d len := by
@@ -605,7 +608,7 @@ theorem setupCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P ErasureTre
     rw [hpairs] at hq
     exact (ErasureTree.mem_keyedEvaluationsOf hq).2.1
   · rw [hpairs]; exact ErasureTree.length_keyedEvaluationsOf_mul _ _ _ _
-  · show preimageIn (ErasureCost.buildIndex (Salted.preparedOutput seed t).2.2.2.1) d len = _
+  · show preimageIn (ErasureCost.buildIndex (Salted.preparedOutput seed t).2.2.2.2.1) d len = _
     rw [ErasureTree.indexOf_preparedOutput_prog prog]
     exact ErasureTree.keyedIndexOf_lookup prog seed t.list d ((ErasureTree.readLength_iff _).2 hlen)
 
@@ -627,21 +630,27 @@ theorem preparationPrepares {P : Cost.MachineProgram} {o : ℕ}
       c' ≤ c + us.length + 2700 * v.size + 300000 + callPrice * (v.size / 12 + 7) :=
   Prepare.preparation_continues hP callPrice seed v t ht hk
 
-/-- **The node table's walk lists the tree's distinct nodes**: from the root, every node of the
-tree `extractNodes` lists, once. -/
-theorem nodeTableDistinct (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
-    (depth : ℕ) (s : NodeStatement) (π : Proof) :
-    Salted.DistinctNodes (Salted.extractNodes decode 0 depth s π)
-      (ErasureTree.walk decode depth s π) :=
-  ErasureTree.distinctNodes_walk decode depth s π
+/-- **The walk lists the tree's first nodes**: the tree extractor's walk with a node budget, from
+a decoded root, lists the first `nodes` nodes of the tree `extractNodes` lists, in preorder. -/
+theorem walkFirstNodes (decode : NodeStatement → ℕ → Proof → Option Salted.SaltedDecoding)
+    (nodes : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) :
+    ErasureTree.walkFrom decode (decode s n π) nodes s n π =
+      (Salted.extractNodes decode 0 nodes s n π).take nodes :=
+  ErasureTree.walkFrom_eq decode nodes s n π
 
-/-- **The walk with the sorted set of the nodes met is the walk from a decoded root**: the tree
-extractor's walk, which tests a node by a lookup of its key (`nodeKey`, determining the node) in a
-sorted map, lists what the walk with the list as its table lists. -/
-theorem nodeSetWalk (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
-    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof) :
-    ErasureTree.walkFromIn decode dec₀ depth s π = ErasureTree.walkFrom decode dec₀ depth s π :=
-  ErasureTree.walkFromIn_eq decode dec₀ depth s π
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **No node is its own child**: at a node of the salted tree whose decoding satisfies the salted
+node relation at the node's count, every child's count is below the node's, so no child has the
+node's statement and count. -/
+theorem childCountsBelow (G : Salted.SaltedGuest) (seed : Digest) (nodes : ℕ) (o : TreeOutput)
+    {m : TreeNode} (_hm : m ∈ Salted.saltedTree G seed nodes o) {dec : Salted.SaltedDecoding}
+    (_hdec : m.decoding = some dec)
+    (hrel : Salted.SaltedNodeRelation G.bytecode seed m.statement m.nodeCount dec.witness
+      dec.childCounts)
+    {c : Child} {k : ℕ} (hc : (c, k) ∈ dec.witness.children.zip dec.childCounts) :
+    k < m.nodeCount ∧ (c.statement, k) ≠ (m.statement, m.nodeCount) := by
+  have hk := hrel.2.2.2.2.lt_of_mem (List.of_mem_zip hc).2
+  exact ⟨hk, fun h ↦ by simp only [Prod.mk.injEq] at h; omega⟩
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
 /-- **What the extractor of the verifier with a second public digest returns is valid for both
@@ -1444,13 +1453,13 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 #guard_msgs in
 #print axioms Recursion.preparationPrepares
 
-/-- info: 'Recursion.nodeTableDistinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.walkFirstNodes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.nodeTableDistinct
+#print axioms Recursion.walkFirstNodes
 
-/-- info: 'Recursion.nodeSetWalk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.childCountsBelow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.nodeSetWalk
+#print axioms Recursion.childCountsBelow
 
 /-- info: 'Recursion.secondDigestExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

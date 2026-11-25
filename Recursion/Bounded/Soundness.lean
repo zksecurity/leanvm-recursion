@@ -142,15 +142,15 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        output.nodeCount ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
+        output.nodeCount ≤ 40 ∧ output.size ≤ 2 ^ 45 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 65 ∧
     Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        output.nodeCount ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
+        output.nodeCount ≤ 273 ∧ output.size ≤ 2 ^ 48 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 65 ∧
     Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        output.nodeCount ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
+        output.nodeCount ≤ 1300 ∧ output.size ≤ 2 ^ 50 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 65 := by
   have hE := extractorBitsFor_le G hG
   have row : ∀ (proofs size : ℕ), proofs ≤ 1300 → size ≤ 2 ^ 50 →

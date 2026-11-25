@@ -97,13 +97,13 @@ def collisionGameFor (G : SaltedGuest) : Game where
   evaluations records := seedEvaluations G + (records.map CollisionRecord.evaluations).sum
 
 /-- **The proof-challenge game** of the guest `G`. A player outputs a list of hash inputs and
-triples of a statement, a node count and a proof. They win against `f` for a salt when the list has no collision under the
-keyed answers, the verifier with a second public digest accepts a proof with the answers the list
-explains, and a group of its challenges is bad or an unsupported codeword passes the queries of a
-completely listed level (`WinsProofWith`), with Keccak-256 the sponge over `f` and Keccak-f[1600]
-`f`. Checking them takes the seed's evaluations, the keyed hash of every listed input, and for each
-triple its statement's digest with its count and a verifier run on its proof
-(`statementEvaluations`, `proofEvaluations`). -/
+triples of a statement, a node count and a proof. They win against `f` for a salt when the list has
+no collision under the keyed answers, the verifier with a second public digest accepts a proof with
+the answers the list explains, and a group of its challenges is bad or an unsupported codeword
+passes the queries of a completely listed level (`WinsProofWith`), with Keccak-256 the sponge over
+`f` and Keccak-f[1600] `f`. Checking them takes the seed's evaluations, the keyed hash of every
+listed input, and for each triple its statement's digest with its count and a verifier run on its
+proof (`statementEvaluations`, `proofEvaluations`). -/
 def proofChallengeGameFor (G : SaltedGuest) : Game where
   Output := ProofRecords
   Wins f salt records := WinsProofWith (spongeAnswers f) (stateAnswers f) G salt records

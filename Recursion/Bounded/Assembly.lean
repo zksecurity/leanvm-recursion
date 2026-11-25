@@ -33,13 +33,13 @@ work of at least one (`bounds_sum_le`).
 **The rounding** (`exact_le_line`): at `32 ≤ c`, `1 ≤ proofs`, at most `2^21` evaluations of the
 seed and within the range hypothesis, the exact bound is at most
 `((time + 2^52 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`. The extraction and
-the records are of at most `proofs + 1` nodes, at most `2 · proofs` from `1` proof on. The coefficients
-come from `work_mul_le_of`, whose three inequalities, of the adversary's time, of the terms in
-`proofs` and of the terms in `size`, `aggregationWork_mul_le` checks at these numbers: a unit of the
-size costs at most `5158` steps of the extraction (`sizeUnitPrice_le`) and `3` evaluations of the
-records and a `12`th of the preparation's call, at `c` steps each. The coefficient of `time / c` in
-the exact bound is about `4 · (c + 18) / (c + 1)`, which is `8` at `c = 16` and below `8` with room
-for the bound's other terms from `c = 17` on.
+the records are of at most `proofs + 1` nodes, at most `2 · proofs` from `1` proof on. The
+coefficients come from `work_mul_le_of`, whose three inequalities, of the adversary's time, of the
+terms in `proofs` and of the terms in `size`, `aggregationWork_mul_le` checks at these numbers: a
+unit of the size costs at most `5158` steps of the extraction (`sizeUnitPrice_le`) and `3`
+evaluations of the records and a `12`th of the preparation's call, at `c` steps each. The
+coefficient of `time / c` in the exact bound is about `4 · (c + 18) / (c + 1)`, which is `8` at
+`c = 16` and below `8` with room for the bound's other terms from `c = 17` on.
 
 **The figures** (`figures_work_le`): at `c = 2^12` and `time = 2^12 · 2^60`, with at most `1300`
 proofs and a size of at most `2^50`, `(2^12 + 1) · work ≤ 2^73`, so the exact bound is at most

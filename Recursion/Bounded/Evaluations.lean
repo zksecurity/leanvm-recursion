@@ -204,7 +204,8 @@ theorem batchingRecord_evaluations_le (r : BatchingRecord) : r.evaluations ≤ r
         c.statement.deferredClaim.bytecodePoint.length + 7).sum := by
     have h1 := length_childCountCells_le (r.claims zeroDigest).length
     have h2 := length_childClaimsCells_le r.children r.childCounts
-    simp only [Guest.Batch.cellsBeforeChallenge, List.length_append, BatchingRecord.claims] at h1 h2 ⊢
+    simp only [Guest.Batch.cellsBeforeChallenge, List.length_append, BatchingRecord.claims]
+      at h1 h2 ⊢
     omega
   have hst := sum_map_le (l := r.children) (f := fun c ↦ statementEvaluations c.statement)
     (g := fun c ↦ statementWeight c.statement) fun c _ ↦ by

@@ -121,7 +121,8 @@ theorem oracle_holdsWriter :
   rfl
 
 theorem oracle_holdsChecker :
-    HoldsShifted oracleCheckerIndex recordsChecker (oracleReductionProgram A E T nodes bound part) := by
+    HoldsShifted oracleCheckerIndex recordsChecker
+      (oracleReductionProgram A E T nodes bound part) := by
   intro f b hb
   simp only [oracleCheckerIndex, Array.length_toList]
   have hf : f < Array.size recordsChecker := (Array.getElem?_eq_some_iff.mp hb).1

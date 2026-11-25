@@ -76,7 +76,8 @@ theorem saltedStatementBytesC_cost (hP : Includes P saltedStatementBytesC.costDe
         encodeValue n] ≤
       (64 * s.claims.xmss.length / 136 + 1) * keccakBlockBudget +
         (64 * s.claims.sphincs.length / 136 + 1) * keccakBlockBudget +
-        3201 * (s.claims.xmss.length + s.claims.sphincs.length) + 2120 * s.deferredClaim.cells.length +
+        3201 * (s.claims.xmss.length + s.claims.sphincs.length) +
+        2120 * s.deferredClaim.cells.length +
         limbCount n + 19399 := by
   rw [saltedStatementBytesC.costEq P hP]
   have d1 := saltedDigestPart_cost P hP seed

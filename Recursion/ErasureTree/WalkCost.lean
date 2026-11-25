@@ -80,16 +80,18 @@ theorem zipC_cost (hP : Includes P visitC.costDeps) (w : SaltedDecoding)
   nlinarith
 
 /-- **The children's visits**, by a closure `fv` that runs a child's visit at `lvl` and `d'` within
-its price and `limbCount N + 23`: each visit within `6` and the fall of the potential, from states of
-at most `N` nodes left, makes the fold within `limbCount N + 34` a child and the fall of the
+its price and `limbCount N + 23`: each visit within `6` and the fall of the potential, from states
+of at most `N` nodes left, makes the fold within `limbCount N + 34` a child and the fall of the
 potential. -/
 theorem foldC_cost (N H Dc lvl d' : ℕ) (fv : MachineValue)
     (hP : Includes P [(3, Library.listFoldl.costBody)])
     (hfv : ∀ (a : ℕ × List TreeNode) (b : Child × ℕ), RunsApp P fv [encodeValue a, encodeValue b]
       (encodeValue (visit decode lvl d' b.1.statement b.2 b.1.proof a)))
-    (hcost : ∀ (a : ℕ × List TreeNode) (b : Child × ℕ), appCost P fv [encodeValue a, encodeValue b] ≤
-      machineCost P visitC.costIdx [decVal, encodeValue lvl, encodeValue d', encodeValue b.1.statement,
-        encodeValue b.2, encodeValue b.1.proof, encodeValue a] + limbCount N + 23) :
+    (hcost : ∀ (a : ℕ × List TreeNode) (b : Child × ℕ),
+      appCost P fv [encodeValue a, encodeValue b] ≤
+        machineCost P visitC.costIdx [decVal, encodeValue lvl, encodeValue d',
+          encodeValue b.1.statement, encodeValue b.2, encodeValue b.1.proof, encodeValue a] +
+          limbCount N + 23) :
     ∀ (ps : List (Child × ℕ)), (∀ c ∈ ps, ∀ t : ℕ × List TreeNode, t.1 ≤ N →
       machineCost P visitC.costIdx [decVal, encodeValue lvl, encodeValue d',
           encodeValue c.1.statement, encodeValue c.2, encodeValue c.1.proof, encodeValue t] +
@@ -257,8 +259,8 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N H Dc : ℕ)
           rw [walkFromC.lam0.costEq P (by includes) k decode decVal hdec]
           omega)
         (w.witness.children.zip w.childCounts)
-        (fun c hc t ht ↦ visitC_cost decode P decVal hdec (by includes) N H Dc hH S hS k 1 c.1.statement
-          c.2 c.1.proof t (hcS c hc) ht)
+        (fun c hc t ht ↦ visitC_cost decode P decVal hdec (by includes) N H Dc hH S hS k 1
+          c.1.statement c.2 c.1.proof t (hcS c hc) ht)
         (k, [⟨0, s, n, π, some w⟩]) (by dsimp only; omega)
       have hzl : (w.witness.children.zip w.childCounts).length ≤ 16 := by
         rw [List.length_zip]

@@ -158,9 +158,11 @@ theorem winsProofWith_mono {H H' : Bytes → Option Digest} {F F' : KeccakState 
   · rw [htab]
     exact accepted_mono (fun _ _ h ↦ h) hF hl
   · have hhist : listedHistory (SecondDigest.seededSecondDigest G.program
-        ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H' G σ) F' r.list p.2.2 =
+        ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H' G σ) F' r.list
+          p.2.2 =
         listedHistory (SecondDigest.seededSecondDigest G.program
-          ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H G σ) F r.list p.2.2 := by
+          ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩) (keyedAnswersWith H G σ) F r.list
+            p.2.2 := by
       unfold listedHistory
       rw [htab]
       exact (extractedHistory_mono hF hl).symm

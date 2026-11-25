@@ -229,8 +229,10 @@ theorem length_proofRecordRoots_le (G : SaltedGuest) (w : ℕ) (a : Records) :
         (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2.2)).sum :=
       List.sum_le_sum fun p _ ↦ (length_proofRoots_le p.2.2).trans
         (leanVmCost_le.trans (by unfold proofEvaluations; omega))
-    have h2 : (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2.2)).sum =
-        4 * (a.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum := by
+    have h2 :
+        (a.proofs.proofs.map fun p ↦ 4 * (statementEvaluations p.1 + proofEvaluations p.2.2)).sum =
+          4 * (a.proofs.proofs.map fun p ↦
+            statementEvaluations p.1 + proofEvaluations p.2.2).sum := by
       rw [List.sum_map_mul_left]
     have h3 : (a.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2.2).sum ≤
         a.evaluations G := by

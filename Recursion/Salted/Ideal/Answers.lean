@@ -147,7 +147,8 @@ theorem batchingSeedWith_ext (hF : Extends F F') {seed : Digest}
   hF _ _ h
 
 theorem childClaimsWith_ext (hH : Extends H H') (seed : Digest) (children : List Child)
-    (counts : List ℕ) {cs : List ChildClaims} (h : childClaimsWith H seed children counts = some cs) :
+    (counts : List ℕ) {cs : List ChildClaims}
+    (h : childClaimsWith H seed children counts = some cs) :
     childClaimsWith H' seed children counts = some cs := by
   unfold childClaimsWith at h ⊢
   generalize children.zip counts = ps at h ⊢

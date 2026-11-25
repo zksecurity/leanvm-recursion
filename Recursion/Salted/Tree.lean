@@ -264,7 +264,8 @@ theorem good_child {level depth : ℕ} {s : NodeStatement} {n : ℕ} {π : Proof
   fun _ hm ↦ hg _ (mem_extractNodes_child hdec hc hm)
 
 /-- A child of a good node has a node count in the node's decoding. -/
-theorem child_count {s : NodeStatement} {n : ℕ} {dec : SaltedDecoding} (hrel : SaltedNodeRelation G.bytecode σ s n dec.witness dec.childCounts)
+theorem child_count {s : NodeStatement} {n : ℕ} {dec : SaltedDecoding}
+    (hrel : SaltedNodeRelation G.bytecode σ s n dec.witness dec.childCounts)
     {c : Child} (hc : c ∈ dec.witness.children) :
     ∃ k, (c, k) ∈ dec.witness.children.zip dec.childCounts :=
   exists_zip_of_mem (by rw [hrel.2.2.2.2.1]) hc

@@ -200,7 +200,8 @@ theorem proofRecords_inv {v : MachineValue} {r : ProofRecords} (h : decodeValue 
   · simp at h
 
 theorem batchingRecord_inv {v : MachineValue} {r : BatchingRecord} (h : decodeValue v = some r) :
-    ∃ cv nv hv, v = .constructor 0 [cv, nv, hv] ∧ decodeValue (α := List Child) cv = some r.children ∧
+    ∃ cv nv hv, v = .constructor 0 [cv, nv, hv] ∧
+      decodeValue (α := List Child) cv = some r.children ∧
       decodeValue (α := BatchingHints) hv = some r.hints := by
   unfold decodeValue at h
   unfold instMachineDecodingBatchingRecord at h

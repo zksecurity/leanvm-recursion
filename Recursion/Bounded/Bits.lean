@@ -529,8 +529,9 @@ theorem termCodeLength_forwardEntry (a : ℕ) :
   simp only [forwardEntry, termCodeLength, termsCodeLength]
   omega
 
-/-- The finish's rest's code at a number of nodes, a bound and a part of at most `3`: at most its code at
-`0`, `0` and the part `3`, and twice the binary digits of the number of nodes and of the bound. -/
+/-- The finish's rest's code at a number of nodes, a bound and a part of at most `3`: at most its
+code at `0`, `0` and the part `3`, and twice the binary digits of the number of nodes and of the
+bound. -/
 theorem termCode_reductionRest (nodes bound part w c e : ℕ) (hp : part ≤ 3) :
     (termCode 3 (reductionRest nodes bound part w c e)).length ≤
       (termCode 3 (reductionRest 0 0 3 w c e)).length + 2 * nodes.bits.length +
