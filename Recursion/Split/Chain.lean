@@ -28,6 +28,8 @@ open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
+variable {named : Bytes → Bytes}
+
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## First learning -/
@@ -85,8 +87,8 @@ theorem first_vDom {ℓ : SplitLog} {m : KeccakState} (hm : m ∈ vDom ℓ) :
     exact ⟨e, he, by rw [hve]; rfl⟩)
   exact ⟨i, hi, hp, not_mem_vDom_take hn⟩
 
-theorem not_badStep {ℓ : SplitLog} (hf : ¬ Flags ℓ) {i : ℕ} (hi : i < ℓ.length) :
-    ¬ BadStep (ℓ.take i) ℓ[i] := fun h ↦ hf ⟨i, hi, h⟩
+theorem not_badStep {ℓ : SplitLog} (hf : ¬ Flags named ℓ) {i : ℕ} (hi : i < ℓ.length) :
+    ¬ BadStep named (ℓ.take i) ℓ[i] := fun h ↦ hf ⟨i, hi, h⟩
 
 theorem mem_uDom_take_of_lt {ℓ : SplitLog} {i k : ℕ} (hik : i < k) (hi : i < ℓ.length)
     {x : KeccakState} (hx : (uEdge ℓ[i]).map Prod.fst = some x) : x ∈ uDom (ℓ.take k) := by
@@ -139,7 +141,7 @@ theorem FwdEdge.entry {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x :
 
 /-- **First discovery along a chain.** Off the flags, an edge whose halves the log knows completes
 forward if its input has zero capacity or the capacity of a forward edge's output. -/
-theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags ℓ)
+theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
     {x : KeccakState} (hu : x ∈ uDom ℓ) (hv : T.1 x ∈ vDom ℓ)
     (hcap : cap8 x = zero8 ∨ ∃ x', FwdEdge T ℓ x' ∧ cap8 x = cap8 (T.perm x')) :
     FwdEdge T ℓ x := by

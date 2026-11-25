@@ -41,8 +41,9 @@ at each state.
 
 The trial theorems (`trialAt_adversary_le`, `trialAt_referee_le`) run the step engine with the
 trial as the bad step at one position: the adversary's `s`-th query, or the `U` query of the
-referee's `c`-th call after the adversary's log. They use of the record only that it is a function
-of the log prefix and the address, and `recAt_shapeOk`.
+referee's `c`-th call after the adversary's log. They take the record as a function of the log
+before the query and the address (`rec`), of the shape the decoder gives (`ShapeOk`), and the test
+of any verifier program.
 -/
 
 namespace Recursion.Split
@@ -719,8 +720,8 @@ theorem ind_one_le (t : ℝ≥0∞) : ind (1 ≤ t) ≤ t := by
   · rw [ind_of_not h]; exact zero_le
 
 /-- The sparsity of the test bounds the ideal value of a well-formed record. -/
-theorem rho_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (T0 : Tables) (κ : Rom.Shape)
-    (hκ : ShapeOk anyProgram κ) : rho (G.D T0) κ ≤ δ := by
+theorem rho_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T0 : Tables)
+    (κ : Rom.Shape) (hκ : ShapeOk P κ) : rho (G.D T0) κ ≤ δ := by
   cases κ with
   | none => exact zero_le
   | st h p pw =>
@@ -740,8 +741,8 @@ theorem rho_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (T0 :
       exact this
     · rw [ind_of_not hD, zero_mul]; exact zero_le
 
-theorem shapeOk_hist {κ : Rom.Shape} (hκ : ShapeOk anyProgram κ) (hne : κ ≠ .none) :
-    anyProgram.Reachable (shapeHistory κ) ∧ Boundary (shapeHistory κ) := by
+theorem shapeOk_hist {P : VerifierProgram Bool} {κ : Rom.Shape} (hκ : ShapeOk P κ)
+    (hne : κ ≠ .none) : P.Reachable (shapeHistory κ) ∧ Boundary (shapeHistory κ) := by
   cases κ with
   | none => exact absurd rfl hne
   | st h p pw => exact ⟨hκ.1, hκ.2.1⟩
@@ -750,9 +751,9 @@ theorem shapeOk_hist {κ : Rom.Shape} (hκ : ShapeOk anyProgram κ) (hne : κ �
 /-- **The private trial.** Over the completions of a log of at most `n` entries, the group of a
 well-formed record, followed on the tables from the state `V (U x)` of a new forward `U` query,
 hits on at most `δ + eCouple g M` of them. -/
-theorem sum_ext_hitT_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (n : ℕ)
-    (ℓ : SplitLog) (hℓ : ℓ.length ≤ n) (x : KeccakState) (hx : IsNew ℓ (.fwd .u x)) (κ : Rom.Shape)
-    (hκ : ShapeOk anyProgram κ) :
+theorem sum_ext_hitT_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (n : ℕ) (ℓ : SplitLog) (hℓ : ℓ.length ≤ n) (x : KeccakState) (hx : IsNew ℓ (.fwd .u x))
+    (κ : Rom.Shape) (hκ : ShapeOk P κ) :
     ∑ T ∈ ext ℓ, ind (HitT G T κ x) ≤
       (δ + eCouple groupStates (n + w + 2 * groupStates + 2)) * (ext ℓ).card := by
   set M := n + w + 2 * groupStates + 2
@@ -830,15 +831,17 @@ theorem sum_ext_hitT_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w 
 
 /-! ## Trials at the adversary's queries and at the referee's calls -/
 
-/-- **A trial step** at position `j₀`: a new forward `U` query at `x` whose record, on the log
-before it, hits. -/
-def trialStep {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (cut : ℕ) (iv : Bytes)
-    (j₀ : ℕ) (ℓ : SplitLog) (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
-  ℓ.length = j₀ ∧ ∃ x, e.1 = .fwd .u x ∧ IsNew ℓ (.fwd .u x) ∧ HitT G T (recAt cut iv ℓ x) x
+/-- **A trial step** at position `j₀`: a new forward `U` query at `x` whose record, read off the
+log before it, hits. -/
+def trialStep {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (rec : SplitLog → KeccakState → Rom.Shape) (j₀ : ℕ) (ℓ : SplitLog)
+    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+  ℓ.length = j₀ ∧ ∃ x, e.1 = .fwd .u x ∧ IsNew ℓ (.fwd .u x) ∧ HitT G T (rec ℓ x) x
 
-theorem sum_ext_trialStep_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (cut : ℕ)
-    (iv : Bytes) (j₀ n : ℕ) (ℓ : SplitLog) (q : HalfQuery) (hℓ : ℓ.length ≤ n) :
-    ∑ T ∈ ext ℓ, ind (trialStep G cut iv j₀ ℓ (q, T.ans q) T) ≤
+theorem sum_ext_trialStep_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (rec : SplitLog → KeccakState → Rom.Shape) (hrec : ∀ ℓ x, ShapeOk P (rec ℓ x))
+    (j₀ n : ℕ) (ℓ : SplitLog) (q : HalfQuery) (hℓ : ℓ.length ≤ n) :
+    ∑ T ∈ ext ℓ, ind (trialStep G rec j₀ ℓ (q, T.ans q) T) ≤
       (if ℓ.length = j₀ then δ + eCouple groupStates (n + w + 2 * groupStates + 2) else 0) *
         (ext ℓ).card := by
   by_cases hj : ℓ.length = j₀
@@ -849,7 +852,7 @@ theorem sum_ext_trialStep_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgr
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
   · by_cases hx : IsNew ℓ (.fwd .u x)
     · refine le_trans (Finset.sum_le_sum fun T _ ↦ ind_mono fun h ↦ ?_)
-        (sum_ext_hitT_le G n ℓ hℓ x hx (recAt cut iv ℓ x) (recAt_shapeOk _ _ _ _))
+        (sum_ext_hitT_le G n ℓ hℓ x hx (rec ℓ x) (hrec ℓ x))
       obtain ⟨-, x', hx', -, hhit⟩ := h
       cases hx'
       exact hhit
@@ -864,9 +867,9 @@ theorem sum_ext_trialStep_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgr
     · obtain ⟨-, x', hx', -⟩ := h
       cases hx'
 
-theorem stepEv_of_trialAt {w : ℕ} {δ : ℝ≥0∞} {G : GroupTest anyProgram w δ} {T : Tables}
-    {cut : ℕ} {iv : Bytes} {ℓ : SplitLog} {s start : ℕ} (hs : start ≤ s)
-    (h : TrialAt G T cut iv ℓ s) : StepEv (trialStep G cut iv s) T start ℓ := by
+theorem stepEv_of_trialAt {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} {G : GroupTest P w δ}
+    {T : Tables} {rec : SplitLog → KeccakState → Rom.Shape} {ℓ : SplitLog} {s start : ℕ}
+    (hs : start ≤ s) (h : TrialAt G T rec ℓ s) : StepEv (trialStep G rec s) T start ℓ := by
   obtain ⟨x, a, he, hnew, hhit⟩ := h
   obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp he
   exact ⟨s, (.fwd .u x, a), hs, he, by rw [List.length_take, min_eq_left hlt.le], x, rfl, hnew,
@@ -882,20 +885,19 @@ theorem sum_range_ite_le (a j₀ Q : ℕ) (c : ℝ≥0∞) :
           omega
     _ = c := one_mul c
 
-/-- **A trial at the adversary's `s`-th half query** has probability at most `δ + eCouple g M`. -/
-theorem trialAt_adversary_le (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ)
-    (hA : Common.QueryCostAtMost A halfCost Q)
-    (_hR : ∀ input π ℓA, IsTotalQueryBound (refereeP prog input π ℓA)
-      (ivBlocks prog + verifierQueries))
-    {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (s : ℕ) :
-    Pr{let r ← splitExperiment A}[TrialAt G r.1 s (ivInput prog) r.2.2 s] ≤
-      δ + eCouple groupStates
-        (Q + 2 * ivBlocks prog + 2 * verifierQueries + w + 2 * groupStates + 2) := by
-  set n := Q + 2 * ivBlocks prog + 2 * verifierQueries
+/-- **A trial at the adversary's `s`-th half query** has probability at most `δ + eCouple g M`,
+for records `rec c` read off the log before the query, every `M = n + w + 2g + 2` with `Q ≤ n`. -/
+theorem trialAt_adversary_le (A : SplitAdversary) (Q : ℕ)
+    (hA : Common.QueryCostAtMost A halfCost Q) (n : ℕ) (hn : Q ≤ n)
+    {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (rec : ℕ → SplitLog → KeccakState → Rom.Shape) (hrec : ∀ c ℓ x, ShapeOk P (rec c ℓ x))
+    (s : ℕ) :
+    Pr{let r ← splitExperiment A}[TrialAt G r.1 (rec s) r.2.2 s] ≤
+      δ + eCouple groupStates (n + w + 2 * groupStates + 2) := by
   set c := δ + eCouple groupStates (n + w + 2 * groupStates + 2)
-  have heng := sum_ext_prEvent_le Q (trialStep G s (ivInput prog) s)
+  have heng := sum_ext_prEvent_le Q (trialStep G (rec s) s)
     (fun j ↦ if j = s then c else 0) (fun _ _ _ ↦ False) 0
-    (fun ℓ q hℓ ↦ sum_ext_trialStep_le G s (ivInput prog) s n ℓ q (by omega))
+    (fun ℓ q hℓ ↦ sum_ext_trialStep_le G (rec s) (hrec s) s n ℓ q (by omega))
     (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
     A Q hA [] (by simp)
   refine prEvent_splitExperiment_le A _ c (le_trans (Finset.sum_le_sum fun T _ ↦
@@ -905,42 +907,42 @@ theorem trialAt_adversary_le (prog : LeanIsaProgram) (A : SplitAdversary) (Q : �
   exact sum_range_ite_le _ _ _ _
 
 /-- **A trial at the `U` query of the referee's `c`-th call** has probability at most
-`δ + eCouple g M`. -/
-theorem trialAt_referee_le (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ)
+`δ + eCouple g M`, for a referee of at most `m` calls, records `rec |ℓA|` read off the log before
+the query and `M = Q + 2m + w + 2g + 2`. -/
+theorem trialAt_referee_le (A : SplitAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A halfCost Q)
-    (hR : ∀ input π ℓA, IsTotalQueryBound (refereeP prog input π ℓA)
-      (ivBlocks prog + verifierQueries))
-    {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (c : ℕ) :
-    Pr{let r ← splitExperiment A}[TrialAt G r.1 r.2.2.length (ivInput prog)
-        (mainLog r.1 prog r.2.1 r.2.2) (r.2.2.length + 2 * c)] ≤
-      δ + eCouple groupStates
-        (Q + 2 * ivBlocks prog + 2 * verifierQueries + w + 2 * groupStates + 2) := by
-  set n := Q + 2 * ivBlocks prog + 2 * verifierQueries
-  set m := ivBlocks prog + verifierQueries
+    (ref : PublicInput × Proof → SplitLog → OracleComp PSpec Unit) (m : ℕ)
+    (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) m)
+    {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (rec : ℕ → SplitLog → KeccakState → Rom.Shape) (hrec : ∀ c ℓ x, ShapeOk P (rec c ℓ x))
+    (c : ℕ) :
+    Pr{let r ← splitExperiment A}[TrialAt G r.1 (rec r.2.2.length)
+        (mainLog r.1 (ref r.2.1 r.2.2) r.2.2) (r.2.2.length + 2 * c)] ≤
+      δ + eCouple groupStates (Q + 2 * m + w + 2 * groupStates + 2) := by
+  set n := Q + 2 * m
   set b := δ + eCouple groupStates (n + w + 2 * groupStates + 2)
   have hTerm : ∀ (z : PublicInput × Proof) (ℓA : SplitLog), ℓA.length ≤ Q →
-      ∑ T ∈ ext ℓA, ind (TrialAt G T ℓA.length (ivInput prog) (mainLog T prog z ℓA)
+      ∑ T ∈ ext ℓA, ind (TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
         (ℓA.length + 2 * c)) ≤ b * (ext ℓA).card := by
     intro z ℓA hℓA
-    have h := sum_ext_prEvent_le n (trialStep G ℓA.length (ivInput prog) (ℓA.length + 2 * c))
+    have h := sum_ext_prEvent_le n (trialStep G (rec ℓA.length) (ℓA.length + 2 * c))
       (fun j ↦ if j = ℓA.length + 2 * c then b else 0) (fun _ _ _ ↦ False) 0
-      (fun ℓ q hℓ ↦ sum_ext_trialStep_le G _ _ _ n ℓ q hℓ.le)
+      (fun ℓ q hℓ ↦ sum_ext_trialStep_le G _ (hrec _) _ n ℓ q hℓ.le)
       (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
-      (refereeR prog z.1 z.2 ℓA) (2 * m) (queryCost_simulateQ_halfP _ _ (hR _ _ _)) ℓA
+      (refereeR (ref z ℓA)) (2 * m) (queryCost_simulateQ_halfP _ _ (hR _ _)) ℓA
       (by omega)
     simp only [or_false, add_zero] at h
-    calc ∑ T ∈ ext ℓA, ind (TrialAt G T ℓA.length (ivInput prog) (mainLog T prog z ℓA)
+    calc ∑ T ∈ ext ℓA, ind (TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
           (ℓA.length + 2 * c))
         ≤ ∑ T ∈ ext ℓA, Pr{let z' ← (simulateQ (loggedSplit T)
-            (refereeR prog z.1 z.2 ℓA)).run ℓA}[
-              StepEv (trialStep G ℓA.length (ivInput prog) (ℓA.length + 2 * c)) T ℓA.length
-                z'.2] := by
+            (refereeR (ref z ℓA))).run ℓA}[
+              StepEv (trialStep G (rec ℓA.length) (ℓA.length + 2 * c)) T ℓA.length z'.2] := by
           refine Finset.sum_le_sum fun T _ ↦ ?_
           rw [prEvent_run_refereeR]
           exact ind_mono (stepEv_of_trialAt (Nat.le_add_right _ _))
       _ ≤ _ := h.trans (by gcongr; exact sum_range_ite_le _ _ _ _)
   have heng := sum_ext_prEvent_le Q (fun _ _ _ ↦ False) (fun _ ↦ 0)
-    (fun T z ℓA ↦ TrialAt G T ℓA.length (ivInput prog) (mainLog T prog z ℓA)
+    (fun T z ℓA ↦ TrialAt G T (rec ℓA.length) (mainLog T (ref z ℓA) ℓA)
       (ℓA.length + 2 * c)) b
     (fun _ _ _ ↦ by rw [Finset.sum_eq_zero fun T _ ↦ ind_of_not not_false, zero_mul])
     hTerm A Q hA [] (by simp)

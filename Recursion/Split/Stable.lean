@@ -35,6 +35,8 @@ open LeanVM.Protocol.Rom LeanVM.Rpm LeanVM.Protocol.EndToEnd.Sound
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
+variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+
 /-! ## The middle of a commitment -/
 
 theorem consume_half {W : Digest → ℕ → ℕ → Word} :
@@ -149,15 +151,16 @@ theorem info_setter {X : Type} {σ : Seeds X} {P : VerifierProgram Bool} :
 
 /-- Off the flags two permutation entries of the derived log whose outputs share a capacity are
 one entry. -/
-theorem rightOf_capOf_inj {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {n : ℕ} {cut : ℕ} {iv : Bytes} {s u s' u' : KeccakState}
-    (h1 : (s, u) ∈ rightOf (derivedLog cut iv (L.take n)))
-    (h2 : (s', u') ∈ rightOf (derivedLog cut iv (L.take n))) (hcap : capOf u = capOf u') :
+theorem rightOf_capOf_inj {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+    (hf : ¬ Flags rd.named L)
+    {n : ℕ} {s u s' u' : KeccakState}
+    (h1 : (s, u) ∈ rightOf (derivedLog rd (L.take n)))
+    (h2 : (s', u') ∈ rightOf (derivedLog rd (L.take n))) (hcap : capOf u = capOf u') :
     s = s' ∧ u = u' := by
   have hcn := hc.take n
   have hfn := flags_take hf n
-  obtain ⟨hf1, rfl⟩ := (mem_rightOf_derivedLog hcn cut iv).mp h1
-  obtain ⟨hf2, rfl⟩ := (mem_rightOf_derivedLog hcn cut iv).mp h2
+  obtain ⟨hf1, rfl⟩ := (mem_rightOf_derivedLog hcn rd).mp h1
+  obtain ⟨hf2, rfl⟩ := (mem_rightOf_derivedLog hcn rd).mp h2
   obtain ⟨-, k, -, hk, -, -, hek, hnk⟩ := fwdEdge_issue hcn hf1
   obtain ⟨-, k', -, hk', -, -, hek', hnk'⟩ := fwdEdge_issue hcn hf2
   have := fwdV_cap8_inj hfn hk hk' hek hek' hnk hnk' (cap8_of_capOf hcap)
@@ -168,12 +171,13 @@ theorem rightOf_capOf_inj {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf 
   subst this
   exact ⟨rfl, rfl⟩
 
-theorem predIn_of_mem {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {n : ℕ} {cut : ℕ} {iv : Bytes} {s u t : KeccakState}
-    (h : (s, u) ∈ rightOf (derivedLog cut iv (L.take n))) (hcap : capOf u = capOf t) :
-    predIn (derivedLog cut iv (L.take n)) t = some s := by
+theorem predIn_of_mem {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+    (hf : ¬ Flags rd.named L)
+    {n : ℕ} {s u t : KeccakState}
+    (h : (s, u) ∈ rightOf (derivedLog rd (L.take n))) (hcap : capOf u = capOf t) :
+    predIn (derivedLog rd (L.take n)) t = some s := by
   unfold predIn
-  rcases hf' : (rightOf (derivedLog cut iv (L.take n))).find? (fun e ↦ decide (capOf e.2 = capOf t))
+  rcases hf' : (rightOf (derivedLog rd (L.take n))).find? (fun e ↦ decide (capOf e.2 = capOf t))
     with _ | ⟨s', u'⟩
   · rw [List.find?_eq_none] at hf'
     exact absurd (by simpa using hcap) (hf' _ h)
@@ -187,16 +191,17 @@ theorem straddleRoot_congr {ℓ₁ ℓ₂ : Log} (h : rightOf ℓ₁ = rightOf �
   simp only [straddleRoot, predIn, h]
 
 /-- **A straddled root is the one before the input.** -/
-theorem straddleRoot_of_half {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {n : ℕ} {cut : ℕ} {iv : Bytes} {t : KeccakState} {h : List Ev} {ht w : ℕ}
+theorem straddleRoot_of_half {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+    (hf : ¬ Flags rd.named L)
+    {n : ℕ} {t : KeccakState} {h : List Ev} {ht w : ℕ}
     {k : VerifierProgram Bool} {x₀ : E}
-    (hinfo : (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take n))).info (capOf t) =
+    (hinfo : (decode σ P (derivedLog rd (L.take n))).info (capOf t) =
       some (h, .half ht w k x₀))
     (htag : slotTag t 0 = 1) {r : Digest} (hr : digestFromHalves (x₀, slotE t 0) = some r) :
-    straddleRoot (derivedLog cut iv (L.take n)) t = some r := by
+    straddleRoot (derivedLog rd (L.take n)) t = some r := by
   obtain ⟨s, u, hm, hcu, hh⟩ := info_setter _ hinfo
   obtain ⟨hs3, hst⟩ := hh ht w k x₀ rfl
-  have hmr : (s, u) ∈ rightOf (derivedLog cut iv (L.take n)) := by
+  have hmr : (s, u) ∈ rightOf (derivedLog rd (L.take n)) := by
     simp only [rightOf, List.mem_filterMap]; exact ⟨_, hm, rfl⟩
   unfold straddleRoot
   rw [predIn_of_mem hc hf hmr hcu]
@@ -273,21 +278,21 @@ theorem roots_of_pending {t : KeccakState} {pos : Pos} {r : Digest}
 
 /-- **The entries one query adds to the derived log**: none, or the forward edge it completes,
 followed by the hash entry of the path it adds. -/
-theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut : ℕ) (iv : Bytes)
+theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (rd : Reading)
     {n : ℕ} (hn : n < L.length) :
-    derivedLog cut iv (L.take (n + 1)) = derivedLog cut iv (L.take n) ∨
+    derivedLog rd (L.take (n + 1)) = derivedLog rd (L.take n) ∨
       ∃ x, edgeSem T (L.take n) L[n] = some (.forward x, T.perm x) ∧
-        (derivedLog cut iv (L.take (n + 1)) =
-            derivedLog cut iv (L.take n) ++ [.inr (x, T.perm x)] ∨
-          ∃ s' bs' m', newPath (replayAt L n) (replayAt L (n + 1)) = some (s', bs') ∧
-            keccakUnpadded bs' = some m' ∧
-            derivedLog cut iv (L.take (n + 1)) =
-              derivedLog cut iv (L.take n) ++ [.inr (x, T.perm x), .inl (m', laneDigest s')]) := by
+        (derivedLog rd (L.take (n + 1)) =
+            derivedLog rd (L.take n) ++ [.inr (x, T.perm x)] ∨
+          ∃ s' bs' m' x', newPath (replayAt L n) (replayAt L (n + 1)) = some (s', bs') ∧
+            keccakUnpadded bs' = some m' ∧ rd.read n m' = some x' ∧
+            derivedLog rd (L.take (n + 1)) =
+              derivedLog rd (L.take n) ++ [.inr (x, T.perm x), .inl (x', laneDigest s')]) := by
   have hc' : Consistent T (L.take n ++ [L[n]]) := by
     rw [← List.take_succ_eq_append_getElem hn]; exact hc.take _
   have hlen : (L.take n).length = n := by simp; omega
   rw [List.take_succ_eq_append_getElem hn, derivedLog_append, edge_dstates hc',
-    replayAt_eq cut iv L n, hlen]
+    replayAt_eq rd L n, hlen]
   rcases hed : edgeSem T (L.take n) L[n] with _ | ⟨q, y⟩
   · left; simp
   · rcases q with x | y'
@@ -304,9 +309,9 @@ theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut :
       · left; simp
       · rcases hun : keccakUnpadded bs' with _ | m'
         · left; simp [hun]
-        · by_cases hcut : n < cut ∨ m' = iv
-          · right; exact ⟨s', bs', m', rfl, hun, by simp [hun, hcut]⟩
-          · left; simp [hun, hcut]
+        · rcases hrd : rd.read n m' with _ | x'
+          · left; simp [hun, hrd]
+          · right; exact ⟨s', bs', m', x', rfl, hun, hrd, by simp [hun, hrd]⟩
     · left; simp [edgeEntries]
 
 /-- A forward `U` query completes no forward edge. -/
@@ -316,11 +321,11 @@ theorem edgeSem_fwdU_not_forward {T : Tables} {ℓ : SplitLog} {x a y z : Keccak
   split <;> simp
 
 /-- **No hash entry after the issue answers a pointer of the issue.** -/
-theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) {r : Digest} (hr : r ∈ ptrs (L.take i) x) :
+theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Consistent T L)
+    (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length) {x a : KeccakState}
+    (hei : L[i] = (.fwd .u x, a)) {r : Digest} (hr : r ∈ ptrs rd.named (L.take i) x) :
     ∀ n, i ≤ n → n ≤ L.length →
-      HEntriesBefore (derivedLog cut iv (L.take n)) r (derivedLog cut iv (L.take i)).length := by
+      HEntriesBefore (derivedLog rd (L.take n)) r (derivedLog rd (L.take i)).length := by
   intro n hin
   induction n, hin using Nat.le_induction with
   | base => intro _ p hp _ _; exact hp
@@ -328,26 +333,26 @@ theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (
     intro hn
     have hnl : n < L.length := by omega
     have ih' := ih (by omega)
-    rcases derivedLog_step hc cut iv hnl with h | ⟨x', hed, h | ⟨s', bs', m', hnp, hun, h⟩⟩
+    rcases derivedLog_step hc rd hnl with h | ⟨x', hed, h | ⟨s', bs', m', x₂, hnp, hun, -, h⟩⟩
     · rw [h]; exact ih'
     · rw [h]
       intro p hp m hpe
-      rcases Nat.lt_or_ge p (derivedLog cut iv (L.take n)).length with hpl | hpl
+      rcases Nat.lt_or_ge p (derivedLog rd (L.take n)).length with hpl | hpl
       · rw [List.getElem_append_left hpl] at hpe; exact ih' p hpl m hpe
       · simp at hp
-        have : p = (derivedLog cut iv (L.take n)).length := by omega
+        have : p = (derivedLog rd (L.take n)).length := by omega
         subst this
         simp at hpe
     · rw [h]
       intro p hp m hpe
-      rcases Nat.lt_or_ge p (derivedLog cut iv (L.take n)).length with hpl | hpl
+      rcases Nat.lt_or_ge p (derivedLog rd (L.take n)).length with hpl | hpl
       · rw [List.getElem_append_left hpl] at hpe; exact ih' p hpl m hpe
       · exfalso
         simp at hp
-        rcases (show p = (derivedLog cut iv (L.take n)).length ∨
-            p = (derivedLog cut iv (L.take n)).length + 1 by omega) with rfl | rfl
+        rcases (show p = (derivedLog rd (L.take n)).length ∨
+            p = (derivedLog rd (L.take n)).length + 1 by omega) with rfl | rfl
         · simp at hpe
-        · have hpe' : (Sum.inl (m', laneDigest s') : Entry) = Sum.inl (m, r) := by
+        · have hpe' : (Sum.inl (x₂, laneDigest s') : Entry) = Sum.inl (m, r) := by
             rw [← hpe, List.getElem_append_right (by omega)]; simp
           simp only [Sum.inl.injEq, Prod.mk.injEq] at hpe'
           obtain ⟨-, hrd⟩ := hpe'
@@ -371,12 +376,12 @@ theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (
           exact ptrs_sub_allPtrs (by omega) hnl.le hei r hr
 
 /-- **The decoding at the capacity of the issued input is the one at its issue.** -/
-theorem info_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) :
+theorem info_issue (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+    (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
+    {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) :
     ∀ n, i ≤ n → n ≤ L.length →
-      (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take n))).info (capOf x) =
-        (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take i))).info (capOf x) := by
+      (decode σ P (derivedLog rd (L.take n))).info (capOf x) =
+        (decode σ P (derivedLog rd (L.take i))).info (capOf x) := by
   have hxu : ∀ n, i < n → n ≤ L.length → x ∈ uDom (L.take n) := fun n hn hnl ↦
     mem_uDom_take_of_lt hn (by omega) (by rw [hei]; rfl)
   intro n hin
@@ -398,7 +403,7 @@ theorem info_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Fl
       left
       simp only [capSet, List.mem_cons, List.mem_append, List.mem_map]
       exact Or.inr (Or.inl ⟨x, hxu n (by omega) hnl.le, (cap8_of_capOf hcap).symm⟩)
-    rcases derivedLog_step hc cut iv hnl with h | ⟨x', hed, h | ⟨s', bs', m', hnp, hun, h⟩⟩
+    rcases derivedLog_step hc rd hnl with h | ⟨x', hed, h | ⟨s', bs', m', x₂, hnp, hun, -, h⟩⟩
     · rw [h]; exact ih'
     · rw [h, info_decode_append_inr, setInfo_of_ne _ (Ne.symm (hne hed))]; exact ih'
     · rw [h, show ∀ (A : Log) (b c : Entry), A ++ [b, c] = (A ++ [b]) ++ [c] from
@@ -412,101 +417,105 @@ theorem answered_mono {H H' : Bytes → Option Digest} (hH : ∀ x v, H x = some
     {σ : Seed} {ds : List Digest} (h : Answered H σ ds) : Answered H' σ ds :=
   ⟨h.1, fun i hi ↦ by obtain ⟨f, hf, hv⟩ := h.2 i hi; exact ⟨f, hf, hH _ _ hv⟩⟩
 
-theorem derivedLog_take_length {L : SplitLog} {cut : ℕ} {iv : Bytes} {i k : ℕ}
+theorem derivedLog_take_length {L : SplitLog} {rd : Reading} {i k : ℕ}
     (hik : i ≤ k) :
-    (derivedLog cut iv (L.take k)).take (derivedLog cut iv (L.take i)).length =
-      derivedLog cut iv (L.take i) :=
-  (List.prefix_iff_eq_take.mp (derivedLog_prefix cut iv (List.take_prefix_take_left hik))).symm
+    (derivedLog rd (L.take k)).take (derivedLog rd (L.take i)).length =
+      derivedLog rd (L.take i) :=
+  (List.prefix_iff_eq_take.mp (derivedLog_prefix rd (List.take_prefix_take_left hik))).symm
 
-theorem lookH_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) {r : Digest}
-    (hr : r ∈ ptrs (L.take i) x) {m : Bytes}
-    (h : lookH (derivedLog cut iv (L.take k)) m = some r) :
-    lookH (derivedLog cut iv (L.take i)) m = some r := by
+theorem lookH_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Consistent T L)
+    (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length) {x a : KeccakState}
+    (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) {r : Digest}
+    (hr : r ∈ ptrs rd.named (L.take i) x) {m : Bytes}
+    (h : lookH (derivedLog rd (L.take k)) m = some r) :
+    lookH (derivedLog rd (L.take i)) m = some r := by
   obtain ⟨p, hp, hpe, hn⟩ := (lookH_eq_some_iff _ m r).mp h
-  have hpi := hEntriesBefore_issue hc hf hi hei cut iv hr k hik hk p hp m hpe
+  have hpi := hEntriesBefore_issue rd hc hf hi hei hr k hik hk p hp m hpe
   have := lookH_take_of_first hp hpe hn hpi
   rwa [derivedLog_take_length hik] at this
 
 /-- **The seed recognition at the issue.** -/
-theorem rootAt_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) :
-    rootAt leanVmSeeds (derivedLog cut iv (L.take k)) x =
-      rootAt leanVmSeeds (derivedLog cut iv (L.take i)) x := by
+theorem rootAt_issue (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables} {L : SplitLog}
+    (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
+    {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k)
+    (hk : k ≤ L.length) :
+    rootAt σ (derivedLog rd (L.take k)) x =
+      rootAt σ (derivedLog rd (L.take i)) x := by
   classical
-  have hmono : ∀ y v, lookH (derivedLog cut iv (L.take i)) y = some v →
-      lookH (derivedLog cut iv (L.take k)) y = some v := fun y v hv ↦
-    lookH_of_prefix (derivedLog_prefix cut iv (List.take_prefix_take_left hik)) hv
-  have hinj := answersInj_lookH (noFail_derivedLog (hc.take k) (flags_take hf k) cut iv)
-  have hback : ∀ x' ds, Answered (lookH (derivedLog cut iv (L.take k))) (leanVmSeeds.seed x') ds →
-      (leanVmSeeds.seed x').fin ds = x →
-        Answered (lookH (derivedLog cut iv (L.take i))) (leanVmSeeds.seed x') ds := by
+  have hmono : ∀ y v, lookH (derivedLog rd (L.take i)) y = some v →
+      lookH (derivedLog rd (L.take k)) y = some v := fun y v hv ↦
+    lookH_of_prefix (derivedLog_prefix rd (List.take_prefix_take_left hik)) hv
+  have hinj := answersInj_lookH (noFail_derivedLog σ hoffs rd (hc.take k) (flags_take hf k))
+  have hback : ∀ x' ds, Answered (lookH (derivedLog rd (L.take k))) (σ.seed x') ds →
+      (σ.seed x').fin ds = x →
+        Answered (lookH (derivedLog rd (L.take i))) (σ.seed x') ds := by
     intro x' ds hans hfin
     refine ⟨hans.1, fun j hj ↦ ?_⟩
     obtain ⟨f, hf', hv⟩ := hans.2 j hj
-    refine ⟨f, hf', lookH_issue hc hf hi hei cut iv hik hk ?_ hv⟩
-    rcases leanVmSeeds.refs x' ds hans.1 j hj with hl | ⟨j', f', -, -, o, ho, -⟩
+    refine ⟨f, hf', lookH_issue rd hc hf hi hei hik hk ?_ hv⟩
+    rcases σ.refs x' ds hans.1 j hj with hl | ⟨j', f', -, -, o, ho, -⟩
     · rw [← hl, hfin]
       exact List.mem_append_right _ List.mem_cons_self
-    · simp [leanVmSeeds] at ho
+    · rw [hoffs] at ho; simp at ho
   unfold rootAt
-  by_cases hk' : ∃ x' ds, Answered (lookH (derivedLog cut iv (L.take k))) (leanVmSeeds.seed x') ds ∧
-      (leanVmSeeds.seed x').fin ds = x
-  · have hi' : ∃ x' ds, Answered (lookH (derivedLog cut iv (L.take i))) (leanVmSeeds.seed x') ds ∧
-        (leanVmSeeds.seed x').fin ds = x := by
+  by_cases hk' : ∃ x' ds, Answered (lookH (derivedLog rd (L.take k))) (σ.seed x') ds ∧
+      (σ.seed x').fin ds = x
+  · have hi' : ∃ x' ds, Answered (lookH (derivedLog rd (L.take i))) (σ.seed x') ds ∧
+        (σ.seed x').fin ds = x := by
       obtain ⟨x', ds, hans, hfin⟩ := hk'
       exact ⟨x', ds, hback x' ds hans hfin, hfin⟩
     rw [dite_eq_left_of_eq_true (eq_true hk'), dite_eq_left_of_eq_true (eq_true hi')]
     congr 1
     obtain ⟨ds₁, ha₁, hf₁⟩ := hk'.choose_spec
     obtain ⟨ds₂, ha₂, hf₂⟩ := hi'.choose_spec
-    exact leanVmSeeds.inj _ hinj _ _ ds₁ ds₂ ha₁ (answered_mono hmono ha₂) (hf₁.trans hf₂.symm)
-  · have hi' : ¬ ∃ x' ds, Answered (lookH (derivedLog cut iv (L.take i))) (leanVmSeeds.seed x') ds ∧
-        (leanVmSeeds.seed x').fin ds = x := by
+    exact σ.inj _ hinj _ _ ds₁ ds₂ ha₁ (answered_mono hmono ha₂) (hf₁.trans hf₂.symm)
+  · have hi' : ¬ ∃ x' ds, Answered (lookH (derivedLog rd (L.take i))) (σ.seed x') ds ∧
+        (σ.seed x').fin ds = x := by
       rintro ⟨x', ds, hans, hfin⟩
       exact hk' ⟨x', ds, answered_mono hmono hans, hfin⟩
     rw [dite_eq_right_of_eq_false (eq_false hk'), dite_eq_right_of_eq_false (eq_false hi')]
 
 /-- **The words of the roots the issued input completes are the ones at its issue.** -/
-theorem consume_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) {h : List Ev} {pos : Pos}
-    (hinfo : (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take i))).info (capOf x) =
+theorem consume_issue (hoffs : σ.offs = []) {T : Tables} {L : SplitLog} (rd : Reading)
+    (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
+    {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length)
+    {h : List Ev} {pos : Pos}
+    (hinfo : (decode σ P (derivedLog rd (L.take i))).info (capOf x) =
       some (h, pos)) :
-    consume (extract (lookH (derivedLog cut iv (L.take i)))) h pos (parsePending x) =
-      consume (extract (lookH (derivedLog cut iv (L.take k)))) h pos (parsePending x) := by
+    consume (extract (lookH (derivedLog rd (L.take i)))) h pos (parsePending x) =
+      consume (extract (lookH (derivedLog rd (L.take k)))) h pos (parsePending x) := by
   refine consume_congr _ _ _ fun r hr ht w ↦ ?_
-  have hptr : r ∈ ptrs (L.take i) x := by
+  have hptr : r ∈ ptrs rd.named (L.take i) x := by
     rcases roots_of_pending hr with ⟨i', hi', hpr⟩ | ⟨ht', w', k', x₀, rfl, htag, hdr⟩
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
         (List.mem_filterMap.mpr ⟨i', List.mem_range.mpr hi', hpr⟩)))
     · have hst := straddleRoot_of_half hc hf hinfo htag hdr
       refine List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ ?_))
-      rw [show (dstates 0 [] (L.take i)).log = derivedLog 0 [] (L.take i) from rfl,
-        straddleRoot_congr (rightOf_derivedLog_indep (hc.take i) 0 cut [] iv), hst]
+      rw [show (dstates Reading.empty (L.take i)).log =
+          derivedLog Reading.empty (L.take i) from rfl,
+        straddleRoot_congr (rightOf_derivedLog_indep (hc.take i) Reading.empty rd), hst]
       exact List.mem_singleton_self _
-  have hfk := noFail_derivedLog (hc.take k) (flags_take hf k) cut iv
-  have := extract_take_eq hfk (hEntriesBefore_issue hc hf hi hei cut iv hptr k hik hk) ht w
+  have hfk := noFail_derivedLog σ hoffs rd (hc.take k) (flags_take hf k)
+  have := extract_take_eq hfk (hEntriesBefore_issue rd hc hf hi hei hptr k hik hk) ht w
   rwa [derivedLog_take_length hik] at this
 
 /-- **The record at the issue is the record at any later point**, off the flags: leanVM's decoder
 reads the issued input the same on the derived log before the query and on any longer one. -/
-theorem stepF_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
-    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
-    (iv : Bytes) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) :
-    stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take k))
-        (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take k))) x =
-      stepF leanVmSeeds anyProgram (derivedLog cut iv (L.take i))
-        (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take i))) x := by
+theorem stepF_issue (σ : Seeds X) (hoffs : σ.offs = []) (P : VerifierProgram Bool) {T : Tables}
+    {L : SplitLog} (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ}
+    (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k)
+    (hk : k ≤ L.length) :
+    stepF σ P (derivedLog rd (L.take k))
+        (decode σ P (derivedLog rd (L.take k))) x =
+      stepF σ P (derivedLog rd (L.take i))
+        (decode σ P (derivedLog rd (L.take i))) x := by
   unfold stepF
-  rw [rootAt_issue hc hf hi hei cut iv hik hk, info_issue hc hf hi hei cut iv k hik hk]
+  rw [rootAt_issue σ hoffs rd hc hf hi hei hik hk, info_issue σ P rd hc hf hi hei k hik hk]
   split
   · rfl
   · split
     · rename_i h pos hinfo
-      rw [consume_issue hc hf hi hei cut iv hik hk hinfo]
+      rw [consume_issue hoffs rd hc hf hi hei hik hk hinfo]
     · rfl
 
 end Recursion.Split

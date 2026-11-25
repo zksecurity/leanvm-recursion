@@ -19,7 +19,7 @@ half edges known before it (`edge_eq`, `edgeSem`): a new `U` edge whose `V` half
 inversely; a new `V` edge `m ↦ y` whose `U` half `x ↦ m` is known completes, forward if `U x` was
 first learned forward and the query is forward (`FwdStep`). The derived log grows by the entries of
 that edge at the query's position (`derivedLog_append`); its permutation entries are the forward
-completions (`rightOf_derivedLog_append`), the same for every `cut` and `iv`.
+completions (`rightOf_derivedLog_append`), the same for every reading.
 -/
 
 namespace Recursion.Split
@@ -627,24 +627,24 @@ theorem ProjState.step_out (σ : ProjState) (e : HalfQuery × KeccakState) :
     simp only [ProjState.edge, ProjState.step, ProjState.addU, ProjState.addV] <;> split <;>
     (try split) <;> simp
 
-theorem dstatesFrom_append (cut : ℕ) (iv : Bytes) :
+theorem dstatesFrom_append (rd : Reading) :
     ∀ (j : ℕ) (σ : DState) (ℓ : SplitLog) (e : HalfQuery × KeccakState),
-      dstatesFrom cut iv j σ (ℓ ++ [e]) = (dstatesFrom cut iv j σ ℓ).step cut iv (j + ℓ.length) e
+      dstatesFrom rd j σ (ℓ ++ [e]) = (dstatesFrom rd j σ ℓ).step rd (j + ℓ.length) e
   | j, σ, [], e => by simp [dstatesFrom]
   | j, σ, e' :: ℓ, e => by
     simp only [List.cons_append, dstatesFrom, List.length_cons]
-    rw [dstatesFrom_append cut iv (j + 1) _ ℓ e]
+    rw [dstatesFrom_append rd (j + 1) _ ℓ e]
     congr 1
     omega
 
-theorem dstates_append (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
-    dstates cut iv (ℓ ++ [e]) = (dstates cut iv ℓ).step cut iv ℓ.length e := by
+theorem dstates_append (rd : Reading) (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+    dstates rd (ℓ ++ [e]) = (dstates rd ℓ).step rd ℓ.length e := by
   simp [dstates, dstatesFrom_append]
 
-@[simp] theorem dstates_nil (cut : ℕ) (iv : Bytes) : dstates cut iv [] = DState.init := rfl
+@[simp] theorem dstates_nil (rd : Reading) : dstates rd [] = DState.init := rfl
 
-theorem dstates_proj (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) :
-    (dstates cut iv ℓ).proj = ℓ.foldl ProjState.step ProjState.init := by
+theorem dstates_proj (rd : Reading) (ℓ : SplitLog) :
+    (dstates rd ℓ).proj = ℓ.foldl ProjState.step ProjState.init := by
   induction ℓ using List.reverseRecOn with
   | nil => rfl
   | append_singleton ℓ e ih =>
@@ -657,12 +657,12 @@ theorem projectLog_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
       ((ℓ.foldl ProjState.step ProjState.init).edge e).toList := by
   simp only [projectLog, List.foldl_append, List.foldl_cons, List.foldl_nil, ProjState.step_out]
 
-theorem dstates_replay (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) :
-    (dstates cut iv ℓ).replay = (projectLog ℓ).foldl TranscriptReplay.step replayInit := by
+theorem dstates_replay (rd : Reading) (ℓ : SplitLog) :
+    (dstates rd ℓ).replay = (projectLog ℓ).foldl TranscriptReplay.step replayInit := by
   induction ℓ using List.reverseRecOn with
   | nil => rfl
   | append_singleton ℓ e ih =>
-    rw [dstates_append, projectLog_append, List.foldl_append, ← ih, ← dstates_proj cut iv]
+    rw [dstates_append, projectLog_append, List.foldl_append, ← ih, ← dstates_proj rd]
     unfold DState.step
     split
     · rename_i ed hed
@@ -670,18 +670,18 @@ theorem dstates_replay (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) :
     · rename_i hed
       rw [hed]; rfl
 
-theorem derivedLog_append (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
-    derivedLog cut iv (ℓ ++ [e]) = derivedLog cut iv ℓ ++
-      match (dstates cut iv ℓ).proj.edge e with
-      | some ed => edgeEntries cut iv ℓ.length (dstates cut iv ℓ).replay
-          ((dstates cut iv ℓ).replay.step ed) ed
+theorem derivedLog_append (rd : Reading) (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+    derivedLog rd (ℓ ++ [e]) = derivedLog rd ℓ ++
+      match (dstates rd ℓ).proj.edge e with
+      | some ed => edgeEntries rd ℓ.length (dstates rd ℓ).replay
+          ((dstates rd ℓ).replay.step ed) ed
       | none => [] := by
   simp only [derivedLog, dstates_append]
   unfold DState.step
   split <;> simp_all
 
-theorem derivedLog_prefix (cut : ℕ) (iv : Bytes) {ℓ ℓ' : SplitLog} (h : ℓ <+: ℓ') :
-    derivedLog cut iv ℓ <+: derivedLog cut iv ℓ' := by
+theorem derivedLog_prefix (rd : Reading) {ℓ ℓ' : SplitLog} (h : ℓ <+: ℓ') :
+    derivedLog rd ℓ <+: derivedLog rd ℓ' := by
   obtain ⟨t, rfl⟩ := h
   induction t using List.reverseRecOn with
   | nil => simp
@@ -694,18 +694,18 @@ first learned forward. -/
 def FwdStep (T : Tables) (ℓ : SplitLog) (e : HalfQuery × KeccakState) : Prop :=
   ∃ m, e.1 = .fwd .v m ∧ m ∉ vDom ℓ ∧ T.1.symm m ∈ uDom ℓ ∧ UFwd ℓ (T.1.symm m)
 
-theorem pinv_dstates {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (cut : ℕ) (iv : Bytes) :
-    PInv T ℓ (dstates cut iv ℓ).proj := by
+theorem pinv_dstates {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading) :
+    PInv T ℓ (dstates rd ℓ).proj := by
   induction ℓ using List.reverseRecOn with
   | nil => exact pinv_init T
   | append_singleton ℓ e ih =>
-    rw [dstates_proj, List.foldl_append, List.foldl_cons, List.foldl_nil, ← dstates_proj cut iv]
+    rw [dstates_proj, List.foldl_append, List.foldl_cons, List.foldl_nil, ← dstates_proj rd]
     exact (pinv_step hc (ih hc.of_append_left)).1
 
 theorem edge_dstates {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
-    (hc : Consistent T (ℓ ++ [e])) (cut : ℕ) (iv : Bytes) :
-    (dstates cut iv ℓ).proj.edge e = edgeSem T ℓ e :=
-  (pinv_step hc (pinv_dstates hc.of_append_left cut iv)).2
+    (hc : Consistent T (ℓ ++ [e])) (rd : Reading) :
+    (dstates rd ℓ).proj.edge e = edgeSem T ℓ e :=
+  (pinv_step hc (pinv_dstates hc.of_append_left rd)).2
 
 open Classical in
 /-- A forward completion completes its edge forward. -/
@@ -752,9 +752,9 @@ theorem FwdEdge.mono {T : Tables} {ℓ ℓ' : SplitLog} {x : KeccakState} (h : F
   · rw [List.take_append_of_le_length hj.le, List.getElem_append_left hj]; exact h1
   · rw [List.getElem_append_left hj]; exact h2
 
-theorem rightOf_edgeEntries (cut : ℕ) (iv : Bytes) (j : ℕ) (R R' : TranscriptReplay) :
+theorem rightOf_edgeEntries (rd : Reading) (j : ℕ) (R R' : TranscriptReplay) :
     ∀ ed : Common.PermutationQuery KeccakState × KeccakState,
-      rightOf (edgeEntries cut iv j R R' ed) =
+      rightOf (edgeEntries rd j R R' ed) =
         match ed with
         | (.forward x, y) => [(x, y)]
         | (.inverse _, _) => []
@@ -776,9 +776,9 @@ def fwdOf : Option (Common.PermutationQuery KeccakState × KeccakState) →
 /-- The permutation entries a query adds to the derived log: its edge's, if it completes it
 forward. -/
 theorem rightOf_derivedLog_append {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
-    (hc : Consistent T (ℓ ++ [e])) (cut : ℕ) (iv : Bytes) :
-    rightOf (derivedLog cut iv (ℓ ++ [e])) =
-      rightOf (derivedLog cut iv ℓ) ++ fwdOf (edgeSem T ℓ e) := by
+    (hc : Consistent T (ℓ ++ [e])) (rd : Reading) :
+    rightOf (derivedLog rd (ℓ ++ [e])) =
+      rightOf (derivedLog rd ℓ) ++ fwdOf (edgeSem T ℓ e) := by
   rw [derivedLog_append, rightOf_append, edge_dstates hc]
   congr 1
   rcases edgeSem T ℓ e with _ | ⟨q, y⟩
@@ -809,9 +809,9 @@ theorem mem_fwdOf_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × Keccak
 
 /-- **The derived log's permutation entries** are the forward completions, with the tables'
 answers. -/
-theorem mem_rightOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (cut : ℕ)
-    (iv : Bytes) {x u : KeccakState} :
-    (x, u) ∈ rightOf (derivedLog cut iv ℓ) ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
+theorem mem_rightOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
+    {x u : KeccakState} :
+    (x, u) ∈ rightOf (derivedLog rd ℓ) ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
   induction ℓ using List.reverseRecOn with
   | nil => simp [derivedLog, DState.init, rightOf, FwdEdge]
   | append_singleton ℓ e ih =>
@@ -836,26 +836,26 @@ theorem mem_rightOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T 
         exact ⟨h1, rfl, h2⟩
 
 /-- **The derived log's permutation answers**: at a forward completion, the tables'. -/
-theorem lookF_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (cut : ℕ) (iv : Bytes)
+theorem lookF_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
     (x u : KeccakState) :
-    lookF (derivedLog cut iv ℓ) x = some u ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
+    lookF (derivedLog rd ℓ) x = some u ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
   constructor
   · intro h
     obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff _ x u).mp h
-    refine (mem_rightOf_derivedLog hc cut iv).mp ?_
+    refine (mem_rightOf_derivedLog hc rd).mp ?_
     simp only [rightOf, List.mem_filterMap]
     exact ⟨_, List.getElem_mem hi, by rw [hei]⟩
   · rintro ⟨hf, rfl⟩
-    have hmem := (mem_rightOf_derivedLog hc cut iv).mpr ⟨hf, rfl⟩
-    rcases hl : lookF (derivedLog cut iv ℓ) x with _ | v
+    have hmem := (mem_rightOf_derivedLog hc rd).mpr ⟨hf, rfl⟩
+    rcases hl : lookF (derivedLog rd ℓ) x with _ | v
     · exfalso
       have := (pairLookup_eq_none_iff _ x).mp hl
       exact this (List.mem_map.mpr ⟨_, hmem, rfl⟩)
     · obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff _ x v).mp hl
-      have : (x, v) ∈ rightOf (derivedLog cut iv ℓ) := by
+      have : (x, v) ∈ rightOf (derivedLog rd ℓ) := by
         simp only [rightOf, List.mem_filterMap]
         exact ⟨_, List.getElem_mem hi, by rw [hei]⟩
-      rw [((mem_rightOf_derivedLog hc cut iv).mp this).2]
+      rw [((mem_rightOf_derivedLog hc rd).mp this).2]
 
 end
 end Recursion.Split

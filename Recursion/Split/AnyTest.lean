@@ -12,12 +12,16 @@ public import Recursion.Split.Interface
 /-!
 # A test of every statement
 
-leanVM's random-oracle theorem decodes the runs of every statement with one program,
-`anyProgram`, which reads the statement (`stmtHistory`) and then runs that statement's verifier.
-A family of group tests over the public inputs of one program `prog` is a group test of
-`anyProgram` (`anyTest`): doom at a history is the test's doom past the root of a statement of
-`prog`, and false elsewhere (`anyTestD_iff`), as leanVM's `anyCert` does with certificates. The
-batch, the locality and the sparsity are the statement's, past its root.
+leanVM's random-oracle theorem decodes the runs of every statement with one program, which reads
+the statement (its root) and then runs that statement's verifier: `anyProgram` for leanVM's
+verifier, `anyProgram₂` for the verifier with a second public digest. `Stmts` is that reading for
+the public inputs of one program: the seeds of every statement, the program of every statement,
+and the statement and verifier program of each public input, with the facts the split proof reads
+of them (`leanVmStmts` for leanVM's verifier). A family of group tests over the public inputs is a
+group test of the program of every statement (`anyTest`): doom at a history is the test's doom
+past the root of a statement of the family, and false elsewhere (`anyTestD_iff`), as leanVM's
+`anyCert` does with certificates. The batch, the locality and the sparsity are the statement's,
+past its root.
 -/
 
 namespace Recursion.Split
@@ -31,30 +35,57 @@ open scoped ENNReal
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-variable (prog : LeanIsaProgram)
+/-- **The statements of the public inputs of one program**, as leanVM's random-oracle theorem
+reads them: the seedings and roots of every statement, the program every statement's run follows
+from its root, and the statement and verifier program of each public input. Every root is a root
+of the program; two roots on one history are one statement's; every seeding hashes the input `iv`
+once and carries its answer in the first four lanes of its permutation input; the hash steps carry
+no earlier answers; every verifier program costs at most `leanVmCost`. -/
+structure Stmts where
+  /-- The statements. -/
+  X : Type
+  /-- Their seedings and roots. -/
+  seeds : Seeds X
+  /-- The program of every statement. -/
+  P : VerifierProgram Bool
+  /-- The public inputs of the program. -/
+  In : Type
+  /-- The statement of a public input. -/
+  stmt : In → X
+  /-- The verifier program at a public input. -/
+  program : In → VerifierProgram Bool
+  /-- The input every seeding hashes. -/
+  iv : Bytes
+  after_root : ∀ i, P.after (seeds.root (stmt i)) = some (program i)
+  rootOk : ∀ x, RootOk P (seeds.root x)
+  grindBits_root : ∀ x h, grindBits (seeds.root x ++ h) = grindBits h
+  root_eq : ∀ {x x' : X} {h : List Ev}, seeds.root x <+: h → seeds.root x' <+: h → x = x'
+  stmt_inj : Function.Injective stmt
+  offs_nil : seeds.offs = []
+  seed_iv : ∀ i, (seeds.seed (stmt i)).hs = [fun _ ↦ iv]
+  seed_lanes : ∀ x ds, laneDigest ((seeds.seed x).fin ds) = ds.getD 0 default
+  cost : ∀ i, (program i).CostLE costHeight leanVmCost
 
-/-- The root of a statement of `prog`. -/
-abbrev rootOf (input : PublicInput) : List Ev := stmtHistory (prog, input)
+namespace Stmts
 
-theorem after_rootOf (input : PublicInput) :
-    anyProgram.after (rootOf prog input) = some (programOf prog input) :=
-  after_stmtHistory (prog, input)
+variable (S : Stmts)
 
-theorem after_rootOf_append (input : PublicInput) (h : List Ev) :
-    anyProgram.after (rootOf prog input ++ h) = (programOf prog input).after h := by
-  rw [after_append_eq, after_rootOf, Option.bind_some]
+/-- The root of the statement of a public input. -/
+abbrev rootOf (i : S.In) : List Ev := S.seeds.root (S.stmt i)
 
-theorem rootOf_ne_nil (input : PublicInput) : rootOf prog input ≠ [] := by
-  simp [rootOf, stmtHistory, stmtScalars]
+theorem after_rootOf_append (i : S.In) (h : List Ev) :
+    S.P.after (S.rootOf i ++ h) = (S.program i).after h := by
+  rw [after_append_eq, S.after_root, Option.bind_some]
 
-theorem boundary_rootOf (input : PublicInput) : Boundary (rootOf prog input) :=
-  boundary_map_read (by simp [stmtScalars])
+theorem boundary_rootOf (i : S.In) : Boundary (S.rootOf i) := (S.rootOk _).2.1
 
-theorem boundary_rootOf_append {input : PublicInput} {h : List Ev} :
-    Boundary (rootOf prog input ++ h) ↔ Boundary h := by
+theorem commits_rootOf (i : S.In) : commits (S.rootOf i) = [] := (S.rootOk _).2.2.2.1
+
+theorem boundary_rootOf_append {i : S.In} {h : List Ev} :
+    Boundary (S.rootOf i ++ h) ↔ Boundary h := by
   rcases List.eq_nil_or_concat h with rfl | ⟨h', e, rfl⟩
   · simp only [List.append_nil]
-    exact ⟨fun _ ↦ trivial, fun _ ↦ boundary_rootOf prog input⟩
+    exact ⟨fun _ ↦ trivial, fun _ ↦ S.boundary_rootOf i⟩
   · rw [List.concat_eq_append, ← List.append_assoc]
     cases e with
     | read x => exact ⟨fun _ ↦ boundary_append_read _ _, fun _ ↦ boundary_append_read _ _⟩
@@ -68,110 +99,136 @@ theorem boundary_rootOf_append {input : PublicInput} {h : List Ev} :
       exact ⟨fun h ↦ absurd h (not_boundary_append_query _ _),
         fun h ↦ absurd h (not_boundary_append_query _ _)⟩
 
-theorem take_rootOf_append {input : PublicInput} {h : List Ev} {n : ℕ}
-    (hn : (rootOf prog input).length ≤ n) :
-    (rootOf prog input ++ h).take n = rootOf prog input ++ h.take (n - (rootOf prog input).length) := by
+theorem take_rootOf_append {i : S.In} {h : List Ev} {n : ℕ} (hn : (S.rootOf i).length ≤ n) :
+    (S.rootOf i ++ h).take n = S.rootOf i ++ h.take (n - (S.rootOf i).length) := by
   rw [List.take_append, List.take_of_length_le hn]
 
-theorem noBnd_rootOf_append {input : PublicInput} {h h' : List Ev} :
-    NoBnd (rootOf prog input ++ h) (rootOf prog input ++ h') ↔ NoBnd h h' := by
+theorem noBnd_rootOf_append {i : S.In} {h h' : List Ev} :
+    NoBnd (S.rootOf i ++ h) (S.rootOf i ++ h') ↔ NoBnd h h' := by
   constructor
   · intro hnb n h1 h2 hb
-    apply hnb (n + (rootOf prog input).length) (by simp; omega) (by simp; omega)
-    rw [take_rootOf_append prog (by omega), Nat.add_sub_cancel, boundary_rootOf_append]
+    apply hnb (n + (S.rootOf i).length) (by simp; omega) (by simp; omega)
+    rw [S.take_rootOf_append (by omega), Nat.add_sub_cancel, S.boundary_rootOf_append]
     exact hb
   · intro hnb n h1 h2 hb
     simp only [List.length_append] at h1 h2
-    rw [take_rootOf_append prog (by omega), boundary_rootOf_append] at hb
-    exact hnb (n - (rootOf prog input).length) (by omega) (by omega) hb
+    rw [S.take_rootOf_append (by omega), S.boundary_rootOf_append] at hb
+    exact hnb (n - (S.rootOf i).length) (by omega) (by omega) hb
 
-theorem rootOf_inj {input input' : PublicInput} {h : List Ev} (h1 : rootOf prog input <+: h)
-    (h2 : rootOf prog input' <+: h) : input = input' := by
-  have := stmt_eq_of_prefix h1 h2
-  exact (Prod.mk.inj this).2
+theorem rootOf_inj {i i' : S.In} {h : List Ev} (h1 : S.rootOf i <+: h) (h2 : S.rootOf i' <+: h) :
+    i = i' :=
+  S.stmt_inj (S.root_eq h1 h2)
 
-variable {w : ℕ} {δ : ℝ≥0∞}
+theorem reachable_of_rootOf {i : S.In} {h : List Ev} (hr : S.P.Reachable (S.rootOf i ++ h)) :
+    (S.program i).Reachable h :=
+  reachable_drop (S.after_root i) (S.commits_rootOf i) hr h rfl
 
-/-- Doom of every statement of `prog`: past a statement's root, the statement's test. -/
-def anyTestD (G : (input : PublicInput) → GroupTest (programOf prog input) w δ) (T : Tables)
-    (h : List Ev) : Prop :=
-  ∃ input h', h = rootOf prog input ++ h' ∧ (G input).D T h'
+end Stmts
 
-theorem anyTestD_iff (G : (input : PublicInput) → GroupTest (programOf prog input) w δ)
-    (T : Tables) (input : PublicInput) (h : List Ev) :
-    anyTestD prog G T (rootOf prog input ++ h) ↔ (G input).D T h := by
+variable (S : Stmts) {w : ℕ} {δ : ℝ≥0∞}
+
+/-- Doom of every statement of the family: past a statement's root, the statement's test. -/
+def anyTestD (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) (h : List Ev) : Prop :=
+  ∃ i h', h = S.rootOf i ++ h' ∧ (G i).D T h'
+
+theorem anyTestD_iff (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) (i : S.In)
+    (h : List Ev) : anyTestD S G T (S.rootOf i ++ h) ↔ (G i).D T h := by
   constructor
-  · rintro ⟨input', h', he, hD⟩
-    have : input' = input :=
-      rootOf_inj prog (List.prefix_append (rootOf prog input') h') (he ▸ List.prefix_append _ _)
+  · rintro ⟨i', h', he, hD⟩
+    have : i' = i :=
+      S.rootOf_inj (List.prefix_append (S.rootOf i') h') (he ▸ List.prefix_append _ _)
     subst this
     rwa [List.append_cancel_left he]
-  · intro hD; exact ⟨input, h, rfl, hD⟩
+  · intro hD; exact ⟨i, h, rfl, hD⟩
 
 open Classical in
 /-- The batch of the group from a history: its statement's, past its root. -/
-noncomputable def anyTestKeys (G : (input : PublicInput) → GroupTest (programOf prog input) w δ)
-    (h : List Ev) : Finset HalfQuery :=
-  if hx : ∃ input, rootOf prog input <+: h then
-    (G hx.choose).keys (h.drop (rootOf prog hx.choose).length)
+noncomputable def anyTestKeys (G : (i : S.In) → GroupTest (S.program i) w δ) (h : List Ev) :
+    Finset HalfQuery :=
+  if hx : ∃ i, S.rootOf i <+: h then
+    (G hx.choose).keys (h.drop (S.rootOf hx.choose).length)
   else ∅
 
-theorem anyTestKeys_eq (G : (input : PublicInput) → GroupTest (programOf prog input) w δ)
-    (input : PublicInput) (h : List Ev) :
-    anyTestKeys prog G (rootOf prog input ++ h) = (G input).keys h := by
+theorem anyTestKeys_eq (G : (i : S.In) → GroupTest (S.program i) w δ) (i : S.In) (h : List Ev) :
+    anyTestKeys S G (S.rootOf i ++ h) = (G i).keys h := by
   classical
-  have hx : ∃ input', rootOf prog input' <+: rootOf prog input ++ h :=
-    ⟨input, List.prefix_append _ _⟩
+  have hx : ∃ i', S.rootOf i' <+: S.rootOf i ++ h := ⟨i, List.prefix_append _ _⟩
   rw [anyTestKeys, dite_eq_left_of_eq_true (eq_true hx)]
-  have : hx.choose = input := rootOf_inj prog hx.choose_spec (List.prefix_append _ _)
+  have : hx.choose = i := S.rootOf_inj hx.choose_spec (List.prefix_append _ _)
   rw [this, List.drop_left]
 
-theorem reachable_of_rootOf {input : PublicInput} {h : List Ev}
-    (hr : anyProgram.Reachable (rootOf prog input ++ h)) : (programOf prog input).Reachable h :=
-  reachable_drop (after_rootOf prog input) (commits_stmtHistory _) hr h rfl
-
 /-- **A test of every statement**: the family's tests past the statements' roots. -/
-noncomputable def anyTest (G : (input : PublicInput) → GroupTest (programOf prog input) w δ) :
-    GroupTest anyProgram w δ where
-  D := anyTestD prog G
-  keys := anyTestKeys prog G
+noncomputable def anyTest (G : (i : S.In) → GroupTest (S.program i) w δ) : GroupTest S.P w δ where
+  D := anyTestD S G
+  keys := anyTestKeys S G
   card_keys := by
     intro h hr hb
-    by_cases hx : ∃ input, rootOf prog input <+: h
-    · obtain ⟨input, t, rfl⟩ := hx
+    by_cases hx : ∃ i, S.rootOf i <+: h
+    · obtain ⟨i, t, rfl⟩ := hx
       rw [anyTestKeys_eq]
-      exact (G input).card_keys t (reachable_of_rootOf prog hr)
-        ((boundary_rootOf_append prog).mp hb)
+      exact (G i).card_keys t (S.reachable_of_rootOf hr) (S.boundary_rootOf_append.mp hb)
     · classical
       rw [anyTestKeys, dite_eq_right_of_eq_false (eq_false hx)]
       simp
   reads := by
     intro h hr hb T T' hT h' hh' hnb
-    by_cases hx : ∃ input, rootOf prog input <+: h
-    · obtain ⟨input, hi⟩ := hx
+    by_cases hx : ∃ i, S.rootOf i <+: h
+    · obtain ⟨i, hi⟩ := hx
       obtain ⟨t, rfl⟩ := hi
       obtain ⟨t', rfl⟩ := hh'
       rw [List.append_assoc, anyTestD_iff, anyTestD_iff]
-      refine (G input).reads t (reachable_of_rootOf prog hr) ((boundary_rootOf_append prog).mp hb)
+      refine (G i).reads t (S.reachable_of_rootOf hr) (S.boundary_rootOf_append.mp hb)
         T T' (fun q hq ↦ hT q (by rw [anyTestKeys_eq]; exact hq)) (t ++ t')
         (List.prefix_append _ _) ?_
       rw [List.append_assoc] at hnb
-      exact (noBnd_rootOf_append prog).mp hnb
-    · have hno : ∀ T₀ : Tables, ¬ anyTestD prog G T₀ h' := by
-        rintro T₀ ⟨input, t, rfl, -⟩
-        by_cases hl : (rootOf prog input).length ≤ h.length
-        · exact hx ⟨input, List.prefix_of_prefix_length_le (List.prefix_append _ _) hh' hl⟩
-        · apply hnb (rootOf prog input).length (by omega) (by simp)
+      exact S.noBnd_rootOf_append.mp hnb
+    · have hno : ∀ T₀ : Tables, ¬ anyTestD S G T₀ h' := by
+        rintro T₀ ⟨i, t, rfl, -⟩
+        by_cases hl : (S.rootOf i).length ≤ h.length
+        · exact hx ⟨i, List.prefix_of_prefix_length_le (List.prefix_append _ _) hh' hl⟩
+        · apply hnb (S.rootOf i).length (by omega) (by simp)
           rw [List.take_left]
-          exact boundary_rootOf prog input
+          exact S.boundary_rootOf i
       exact ⟨fun h1 ↦ absurd h1 (hno T), fun h1 ↦ absurd h1 (hno T')⟩
   sparse := by
     intro T h p hr hb ha hD
-    obtain ⟨input, t, rfl, hDt⟩ := hD
-    rw [esc_drop (h₀ := rootOf prog input) (commits_stmtHistory _) (anyTestD_iff prog G T input),
-      grindBits_stmt]
-    exact (G input).sparse T (reachable_of_rootOf prog hr) ((boundary_rootOf_append prog).mp hb)
-      (by rw [← after_rootOf_append]; exact ha) hDt
+    obtain ⟨i, t, rfl, hDt⟩ := hD
+    rw [esc_drop (h₀ := S.rootOf i) (S.commits_rootOf i) (anyTestD_iff S G T i),
+      S.grindBits_root]
+    exact (G i).sparse T (S.reachable_of_rootOf hr) (S.boundary_rootOf_append.mp hb)
+      (by rw [← S.after_rootOf_append]; exact ha) hDt
+
+/-- **The doom of every statement holds only past the roots of statements of the family**, whose
+seedings hash `S.iv` and carry its answer in their first four lanes. -/
+theorem anyTestD_root (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) :
+    ∀ x h', anyTestD S G T h' → S.seeds.root x <+: h' →
+      (S.seeds.seed x).hs = [fun _ ↦ S.iv] ∧
+        ∀ ds, laneDigest ((S.seeds.seed x).fin ds) = ds.getD 0 default := by
+  rintro x h' ⟨i, h'', rfl, -⟩ hx
+  obtain rfl := S.root_eq hx (List.prefix_append (S.rootOf i) h'')
+  exact ⟨S.seed_iv i, S.seed_lanes _⟩
+
+/-! ## leanVM's statements -/
+
+/-- **The statements of the public inputs of `prog`** for leanVM's verifier with one public
+input. -/
+noncomputable abbrev leanVmStmts (prog : LeanIsaProgram) : Stmts where
+  X := Statement
+  seeds := leanVmSeeds
+  P := anyProgram
+  In := PublicInput
+  stmt input := (prog, input)
+  program := programOf prog
+  iv := ivInput prog
+  after_root input := after_stmtHistory (prog, input)
+  rootOk := rootOk_stmtHistory
+  grindBits_root := grindBits_stmt
+  root_eq := stmt_eq_of_prefix
+  stmt_inj _ _ h := (Prod.mk.inj h).2
+  offs_nil := rfl
+  seed_iv _ := rfl
+  seed_lanes _ _ := laneDigest_seedInput _ _
+  cost _ := costLE_leanVmProgram _ _
 
 end
 end Recursion.Split

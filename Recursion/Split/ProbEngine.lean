@@ -269,9 +269,7 @@ def halfP : QueryImpl PSpec (OracleComp SplitOracles) := fun s ↦ do
   (liftM (SplitOracles.query (.inr (.fwd .v m))) : OracleComp SplitOracles KeccakState)
 
 /-- **The referee as a computation of half queries.** -/
-def refereeR (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (ℓA : SplitLog) :
-    OracleComp SplitOracles Unit :=
-  simulateQ halfP (refereeP prog input π ℓA)
+def refereeR (r : OracleComp PSpec Unit) : OracleComp SplitOracles Unit := simulateQ halfP r
 
 theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
     ∀ xs : List KeccakState, ((simulateQ (recordP T) oa).run xs).run =
@@ -312,10 +310,10 @@ theorem run_simulateQ_halfP (T : Tables) {β : Type} (oa : OracleComp PSpec β) 
     simp only [List.nil_append, List.singleton_append, List.flatMap_cons, List.append_assoc]
 
 /-- An event of the referee's final log, against the tables. -/
-theorem prEvent_run_refereeR (T : Tables) (prog : LeanIsaProgram) (input : PublicInput)
-    (π : Proof) (ℓA ℓ : SplitLog) (P : SplitLog → Prop) :
-    Pr{let z ← (simulateQ (loggedSplit T) (refereeR prog input π ℓA)).run ℓ}[P z.2] =
-      ind (P (ℓ ++ refereeLog T prog input π ℓA)) := by
+theorem prEvent_run_refereeR (T : Tables) (r : OracleComp PSpec Unit) (ℓ : SplitLog)
+    (P : SplitLog → Prop) :
+    Pr{let z ← (simulateQ (loggedSplit T) (refereeR r)).run ℓ}[P z.2] =
+      ind (P (ℓ ++ refereeLog T r)) := by
   rw [refereeR, run_simulateQ_halfP, prEvent_pure_eq_ind]
   rfl
 

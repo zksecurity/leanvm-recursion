@@ -29,6 +29,8 @@ open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
+variable {named : Bytes → Bytes}
+
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Emitted edges -/
@@ -98,7 +100,7 @@ theorem edges_projectLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
   | nil => simp [projectLog, ProjState.init]
   | append_singleton ℓ e ih =>
     obtain ⟨hnd, hall⟩ := ih hc.of_append_left
-    rw [projectLog_append, ← dstates_proj 0 [], edge_dstates hc]
+    rw [projectLog_append, ← dstates_proj Reading.empty, edge_dstates hc]
     have hmono : ∀ x, x ∈ uDom ℓ → x ∈ uDom (ℓ ++ [e]) := fun x hx ↦ by
       rw [uDom_append]; exact List.mem_append_left _ hx
     have hmonoV : ∀ m, m ∈ vDom ℓ → m ∈ vDom (ℓ ++ [e]) := fun m hm ↦ by
@@ -240,7 +242,7 @@ theorem replayInv_fold {P : KeccakState → KeccakState} (hP : Function.Injectiv
 
 /-- **A chain is ordered**: off the flags, a new forward `V` answer whose capacity an input carries
 comes before that input's `U` half is first learned. -/
-theorem completion_lt_firstU {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j i : ℕ} (hj : j < ℓ.length)
+theorem completion_lt_firstU {ℓ : SplitLog} (hf : ¬ Flags named ℓ) {j i : ℕ} (hj : j < ℓ.length)
     (hi : i < ℓ.length) {m y x : KeccakState} (hjv : ℓ[j] = (.fwd .v m, y))
     (hnew : m ∉ vDom (ℓ.take j)) (hiu : (uEdge ℓ[i]).map Prod.fst = some x)
     (hcap : cap8 x = cap8 y) : j < i := by
@@ -256,7 +258,7 @@ theorem completion_lt_firstU {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j i : ℕ} (h
     exact Or.inr (Or.inl ⟨x, mem_uDom_take_of_lt h hi hiu, hcap⟩)
 
 /-- Off the flags, two new forward `V` answers with one capacity are one answer. -/
-theorem fwdV_cap8_inj {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j j' : ℕ} (hj : j < ℓ.length)
+theorem fwdV_cap8_inj {ℓ : SplitLog} (hf : ¬ Flags named ℓ) {j j' : ℕ} (hj : j < ℓ.length)
     (hj' : j' < ℓ.length) {m y m' y' : KeccakState} (hv : ℓ[j] = (.fwd .v m, y))
     (hv' : ℓ[j'] = (.fwd .v m', y')) (hn : m ∉ vDom (ℓ.take j)) (hn' : m' ∉ vDom (ℓ.take j'))
     (hcap : cap8 y = cap8 y') : j = j' := by
@@ -278,7 +280,7 @@ theorem fwdV_cap8_inj {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j j' : ℕ} (hj : j 
     exact Or.inr (Or.inr ⟨y', mem_fwdVOuts_take_of_lt h hj' hv', hcap.symm⟩)
 
 /-- Off the flags, no new forward `V` answer has zero capacity. -/
-theorem fwdV_cap8_ne_zero {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j : ℕ} (hj : j < ℓ.length)
+theorem fwdV_cap8_ne_zero {ℓ : SplitLog} (hf : ¬ Flags named ℓ) {j : ℕ} (hj : j < ℓ.length)
     {m y : KeccakState} (hv : ℓ[j] = (.fwd .v m, y)) (hn : m ∉ vDom (ℓ.take j)) :
     cap8 y ≠ zero8 := by
   intro h0
@@ -289,10 +291,10 @@ theorem fwdV_cap8_ne_zero {ℓ : SplitLog} (hf : ¬ Flags ℓ) {j : ℕ} (hj : j
 /-! ## The replay along a log -/
 
 /-- The replay after the first `j` queries. -/
-def replayAt (ℓ : SplitLog) (j : ℕ) : TranscriptReplay := (dstates 0 [] (ℓ.take j)).replay
+def replayAt (ℓ : SplitLog) (j : ℕ) : TranscriptReplay := (dstates Reading.empty (ℓ.take j)).replay
 
-theorem replayAt_eq (cut : ℕ) (iv : Bytes) (ℓ : SplitLog) (j : ℕ) :
-    (dstates cut iv (ℓ.take j)).replay = replayAt ℓ j := by
+theorem replayAt_eq (rd : Reading) (ℓ : SplitLog) (j : ℕ) :
+    (dstates rd (ℓ.take j)).replay = replayAt ℓ j := by
   rw [replayAt, dstates_replay, dstates_replay]
 
 theorem replay_step_paths (R : TranscriptReplay)
@@ -335,7 +337,7 @@ theorem replayAt_succ {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j :
   have hc' : Consistent T (ℓ.take j ++ [ℓ[j]]) := by
     rw [← List.take_succ_eq_append_getElem hj]; exact hc.take _
   rw [replayAt, replayAt, List.take_succ_eq_append_getElem hj, dstates_replay, dstates_replay,
-    projectLog_append, List.foldl_append, ← dstates_proj 0 [], edge_dstates hc']
+    projectLog_append, List.foldl_append, ← dstates_proj Reading.empty, edge_dstates hc']
   rcases edgeSem T (ℓ.take j) ℓ[j] with _ | ed <;> rfl
 
 /-- **Every path was added at one query**, as the path that query's edge adds. -/
@@ -476,7 +478,7 @@ theorem newPath_at_completion {T : Tables} {ℓ : SplitLog} (hc : Consistent T �
     rw [← List.take_succ_eq_append_getElem hj]; exact hc.take _
   have hx : x ∉ (replayAt ℓ j).edges.map Prod.fst := by
     have hnd := (edges_projectLog (hc.take (j + 1))).1
-    rw [List.take_succ_eq_append_getElem hj, projectLog_append, ← dstates_proj 0 [],
+    rw [List.take_succ_eq_append_getElem hj, projectLog_append, ← dstates_proj Reading.empty,
       edge_dstates hc', hed, Option.toList_some, List.map_append] at hnd
     rw [(replayInv_at hc j).edges, List.map_reverse, List.mem_reverse, List.map_map]
     intro hm
@@ -489,7 +491,7 @@ theorem newPath_at_completion {T : Tables} {ℓ : SplitLog} (hc : Consistent T �
   simp [newPath]
 
 /-- **Off the flags the replay's paths end at states of distinct capacities.** -/
-theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags ℓ)
+theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
     {j : ℕ} {p p' : KeccakState × Bytes} (hp : p ∈ (replayAt ℓ j).spongePaths)
     (hp' : p' ∈ (replayAt ℓ j).spongePaths) (hcap : cap8 p.1 = cap8 p'.1) : p = p' := by
   have hfwd : ∀ {q : KeccakState × Bytes} {j' : ℕ} (hj' : j' < ℓ.length),
@@ -520,7 +522,7 @@ theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf
     rw [hn1] at hn2
     exact Option.some.inj hn2
 
-theorem findPath_eq {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags ℓ) {j : ℕ}
+theorem findPath_eq {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ) {j : ℕ}
     {p : KeccakState × Bytes} (hp : p ∈ (replayAt ℓ j).spongePaths) {x : KeccakState}
     (hcap : cap8 p.1 = cap8 x) : findPath (replayAt ℓ j) x = some p :=
   find?_eq_of_unique _ hp (by simpa [cap8] using hcap) fun q hq hqx ↦ by
@@ -534,7 +536,7 @@ def chainBytes (s x : ℕ → KeccakState) (c : ℕ) : Bytes :=
 /-- **A chain builds its path.** Off the flags, a chain of inputs `x c` from the zero state, each
 continuing the capacity of the state `s c` before it, each with both halves known, has a path of
 the replay ending at each of its outputs, with the blocks it absorbed, added at its completion. -/
-theorem chain_paths {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags ℓ)
+theorem chain_paths {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
     (s x : ℕ → KeccakState) (n : ℕ) (hs0 : s 0 = Vector.replicate 25 0)
     (hs : ∀ c < n, s (c + 1) = T.perm (x c)) (hcap : ∀ c ≤ n, cap8 (x c) = cap8 (s c))
     (hu : ∀ c ≤ n, x c ∈ uDom ℓ) (hv : ∀ c ≤ n, T.1 (x c) ∈ vDom ℓ) :
