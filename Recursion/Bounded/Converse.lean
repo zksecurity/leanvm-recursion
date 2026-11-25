@@ -122,13 +122,13 @@ theorem stringsWith_of_check {seed : Digest} {ds : List Digest} :
     obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
     obtain ⟨d, hd⟩ := simulateQ_mapM_some (keyedHashCall seed) h y hy
     exact ⟨d, by rwa [keyedHashCall, simulateQ_answers_callH] at hd⟩
-  | .statement s, h => by
+  | .statement s n, h => by
     simp only [CollisionRecord.check, keyedHashCall, simulateQ_bind, simulateQ_answers_callH,
       simulateQ_pure] at h
     obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨d, hd, -⟩ := Option.bind_eq_some_iff.mp h
-    refine ⟨[statementPreimageFrom seed x y s,
+    refine ⟨[statementPreimageFrom seed x y s n,
       keyedInput seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss),
       keyedInput seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)], ?_,
       fun z hz ↦ ?_⟩
@@ -259,8 +259,8 @@ theorem simulateQ_absorbAllCall (sp : Sponge) (xs : List E) :
     simulateQ (answersImpl H F) (absorbAllCall sp xs) = obsAllWith F sp xs :=
   simulateQ_obsAllC H F sp xs
 
-theorem simulateQ_statementDigestCall (seed : Digest) (s : NodeStatement) :
-    simulateQ (answersImpl H F) (statementDigestCall seed s) = statementDigestWith H seed s := by
+theorem simulateQ_statementDigestCall (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    simulateQ (answersImpl H F) (statementDigestCall seed s n) = statementDigestWith H seed s n := by
   simp only [statementDigestCall, keyedHashCall, simulateQ_bind, simulateQ_answers_callH,
     statementDigestWith, statementPreimageWith, keyedHashWith]
   rcases H (keyedInput seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss)) with _ | x <;>
@@ -272,16 +272,26 @@ theorem obsAllWith_append (sp : Sponge) (xs ys : List E) :
   simp only [obsAllWith, List.foldlM_append]
   rfl
 
-/-- **The children's absorption, run**: where it ends under `H` and `F`, the children's claims are
-defined under `H` and their cells absorbed under `F`. -/
+/-- **A child's claims under `seed` with the answers**, the child with its node count: its
+statement's digest with the count, its proof's claim and its statement's deferred claim. -/
+def childClaimWith (seed : Digest) (child : Child × ℕ) : Option ChildClaims := do
+  let digest ← statementDigestWith H seed child.1.statement child.2
+  pure ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
+
+theorem childClaimsWith_eq (seed : Digest) (children : List Child) (counts : List ℕ) :
+    childClaimsWith H seed children counts =
+      (children.zip counts).mapM (childClaimWith (H := H) seed) := rfl
+
+/-- **The children's absorption, run**: where it ends under `H` and `F`, the children's claims,
+each child with its node count, are defined under `H` and their cells absorbed under `F`. -/
 theorem foldl_children_some {seed : Digest}
-    {step : Sponge → Child → OracleComp KeccakCalls Sponge}
+    {step : Sponge → Child × ℕ → OracleComp KeccakCalls Sponge}
     (hstep : ∀ sp c, simulateQ (answersImpl H F) (step sp c) =
-      (statementDigestWith H seed c.statement).bind fun d ↦
-        obsAllWith F sp (Guest.Batch.childCells ⟨d, c.freshClaim, c.statement.deferredClaim⟩)) :
-    ∀ (children : List Child) (sp sp' : Sponge),
+      (statementDigestWith H seed c.1.statement c.2).bind fun d ↦
+        obsAllWith F sp (Guest.Batch.childCells ⟨d, c.1.freshClaim, c.1.statement.deferredClaim⟩)) :
+    ∀ (children : List (Child × ℕ)) (sp sp' : Sponge),
       simulateQ (answersImpl H F) (children.foldlM step sp) = some sp' →
-        ∃ cs, childClaimsWith H seed children = some cs ∧
+        ∃ cs, children.mapM (childClaimWith (H := H) seed) = some cs ∧
           obsAllWith F sp (cs.flatMap Guest.Batch.childCells) = some sp'
   | [], sp, sp', h => by
     simp only [List.foldlM_nil, simulateQ_pure] at h
@@ -291,13 +301,9 @@ theorem foldl_children_some {seed : Digest}
     obtain ⟨sp1, h1, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨d, hd, h1⟩ := Option.bind_eq_some_iff.mp h1
     obtain ⟨cs, hcs, hobs⟩ := foldl_children_some hstep children sp1 sp' h
-    refine ⟨⟨d, c.freshClaim, c.statement.deferredClaim⟩ :: cs, ?_, ?_⟩
-    · show (c :: children).mapM _ = _
-      rw [List.mapM_cons]
-      have hcs' := hcs
-      unfold childClaimsWith at hcs'
-      rw [hcs']
-      simp [hd]
+    refine ⟨⟨d, c.1.freshClaim, c.1.statement.deferredClaim⟩ :: cs, ?_, ?_⟩
+    · rw [List.mapM_cons, hcs]
+      simp [childClaimWith, hd]
     · rw [List.flatMap_cons, obsAllWith_append, h1]
       exact hobs
 
@@ -384,17 +390,19 @@ theorem winsBatchingWith_of_check {f : Permutation} {G : SaltedGuest} {salt : Sa
   obtain ⟨⟨lam, sp3⟩, hsq, hv⟩ := Option.bind_eq_some_iff.mp hv
   simp only [simulateQ_pure] at hv
   obtain ⟨chs, hchs, -⟩ := Option.bind_eq_some_iff.mp hv
-  obtain ⟨cs', hcs', hobs⟩ := foldl_children_some (fun sp c ↦ by
+  obtain ⟨cs', hcs'', hobs⟩ := foldl_children_some (fun sp c ↦ by
     simp only [simulateQ_bind, simulateQ_statementDigestCall, simulateQ_absorbAllCall]
-    rfl) rec.children sp1 sp2 hsp2
+    rfl) (rec.children.zip rec.childCounts) sp1 sp2 hsp2
+  have hcs' : childClaimsWith H seed' rec.children rec.childCounts = some cs' := by
+    rw [childClaimsWith_eq]
+    exact hcs''
   have hcc : cs' = cs := Option.some_injective _
-    ((childClaimsWith_ext hH seed' rec.children hcs').symm.trans hcs)
+    ((childClaimsWith_ext hH seed' rec.children rec.childCounts hcs').symm.trans hcs)
   subst hcc
   have hst : state' = state := Option.some_injective _ ((hF _ _ hstate').symm.trans hstate)
   subst hst
-  have hn : rec.children.length = cs'.length := by
-    unfold childClaimsWith at hcs'
-    exact (length_of_mapM_some hcs').symm
+  have hn : (rec.children.zip rec.childCounts).length = cs'.length :=
+    (length_of_mapM_some hcs'').symm
   have hlam : lambdasFromWith F state' cs' =
       some (lambdaPowers lam cs'.length, sp3) := by
     simp only [lambdasFromWith, cellsBeforeChallenge, obsAllWith_append]
@@ -617,11 +625,11 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
     rw [queriesUnder_bind_full]
     exact List.mem_append_left _ ht)
   have hver : ∀ p ∈ r.proofs.proofs, ∀ t ∈ queriesUnder (fullImpl f) (do
-        let digest ← statementDigestCall seed p.1
+        let digest ← statementDigestCall seed p.1 p.2.1
         let input : SecondDigest.PublicInput₂ :=
           ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
         Rom.verify (keyedAnswerCall G.program seed) callKeccakF1600
-          (SecondDigest.seedOf₂ G.program input) (SecondDigest.programOf₂ G.program input) p.2),
+          (SecondDigest.seedOf₂ G.program input) (SecondDigest.programOf₂ G.program input) p.2.2),
       answersImpl H F t = fullImpl f t := fun p hp t ht ↦ hin t (by
     unfold ProofRecords.check
     rw [queriesUnder_bind_full, queriesUnder_bind_full]
@@ -649,20 +657,20 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
       exact hiv_eq
     · exact hkey x hiv (hlist _ (queriesUnder_mapM_full f _ x hx (hcall x hiv)))
   -- The statement's digest.
-  have hdig' : statementDigestWith H seed p.1 = some digest := by
+  have hdig' : statementDigestWith H seed p.1 p.2.1 = some digest := by
     rw [← simulateQ_statementDigestCall (F := F)]
     rw [simulateQ_congr _ fun t ht ↦ hver p hp t (by
       rw [queriesUnder_bind_full]
       exact List.mem_append_left _ ht), simulateQ_statementDigestCall]
     exact hdig
-  have hdet : simulateQ (detImpl f) (statementDigestCall seed p.1) = digest := by
-    have := simulateQ_fullImpl f (statementDigestCall seed p.1)
+  have hdet : simulateQ (detImpl f) (statementDigestCall seed p.1 p.2.1) = digest := by
+    have := simulateQ_fullImpl f (statementDigestCall seed p.1 p.2.1)
     rw [simulateQ_statementDigestCall, hdig] at this
     exact (Option.some_injective _ this).symm
   set input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
   set V := SecondDigest.seededSecondDigest G.program input
   -- The verifier's run under the full answers is within the check's.
-  have hrun : ∀ t ∈ runInputsOf V answers (stateAnswers f) p.2,
+  have hrun : ∀ t ∈ runInputsOf V answers (stateAnswers f) p.2.2,
       answersImpl answers' F t = answersImpl answers (stateAnswers f) t := by
     have himpl : (fun t ↦ simulateQ (fullImpl f) (keyedImpl G.program seed t)) =
         answersImpl answers (stateAnswers f) := by
@@ -689,7 +697,7 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
       · exact hkey x hiv (hv _ (hcall x hiv))
     · show F s = stateAnswers f s
       exact hv (.inr s) List.mem_cons_self
-  have hagr : AgreeOn V answers answers' (stateAnswers f) F r.proofs.list p.2 := by
+  have hagr : AgreeOn V answers answers' (stateAnswers f) F r.proofs.list p.2.2 := by
     refine ⟨h1, hrun, fun t ht ↦ ?_⟩
     rcases t with x | s
     · rfl
@@ -702,7 +710,7 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
             unfold listedAnswers at this
             split_ifs at this
             exact this
-          · exact hu) (verifierComp V.seed V.program p.2)
+          · exact hu) (verifierComp V.seed V.program p.2.2)
       exact hrun (.inr s) (hp'.subset ht)
   have hseedH : seedWith H G salt = some seed :=
     (hagree (.inl (digestBytes salt ++ ivInput G.program)) (by rw [hq]; exact List.mem_cons_self)).trans

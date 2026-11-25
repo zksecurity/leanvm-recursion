@@ -182,8 +182,8 @@ theorem cost_seedThen {β : Type} (G : SaltedGuest) (salt : Salt) (r : Records)
 theorem hOnly_keyedHashCall (seed : Digest) (x : Bytes) : HOnly (keyedHashCall seed x) :=
   hOnly_queryH _
 
-theorem hOnly_statementDigestCall (seed : Digest) (s : NodeStatement) :
-    HOnly (statementDigestCall seed s) :=
+theorem hOnly_statementDigestCall (seed : Digest) (s : NodeStatement) (n : ℕ) :
+    HOnly (statementDigestCall seed s n) :=
   (hOnly_queryH _).bind fun _ ↦ (hOnly_queryH _).bind fun _ ↦ hOnly_queryH _
 
 theorem duplexP_membershipChallengeCall (seed root : Digest) (h : List KeccakState) :
@@ -202,7 +202,7 @@ theorem duplexP_collisionRecordCheck (seed : Digest) (r : CollisionRecord) (h : 
   cases r with
   | payloads inputs =>
     exact ((hOnly_mapM _ (hOnly_keyedHashCall seed) inputs).duplexP h).mono fun _ _ _ ↦ trivial
-  | statement s =>
+  | statement s n =>
     refine (((hOnly_queryH _).bind fun _ ↦ (hOnly_queryH _).bind fun _ ↦ (hOnly_queryH _).bind
       fun _ ↦ hOnly_pure _).duplexP h).mono fun _ _ _ ↦ trivial
   | daClaim claim =>
@@ -229,10 +229,11 @@ theorem duplexP_absorbAllCall :
     exact (duplexP_absorb hs x _).bind fun _ _ hsp ↦ duplexP_absorbAllCall xs hsp
 
 theorem duplexP_childrenFold (seed : Digest) :
-    ∀ (children : List Child) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
+    ∀ (children : List (Child × ℕ)) {sp : Sponge} {h : List KeccakState}, sp.state ∈ h →
       DuplexP (children.foldlM (fun sponge child ↦ do
-          let digest ← statementDigestCall seed child.statement
-          let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+          let digest ← statementDigestCall seed child.1.statement child.2
+          let claims : ChildClaims :=
+            ⟨digest, child.1.freshClaim, child.1.statement.deferredClaim⟩
           absorbAllCall sponge (Guest.Batch.childCells claims)) sp) h
         fun sp' h' ↦ sp'.state ∈ h'
   | [], _, _, hs => hs
@@ -240,7 +241,8 @@ theorem duplexP_childrenFold (seed : Digest) :
     rw [List.foldlM_cons]
     refine DuplexP.bind (Q := fun sp' h' ↦ sp'.state ∈ h') ?_ fun _ _ hsp ↦
       duplexP_childrenFold seed children hsp
-    exact ((hOnly_statementDigestCall seed child.statement).duplexP h).bind fun _ h' hh ↦ by
+    exact ((hOnly_statementDigestCall seed child.1.statement child.2).duplexP h).bind
+      fun _ h' hh ↦ by
       subst hh
       exact duplexP_absorbAllCall _ hs
 
@@ -258,9 +260,10 @@ theorem duplexP_roundsCall :
 theorem duplexP_batchingRecordCheck (seed : Digest) (r : BatchingRecord) (h : List KeccakState) :
     DuplexP (r.check seed) h fun _ _ ↦ True := by
   unfold BatchingRecord.check
+  dsimp only
   refine (duplexP_query_bind (.inr _) _ h _).mpr ⟨admissibleVm_seedInput _ _ _, fun state ↦ ?_⟩
   refine (duplexP_absorbAllCall _ (sp := ⟨state, []⟩) List.mem_cons_self).bind fun _ _ h1 ↦ ?_
-  refine (duplexP_childrenFold seed r.children h1).bind fun _ _ h2 ↦ ?_
+  refine (duplexP_childrenFold seed (r.children.zip r.childCounts) h1).bind fun _ _ h2 ↦ ?_
   refine (duplexP_squeeze h2).bind fun p _ h3 ↦ ?_
   rcases p with ⟨c, sp⟩
   exact (duplexP_roundsCall _ h3).bind fun _ _ _ ↦ trivial
