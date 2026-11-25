@@ -15,13 +15,13 @@ public import Recursion.ErasureTree.Sizes
 Let the nodes the walk meets below the root (`S level d s n π`) have a level and a remaining depth
 of at most `N`, a decoding within `Dc`, and, decoded with a depth to go, at most `16` children,
 each with the node count the decoding gives it a node the walk meets. A visit with no node left
-costs `6`; a visit that enters a node pays the node's decoding and a step of the walk
-(`walkStepPrice N`): the node's entry, the pairing of its children with their counts, and the
-children's visits besides what they enter. With the potential `Dc + walkStepPrice N` for each node
-left to enter, a visit costs at most `6` and the fall of the potential (**`visitC_cost`**), and the
-walk from a decoded root, of at most `nodes ≤ N` nodes (**`walkFromC_cost`**), at most
-`walkStepPrice N + (Dc + walkStepPrice N)·(nodes − 1) + 11·nodes + 60`: the root itself is not
-decoded in the walk.
+costs `6`; a visit that enters a node pays the node's decoding and a step `H` of the walk, at least
+`20·limbCount N + 1740`: the node's entry, the pairing of its children with their counts, and the
+children's visits besides what they enter. With the potential `Dc + H` for each node left to
+enter, a visit costs at most `6` and the fall of the potential (**`visitC_cost`**), and the walk
+from a decoded root, of at most `nodes ≤ N` nodes (**`walkFromC_cost`**), at most
+`Dc·(nodes − 1) + (H + 11)·nodes + 60`: the root itself is not decoded in the walk, and the
+list of the nodes entered is reversed once.
 -/
 
 namespace Recursion.ErasureTree
@@ -61,9 +61,9 @@ count a node it meets; the level and the remaining depth add to at most `N`. -/
     ∀ d' w, d = d' + 1 → decode s n π = some w → w.witness.children.length ≤ 16 ∧
       ∀ c ∈ w.witness.children.zip w.childCounts, S (l + 1) d' c.1.statement c.2 c.1.proof
 
-/-- The potential of a walk's state: `Dc + walkStepPrice N` for each node left to enter. -/
-@[expose] def walkPotential (N Dc : ℕ) (st : ℕ × List TreeNode) : ℕ :=
-  (Dc + walkStepPrice N) * st.1
+/-- The potential of a walk's state: `Dc + H` for each node left to enter. -/
+@[expose] def walkPotential (H Dc : ℕ) (st : ℕ × List TreeNode) : ℕ :=
+  (Dc + H) * st.1
 
 /-- The pairing of at most `16` children with their counts: at most `471`. -/
 theorem zipC_cost (hP : Includes P visitC.costDeps) (w : SaltedDecoding)
@@ -83,7 +83,7 @@ theorem zipC_cost (hP : Includes P visitC.costDeps) (w : SaltedDecoding)
 its price and `limbCount N + 23`: each visit within `6` and the fall of the potential, from states of
 at most `N` nodes left, makes the fold within `limbCount N + 34` a child and the fall of the
 potential. -/
-theorem foldC_cost (N Dc lvl d' : ℕ) (fv : MachineValue)
+theorem foldC_cost (N H Dc lvl d' : ℕ) (fv : MachineValue)
     (hP : Includes P [(3, Library.listFoldl.costBody)])
     (hfv : ∀ (a : ℕ × List TreeNode) (b : Child × ℕ), RunsApp P fv [encodeValue a, encodeValue b]
       (encodeValue (visit decode lvl d' b.1.statement b.2 b.1.proof a)))
@@ -93,13 +93,13 @@ theorem foldC_cost (N Dc lvl d' : ℕ) (fv : MachineValue)
     ∀ (ps : List (Child × ℕ)), (∀ c ∈ ps, ∀ t : ℕ × List TreeNode, t.1 ≤ N →
       machineCost P visitC.costIdx [decVal, encodeValue lvl, encodeValue d',
           encodeValue c.1.statement, encodeValue c.2, encodeValue c.1.proof, encodeValue t] +
-          walkPotential N Dc (visit decode lvl d' c.1.statement c.2 c.1.proof t) ≤
-        6 + walkPotential N Dc t) →
+          walkPotential H Dc (visit decode lvl d' c.1.statement c.2 c.1.proof t) ≤
+        6 + walkPotential H Dc t) →
       ∀ t₀ : ℕ × List TreeNode, t₀.1 ≤ N →
       machineCost P Library.listFoldl.costIdx [fv, encodeValue t₀, encodeValue ps] +
-          walkPotential N Dc
+          walkPotential H Dc
             (ps.foldl (fun t c ↦ visit decode lvl d' c.1.statement c.2 c.1.proof t) t₀) ≤
-        ps.length * (limbCount N + 40) + 3 + walkPotential N Dc t₀ := by
+        ps.length * (limbCount N + 40) + 3 + walkPotential H Dc t₀ := by
   intro ps
   induction ps with
   | nil =>
@@ -123,14 +123,15 @@ theorem foldC_cost (N Dc lvl d' : ℕ) (fv : MachineValue)
 include hdec in
 /-- **A visit's price, amortized**: a visit of a node the walk meets below the root, from a state
 of at most `N` nodes left, costs at most `6` and the fall of the potential. -/
-theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
+theorem visitC_cost (hP : Includes P visitC.costDeps) (N H Dc : ℕ)
+    (hH : 4 * limbCount N + 16 * (limbCount N + 40) + 1100 ≤ H)
     (S : ℕ → ℕ → NodeStatement → ℕ → Proof → Prop) (hS : WalkNodes decode P decVal N Dc S) :
     ∀ (d level : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) (st : ℕ × List TreeNode),
       S level d s n π → st.1 ≤ N →
       machineCost P visitC.costIdx [decVal, encodeValue level, encodeValue d, encodeValue s,
           encodeValue n, encodeValue π, encodeValue st] +
-          walkPotential N Dc (visit decode level d s n π st) ≤
-        6 + walkPotential N Dc st := by
+          walkPotential H Dc (visit decode level d s n π st) ≤
+        6 + walkPotential H Dc st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -138,9 +139,6 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
   obtain ⟨hld', hDc, hch⟩ := hS level d s n π hSn
   have hd : d ≤ N := by omega
   obtain ⟨k₀, acc⟩ := st
-  have hH : 4 * limbCount N + 16 * (limbCount N + 40) + 1100 ≤ walkStepPrice N := by
-    unfold walkStepPrice
-    omega
   have hlk : limbCount k₀ ≤ limbCount N := limbs_le_of_le hN
   have hld : limbCount d ≤ limbCount N := limbs_le_of_le hd
   rw [visitC.costEq P hP decode decVal hdec]
@@ -149,7 +147,7 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
     simp only [visit, walkPotential, Nat.mul_zero, Nat.add_zero, limbs_zero, Nat.rec_zero]
     omega
   | succ k =>
-    have hpot : walkPotential N Dc (k + 1, acc) = walkPotential N Dc (k, acc) + (Dc + walkStepPrice N) := by
+    have hpot : walkPotential H Dc (k + 1, acc) = walkPotential H Dc (k, acc) + (Dc + H) := by
       unfold walkPotential
       ring
     cases d with
@@ -171,7 +169,7 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
         have hl1 : level + 1 ≤ N := by omega
         have hm1 : max (limbCount (level + 1)) (limbCount level) ≤ limbCount N :=
           max_le (limbs_le_of_le hl1) (limbs_le_of_le (by omega))
-        have hf := foldC_cost decode P decVal N Dc (level + 1) d'
+        have hf := foldC_cost decode P decVal N H Dc (level + 1) d'
           (.closure visitC.lam0.costIdx [encodeValue d', decVal, encodeValue level]) (by includes)
           (fun a b ↦ RunsApp.of_spec (visitC.lam0.costSpec P (by includes) d' decode decVal hdec
             level a b))
@@ -195,8 +193,8 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
               (k, ⟨level, s, n, π, some w⟩ :: acc) := by
           rw [visit]
           simp only [hdw]
-        have hp0 : walkPotential N Dc (k, ⟨level, s, n, π, some w⟩ :: acc) =
-            walkPotential N Dc (k, acc) := rfl
+        have hp0 : walkPotential H Dc (k, ⟨level, s, n, π, some w⟩ :: acc) =
+            walkPotential H Dc (k, acc) := rfl
         rw [hres, hpot]
         rw [hp0] at hf
         unfold visitC.lam0.costIdx at hf
@@ -206,8 +204,9 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N Dc : ℕ)
 include hdec in
 /-- **The walk from a decoded root**: its root's decoding given, of at most `nodes ≤ N` nodes, the
 root decoded with at most `16` children, each with its node count a node the walk meets: at most
-`walkStepPrice N + (Dc + walkStepPrice N)·(nodes − 1) + 11·nodes + 60`. -/
-theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N Dc : ℕ)
+`Dc·(nodes − 1) + (H + 11)·nodes + 60`. -/
+theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N H Dc : ℕ)
+    (hH : 4 * limbCount N + 16 * (limbCount N + 40) + 1100 ≤ H)
     (S : ℕ → ℕ → NodeStatement → ℕ → Proof → Prop) (hS : WalkNodes decode P decVal N Dc S)
     (dec₀ : Option SaltedDecoding) (nodes : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof)
     (hnodes : nodes ≤ N)
@@ -215,11 +214,8 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N Dc : ℕ)
       ∀ c ∈ w.witness.children.zip w.childCounts, S 1 d' c.1.statement c.2 c.1.proof) :
     machineCost P walkFromC.costIdx [decVal, encodeValue dec₀, encodeValue nodes, encodeValue s,
         encodeValue n, encodeValue π] ≤
-      walkStepPrice N + (Dc + walkStepPrice N) * (nodes - 1) + 11 * nodes + 60 := by
+      Dc * (nodes - 1) + (H + 11) * nodes + 60 := by
   rw [walkFromC.costEq P hP decode decVal hdec]
-  have hH : 2 * limbCount N + 16 * (limbCount N + 40) + 600 ≤ walkStepPrice N := by
-    unfold walkStepPrice
-    omega
   have hln : limbCount nodes ≤ limbCount N := limbs_le_of_le hnodes
   cases nodes with
   | zero => simp only [Nat.rec_zero, limbs_zero]; omega
@@ -241,14 +237,17 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N Dc : ℕ)
           List.length_nil]
         omega
     simp only [Nat.add_sub_cancel]
+    have e1 : (Dc + H) * k = Dc * k + H * k := by ring
+    have e2 : (H + 11) * (k + 1) = H * k + H + 11 * k + 11 := by ring
+    rw [e2]
     rcases hw : dec₀ with _ | w
     · have h1 := hrev (k, [⟨0, s, n, π, none⟩]) (by simp)
       dsimp only at h1 ⊢
-      have := Nat.zero_le ((Dc + walkStepPrice N) * k)
+      have := Nat.zero_le (H * k)
       omega
     · obtain ⟨h16, hcS⟩ := hroot k w rfl hw
       have hz := zipC_cost P (by includes) w h16
-      have hf := foldC_cost decode P decVal N Dc 1 k
+      have hf := foldC_cost decode P decVal N H Dc 1 k
         (.closure walkFromC.lam0.costIdx [encodeValue k, decVal]) (by includes)
         (fun a b ↦ RunsApp.of_spec (walkFromC.lam0.costSpec P (by includes) k decode decVal hdec
           a b))
@@ -258,7 +257,7 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N Dc : ℕ)
           rw [walkFromC.lam0.costEq P (by includes) k decode decVal hdec]
           omega)
         (w.witness.children.zip w.childCounts)
-        (fun c hc t ht ↦ visitC_cost decode P decVal hdec (by includes) N Dc S hS k 1 c.1.statement
+        (fun c hc t ht ↦ visitC_cost decode P decVal hdec (by includes) N H Dc hH S hS k 1 c.1.statement
           c.2 c.1.proof t (hcS c hc) ht)
         (k, [⟨0, s, n, π, some w⟩]) (by dsimp only; omega)
       have hzl : (w.witness.children.zip w.childCounts).length ≤ 16 := by

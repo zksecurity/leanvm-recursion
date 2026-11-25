@@ -211,11 +211,11 @@ def childDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
 
 /-- **The salted tree extractor's budget** for a walk of at most `nodes` nodes, on an output of size
 `size`: the index of the listed pairs once; the walk: the root's decoding, for each of at most
-`nodes − 1` other nodes entered its decoding, a step for each node entered; and `108` for the entry
-and the walk's own steps. -/
+`nodes − 1` other nodes entered its decoding, a step for each node entered; and `140` for the entry,
+the setup's and the walk's own steps. -/
 def saltedTreeBudget (X : NodeExtractor) (B C nodes size : ℕ) : ℕ :=
   listIndexPrice size (indexLevels size) + rootDecodingPrice X B size +
-    childDecodingPrice G X B C size * (nodes - 1) + walkStepPrice nodes * nodes + 108
+    childDecodingPrice G X B C size * (nodes - 1) + walkStepPrice nodes * nodes + 140
 
 end
 end Recursion.Salted

@@ -1,7 +1,7 @@
 /-
   Recursion.Salted.Reduction
 
-  Lists of a tree's distinct nodes, and runs within a budget.
+  Runs within a budget.
 -/
 
 module
@@ -13,9 +13,8 @@ public import Recursion.Tree
 public import LeanVM.Cost.EvaluationsExtractor
 
 /-!
-# Distinct nodes and runs within a budget
+# Runs within a budget
 
-* `length_eq_of_distinctNodes`: two lists of a tree's distinct nodes have one length.
 * `runsBody_of_outputWithinBudget`, `outputWithinBudget_of_runsBody`: a program's output within a
   budget is a run of its function `0` at a price within the budget.
 -/
@@ -30,13 +29,6 @@ open scoped ENNReal
 
 /- The enumeration of `Digest` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
-
-/-! ## Distinct nodes -/
-
-/-- **Two lists of a tree's distinct nodes have one length.** -/
-theorem length_eq_of_distinctNodes {tree l l' : List TreeNode} (h : DistinctNodes tree l)
-    (h' : DistinctNodes tree l') : l.length = l'.length :=
-  ((List.perm_ext_iff_of_nodup h.1 h'.1).mpr fun n ↦ (h.2 n).trans (h'.2 n).symm).length_eq
 
 /-! ## Runs within a budget -/
 
