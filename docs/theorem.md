@@ -63,7 +63,7 @@ An oracle program is a program of leanVM's cost machine, the machine on which le
 - **The input** is the salt and its seed, computed with `f`. The run does not pay for the seed; in a game, the check counts its evaluations.
 - **In a game**, a program's output counts only if the run's steps and `c` steps for each evaluation of checking the output are together at most `time` (`checkedOutputFor`, `RecursionStatement/Salted/Comparison.lean`). So on every run whose output counts, the program's calls and the evaluations of checking its output are together at most `time / c`.
 
-The same programs, with the same two resources `time` and `bits` and the same `c`, run against Keccak-f and against a random permutation.
+The same programs, with the same two resources `time` and `bits` and the same `c`, run against Keccak-f and against a random permutation. Programs are deterministic: by averaging over coins, this covers randomized adversaries whose random tape fits in the bit bound, and PRG-seeded randomness unconditionally.
 
 ## The two range hypotheses
 

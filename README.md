@@ -30,7 +30,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
 
 In words: a program that is fixed before the salt is drawn cannot, except with small probability, output a root proof that verifies, together with the list of hash inputs its proofs rely on, such that the extractor fails to find a valid signature for every claim of the root.
 
-- **The adversary** `A` is any program of at most $2^{100}$ bits. It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards.
+- **The adversary** `A` is any deterministic program of at most $2^{100}$ bits (covering randomized adversaries up to the bit bound by averaging, and PRG-seeded randomness unconditionally). It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards.
 - **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 32 on. A program is proved to compute Keccak-f on the same machine within 13,196 steps (`keccakFProgram_price`), so `c` should not be chosen above that. The figures below use `c = 2 ^ 12`.
 - **Its output** is a root statement, a root proof, a list of hash inputs and a data-availability root. `size` bounds the output's size.
 - **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each. `proofs` bounds the number of proofs in that tree.

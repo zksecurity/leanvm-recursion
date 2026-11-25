@@ -73,6 +73,7 @@ The guarantee is over the draw of the salt and cannot be checked for one salt, a
 A call costs $c$ steps: $c$ is the cost of one evaluation, and a program of $t$ steps affords at most $t/c$ of them.
 $|P|$ is the length of $P$'s binary encoding.
 The same programs, at the same $c$, run against $f$ and against a random permutation.
+Programs are deterministic; by averaging, this covers randomized adversaries up to the bit bound (and PRG-seeded randomness unconditionally).
 Nothing is assumed about what computing $f$ costs on the machine: a program that computes it pays the machine's price, which one program is proved to do within $13{,}196$ steps.
 Read as a statement about all computations, the result at a price $c$ assumes that $f$ is not computed in fewer than $c$ steps, so $c$ should not exceed $13{,}196$; the figures use $c=2^{12}$.
 

@@ -167,10 +167,12 @@ same lanes, within `backwardTopPrice` (`RecursionStatement/ErasureCost.lean`), a
 ladder's folds and rate exponents, the roots' heights and widths and the residual's length.
 `erasureBackwardFigures` evaluates it at the largest shape. Their axioms are Lean's three.
 
-**Where the hash enters**, for leanVM's verifier with one public digest. These are not end
-statements and have their axioms checked here: every commitment's root is absorbed before the
-challenges that follow it (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`),
-and the events and the batching's bad challenge read the answers only where the runs evaluate them
+**Where the hash enters**, for leanVM's verifier with one public digest and for the salted verifier
+with a second public digest. These are not end statements and have their axioms checked here: every
+commitment's root is absorbed before the challenges that follow it
+(`verifier_root_absorbed_before_challenge`, `saltedVerifier_root_absorbed_before_challenge`,
+`secondDigestVerifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events
+and the batching's bad challenge read the answers only where the runs evaluate them
 (`Recursion/HashReads.lean`).
 
 `segmentKeysBound`, `segmentDoomReadsKeys` and `segmentDoomAfterProduct` are about leanVM's doom
@@ -266,6 +268,10 @@ example : LeanVmDoomDecides := leanVmDoomDecides
 
 example : RootAbsorbedBeforeChallenge :=
   fun prog input π _ _ hij _ _ _ _ hi hj ↦ verifier_root_absorbed_before_challenge prog input π hij hi hj
+
+example : RootAbsorbedBeforeChallenge₂ :=
+  fun prog seed input π _ _ hij _ _ _ _ hi hj ↦
+    saltedVerifier_root_absorbed_before_challenge prog seed input π hij hi hj
 
 /-- The salted statements, checked against the statement library. -/
 example : Salted.SaltedTreeRecordsWin := Salted.saltedTreeRecordsWin
@@ -1140,6 +1146,46 @@ end Recursion
 /-- info: 'Recursion.leanVmVerifier_eq_verifierTrace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.leanVmVerifier_eq_verifierTrace
+
+/-- info: 'Recursion.saltedVerifier_root_absorbed_before_challenge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedVerifier_root_absorbed_before_challenge
+
+/--
+info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Recursion.secondDigestVerifier_root_absorbed_before_challenge
+
+/-- info: 'Recursion.root_absorbed_before_challenge_withHash' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.root_absorbed_before_challenge_withHash
+
+/-- info: 'Recursion.challenge_eq_challengeAfter_withHash' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.challenge_eq_challengeAfter_withHash
+
+/-- info: 'Recursion.powWork_eq_challengeAfter_withHash' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.powWork_eq_challengeAfter_withHash
+
+/-- info: 'Recursion.saltedVerifier_eq_saltedVerifierTrace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedVerifier_eq_saltedVerifierTrace
+
+/-- info: 'Recursion.accepted_saltedVerifier_iff_saltedVerifierTrace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.accepted_saltedVerifier_iff_saltedVerifierTrace
+
+/-- info: 'Recursion.romVerify_secondDigest_eq_trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.romVerify_secondDigest_eq_trace
+
+/-- info: 'Recursion.accepted_secondDigest_iff_trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.accepted_secondDigest_iff_trace
 
 /-- info: 'Recursion.simulateQ_congr' depends on axioms: [propext] -/
 #guard_msgs in

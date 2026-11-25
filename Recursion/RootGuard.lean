@@ -27,7 +27,17 @@ starts with. `challengeAfter sp ops` is the challenge the sponge `sp` gives afte
 * `root_absorbed_before_challenge`: for every commitment at step `i` and every challenge at step
   `j > i`, the root's two halves are absorbed, one after the other, in the challenge's input, and
   the challenge is the sponge's output on that input. `verifier_root_absorbed_before_challenge`
-  states it for leanVM's verifier on a statement and a proof, from its seeded sponge.
+  states it for leanVM's 1-public-digest verifier on a statement and a proof, from its seeded
+  sponge.
+* `runTraceWithHash_fst`, `root_absorbed_before_challenge_withHash`: the same for the
+  hash-parameterized run `runTraceWithHash` matching `Compile.runWithHash` in `Option` over
+  arbitrary hash answers `H` and permutation `f`. `romVerify_secondDigest_eq_trace` and
+  `secondDigestVerifier_root_absorbed_before_challenge` instantiate it for the verifier with a
+  second public digest (`SecondDigest.programOf₂`, `SecondDigest.seedOf₂`, `Rom.verify`) under any
+  hash answers answering the program's IV input; `saltedVerifier_eq_saltedVerifierTrace`,
+  `accepted_saltedVerifier_iff_saltedVerifierTrace`, and
+  `saltedVerifier_root_absorbed_before_challenge` specialize it to the salted verifier under
+  `Salted.keyedAnswers`.
 
 **The proof of work and the openings.** A proof of work absorbs its nonce (tagged `dsPowNonce`)
 and squeezes the value it checks (`powWork_eq_challengeAfter`); both are in the input of every
@@ -201,6 +211,136 @@ theorem root_absorbed_before_challenge {α : Type} (P : VerifierProgram α)
     stepHolds_getElem f (stepsHold_runTrace f P s _ rfl) hi
   exact ⟨challenge_eq_challengeAfter f P s hj, hroot, ops_infix_challengeInput hij hi⟩
 
+/-! ## The hash-parameterized traced run -/
+
+private theorem absorb_option (sp : Sponge) (x : E) (tag : ℕ) :
+    Compile.absorb (m := Option) (fun st ↦ some (f st)) sp x tag =
+      some (Id.run (Compile.absorb f sp x tag)) := by
+  unfold Compile.absorb
+  split <;> rfl
+
+private theorem squeeze_option (sp : Sponge) :
+    Compile.squeeze (m := Option) (fun st ↦ some (f st)) sp =
+      some (Id.run (Compile.squeeze f sp)) := rfl
+
+/-- **The hash-parameterized traced run's outcome is `runWithHash` in `Option`.** -/
+theorem runTraceWithHash_fst (H : Bytes → Option Digest) {α : Type} :
+    ∀ (P : VerifierProgram α) (s : VerifierProgramState),
+      (runTraceWithHash f H P s).1 = runWithHash (m := Option) H (fun st ↦ some (f st)) P s
+  | .ret a, s => rfl
+  | .fail, s => rfl
+  | .read k, s => by
+    unfold runTraceWithHash runWithHash
+    rcases hs : s.stream with _ | ⟨x, xs⟩
+    · rfl
+    · simp only [bind, absorb_option f, Option.bind_some]
+      exact runTraceWithHash_fst H _ _
+  | .sample k, s => by
+    unfold runTraceWithHash runWithHash
+    simp only [bind, squeeze_option f, Option.bind_some]
+    exact runTraceWithHash_fst H _ _
+  | .grind bits k, s => by
+    unfold runTraceWithHash runWithHash
+    rcases hs : s.stream with _ | ⟨n, xs⟩
+    · rfl
+    · simp only [bind, absorb_option f, squeeze_option f, Option.bind_some]
+      split
+      · exact runTraceWithHash_fst H _ _
+      · rfl
+  | .commit height width k, s => by
+    unfold runTraceWithHash runWithHash
+    rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+    · rfl
+    · rfl
+    · simp only [bind, absorb_option f, Option.bind_some]
+      rcases hd : digestFromHalves (x0, x1) with _ | root
+      · rfl
+      · exact runTraceWithHash_fst H _ _
+  | .query i ps k, s => by
+    unfold runTraceWithHash runWithHash
+    rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
+      rcases ho : s.openings with _ | ⟨phase, rest⟩
+    · rfl
+    · rfl
+    · rfl
+    · simp only [bind]
+      rcases hp : openPhaseWithHash (m := Option) H root height width ps phase with
+        _ | (_ | rows)
+      · rfl
+      · rfl
+      · exact runTraceWithHash_fst H _ _
+
+theorem stepsHold_runTraceWithHash (H : Bytes → Option Digest) {α : Type} :
+    ∀ (P : VerifierProgram α) (s : VerifierProgramState) (sp : Sponge), sp = s.sponge →
+      StepsHold f sp (runTraceWithHash f H P s).2
+  | .ret a, s, _, _ => trivial
+  | .fail, s, _, _ => trivial
+  | .read k, s, _, rfl => by
+    unfold runTraceWithHash
+    split
+    · trivial
+    · exact ⟨trivial, stepsHold_runTraceWithHash H _ _ _ rfl⟩
+  | .sample k, s, _, rfl => ⟨rfl, stepsHold_runTraceWithHash H _ _ _ rfl⟩
+  | .grind bits k, s, _, rfl => by
+    unfold runTraceWithHash
+    split
+    · trivial
+    · dsimp only
+      split
+      · exact ⟨rfl, stepsHold_runTraceWithHash H _ _ _ rfl⟩
+      · exact ⟨rfl, trivial⟩
+  | .commit height width k, s, _, rfl => by
+    unfold runTraceWithHash
+    split
+    · dsimp only
+      split
+      · rename_i root h
+        exact ⟨h, stepsHold_runTraceWithHash H _ _ _ rfl⟩
+      · trivial
+    · trivial
+  | .query i ps k, s, _, rfl => by
+    unfold runTraceWithHash
+    split
+    · dsimp only
+      split
+      · exact ⟨trivial, stepsHold_runTraceWithHash H _ _ _ rfl⟩
+      · exact ⟨trivial, trivial⟩
+      · exact ⟨trivial, trivial⟩
+    · trivial
+
+/-- **A challenge is the sponge's output on its input**, in the hash-parameterized traced run. -/
+theorem challenge_eq_challengeAfter_withHash (H : Bytes → Option Digest) {α : Type}
+    (P : VerifierProgram α) (s : VerifierProgramState) {j : ℕ} {c : E}
+    (h : (runTraceWithHash f H P s).2[j]? = some (.sample c)) :
+    c = challengeAfter f s.sponge (challengeInput (runTraceWithHash f H P s).2 j) :=
+  stepHolds_getElem f (stepsHold_runTraceWithHash f H P s _ rfl) h
+
+/-- **A proof of work's value is the sponge's output on its input and its nonce**, in the
+hash-parameterized traced run. -/
+theorem powWork_eq_challengeAfter_withHash (H : Bytes → Option Digest) {α : Type}
+    (P : VerifierProgram α) (s : VerifierProgramState) {j : ℕ} {nonce work : E}
+    (h : (runTraceWithHash f H P s).2[j]? = some (.grind nonce work)) :
+    work = challengeAfter f s.sponge
+      (challengeInput (runTraceWithHash f H P s).2 j ++ [.absorb nonce dsPowNonce]) := by
+  rw [challengeAfter, spongeAfter_append]
+  exact stepHolds_getElem f (stepsHold_runTraceWithHash f H P s _ rfl) h
+
+/-- **Every commitment's root is absorbed before the challenges that follow it**, in the
+hash-parameterized traced run: for a commitment at step `i` and a challenge at a later step `j`,
+the challenge is the sponge's output on its input, and the root's two halves are absorbed in that
+input, one after the other. -/
+theorem root_absorbed_before_challenge_withHash (H : Bytes → Option Digest) {α : Type}
+    (P : VerifierProgram α) (s : VerifierProgramState) {i j : ℕ} (hij : i < j) {x0 x1 : E}
+    {root : Digest} {c : E} (hi : (runTraceWithHash f H P s).2[i]? = some (.commit x0 x1 root))
+    (hj : (runTraceWithHash f H P s).2[j]? = some (.sample c)) :
+    c = challengeAfter f s.sponge (challengeInput (runTraceWithHash f H P s).2 j) ∧
+      digestFromHalves (x0, x1) = some root ∧
+      [.absorb x0 dsObserve, .absorb x1 dsObserve] <:+:
+        challengeInput (runTraceWithHash f H P s).2 j := by
+  have hroot : StepHolds f _ (.commit x0 x1 root) :=
+    stepHolds_getElem f (stepsHold_runTraceWithHash f H P s _ rfl) hi
+  exact ⟨challenge_eq_challengeAfter_withHash f H P s hj, hroot, ops_infix_challengeInput hij hi⟩
+
 end Trace
 
 /-! ## leanVM's verifier on a statement and a proof -/
@@ -231,6 +371,116 @@ theorem verifier_root_absorbed_before_challenge (π : Proof) {i j : ℕ} (hij : 
         challengeInput (verifierTrace prog input π).2 j :=
   root_absorbed_before_challenge keccakF1600 (programOf prog input)
     ⟨verifierSponge prog input, π.stream, π.openings, []⟩ hij hi hj
+
+/-! ## The salted verifier with a second public digest -/
+
+/-- The traced run with hash answers `H` and IV `iv` is the verifier with a second public digest
+(`Rom.verify` at `SecondDigest.seedOf₂` and `SecondDigest.programOf₂` over Keccak-f[1600]):
+whenever `H` answers the program's IV input with `iv`, its verdict matches the trace's outcome. -/
+theorem romVerify_secondDigest_eq_trace (H : Bytes → Option Digest) (prog : LeanIsaProgram)
+    {iv : Digest} (hiv : H (ivInput prog) = some iv) (input : SecondDigest.PublicInput₂)
+    (π : Proof) :
+    Rom.verify H keccakPermAnswers (SecondDigest.seedOf₂ prog input)
+        (SecondDigest.programOf₂ prog input) π =
+      (secondDigestVerifierTrace H prog iv input π).1.map fun
+        | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
+        | _ => false := by
+  have hseed : (SecondDigest.seedOf₂ prog input).run H keccakPermAnswers =
+      some (saltedVerifierSponge iv input).state := by
+    simp only [SecondDigest.seedOf₂, SecondDigest.leanVmSeed₂, Rom.Seed.run, Rom.Seed.hsRun,
+      bind, pure, List.nil_append]
+    rw [show versionTag ++ (bytecodeWords prog).flatMap K.toBytes = ivInput prog from rfl, hiv]
+    rfl
+  rw [secondDigestVerifierTrace, runTraceWithHash_fst]
+  simp only [Rom.verify, hseed, bind, Option.bind_some, runProofWithHash]
+  change (runWithHash (m := Option) H (fun st ↦ some (keccakF1600 st))
+      (SecondDigest.programOf₂ prog input)
+      ⟨saltedVerifierSponge iv input, π.stream, π.openings, []⟩).bind _ = _
+  cases runWithHash (m := Option) H (fun st ↦ some (keccakF1600 st))
+      (SecondDigest.programOf₂ prog input)
+      ⟨saltedVerifierSponge iv input, π.stream, π.openings, []⟩ with
+  | none => rfl
+  | some r => cases r with
+    | none => rfl
+    | some p => cases p with
+      | mk b s => cases b <;> rfl
+
+/-- **Acceptance of the verifier with a second public digest via its trace**: whenever `H` answers
+the program's IV input with `iv`, `Accepted (SecondDigest.seededSecondDigest prog input) H
+keccakPermAnswers π` holds iff the traced run finishes with `true` and consumes the proof's stream
+and openings. -/
+theorem accepted_secondDigest_iff_trace (H : Bytes → Option Digest) (prog : LeanIsaProgram)
+    {iv : Digest} (hiv : H (ivInput prog) = some iv) (input : SecondDigest.PublicInput₂)
+    (π : Proof) :
+    Accepted (SecondDigest.seededSecondDigest prog input) H keccakPermAnswers π ↔
+      ∃ s, (secondDigestVerifierTrace H prog iv input π).1 = some (some (true, s)) ∧
+        s.stream.isEmpty = true ∧ s.openings.isEmpty = true := by
+  rw [Accepted]
+  change Rom.verify H keccakPermAnswers (SecondDigest.seedOf₂ prog input)
+      (SecondDigest.programOf₂ prog input) π = some true ↔ _
+  rw [romVerify_secondDigest_eq_trace H prog hiv input π]
+  cases (secondDigestVerifierTrace H prog iv input π).1 with
+  | none => simp
+  | some r => cases r with
+    | none => simp
+    | some p => cases p with
+      | mk b s => cases b <;> simp
+
+/-- **Every commitment's root is absorbed before the challenges that follow it**, in the verifier
+with a second public digest under arbitrary hash answers `H` and IV `iv`. -/
+theorem secondDigestVerifier_root_absorbed_before_challenge (H : Bytes → Option Digest)
+    (prog : LeanIsaProgram) (iv : Digest) (input : SecondDigest.PublicInput₂) (π : Proof)
+    {i j : ℕ} (hij : i < j) {x0 x1 : E} {root : Digest} {c : E}
+    (hi : (secondDigestVerifierTrace H prog iv input π).2[i]? = some (.commit x0 x1 root))
+    (hj : (secondDigestVerifierTrace H prog iv input π).2[j]? = some (.sample c)) :
+    c = challengeAfter keccakF1600 (saltedVerifierSponge iv input)
+        (challengeInput (secondDigestVerifierTrace H prog iv input π).2 j) ∧
+      digestFromHalves (x0, x1) = some root ∧
+      [.absorb x0 dsObserve, .absorb x1 dsObserve] <:+:
+        challengeInput (secondDigestVerifierTrace H prog iv input π).2 j :=
+  root_absorbed_before_challenge_withHash keccakF1600 H (SecondDigest.programOf₂ prog input)
+    ⟨saltedVerifierSponge iv input, π.stream, π.openings, []⟩ hij hi hj
+
+/-- **The salted traced run is the salted verifier with a second public digest**: `Rom.verify` at
+`Salted.keyedAnswers prog seed` and `keccakPermAnswers` matches `saltedVerifierTrace`. -/
+theorem saltedVerifier_eq_saltedVerifierTrace (prog : LeanIsaProgram) (seed : Digest)
+    (input : SecondDigest.PublicInput₂) (π : Proof) :
+    Rom.verify (Salted.keyedAnswers prog seed) keccakPermAnswers
+        (SecondDigest.seedOf₂ prog input) (SecondDigest.programOf₂ prog input) π =
+      (saltedVerifierTrace prog seed input π).1.map fun
+        | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
+        | _ => false :=
+  romVerify_secondDigest_eq_trace (Salted.keyedAnswers prog seed) prog
+    (by simp [Salted.keyedAnswers]) input π
+
+/-- **Acceptance of the salted verifier with a second public digest via its trace**:
+`Accepted (SecondDigest.seededSecondDigest prog input) (Salted.keyedAnswers prog seed)
+keccakPermAnswers π` holds iff `saltedVerifierTrace` finishes with `true` and consumes the proof's
+stream and openings. -/
+theorem accepted_saltedVerifier_iff_saltedVerifierTrace (prog : LeanIsaProgram) (seed : Digest)
+    (input : SecondDigest.PublicInput₂) (π : Proof) :
+    Accepted (SecondDigest.seededSecondDigest prog input) (Salted.keyedAnswers prog seed)
+        keccakPermAnswers π ↔
+      ∃ s, (saltedVerifierTrace prog seed input π).1 = some (some (true, s)) ∧
+        s.stream.isEmpty = true ∧ s.openings.isEmpty = true :=
+  accepted_secondDigest_iff_trace (Salted.keyedAnswers prog seed) prog
+    (by simp [Salted.keyedAnswers]) input π
+
+/-- **Every commitment's root is absorbed before the challenges that follow it**, in the salted
+verifier with a second public digest (`SecondDigest.programOf₂`, `Salted.keyedAnswers`,
+Keccak-f[1600]) on a statement, a seed and a proof. -/
+theorem saltedVerifier_root_absorbed_before_challenge (prog : LeanIsaProgram) (seed : Digest)
+    (input : SecondDigest.PublicInput₂) (π : Proof) {i j : ℕ} (hij : i < j) {x0 x1 : E}
+    {root : Digest} {c : E}
+    (hi : (saltedVerifierTrace prog seed input π).2[i]? = some (.commit x0 x1 root))
+    (hj : (saltedVerifierTrace prog seed input π).2[j]? = some (.sample c)) :
+    c = challengeAfter keccakF1600 (saltedVerifierSponge seed input)
+        (challengeInput (saltedVerifierTrace prog seed input π).2 j) ∧
+      digestFromHalves (x0, x1) = some root ∧
+      [.absorb x0 dsObserve, .absorb x1 dsObserve] <:+:
+        challengeInput (saltedVerifierTrace prog seed input π).2 j :=
+  secondDigestVerifier_root_absorbed_before_challenge (Salted.keyedAnswers prog seed) prog seed
+    input π hij hi hj
 
 end
 end Recursion
