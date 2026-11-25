@@ -29,7 +29,7 @@
 | `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor for one proof, its statement about one proof, the erasure decoder, and the prices of the extractor's parts, among them a lookup in an index of one level (`lookupPrice`) and the index built in one go (`buildIndexPrice`). |
 | `RecursionStatement/Events.lean`, `BadChallenges.lean` | The events of one proof, and bad challenges. |
 | `RecursionStatement/Aggregation.lean` | The batching and membership errors. |
-| `RecursionStatement/Doom.lean`, `Doom/`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `RootGuard.lean` | Evidence for leanVM's verifier with one public input: doom with Keccak's two segments as parameters, the split permutation, and roots absorbed before challenges. |
+| `RecursionStatement/Doom.lean`, `Doom/`, `SecondDigest/Doom.lean`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `SplitSalted.lean`, `SplitSaltedGuest.lean`, `RootGuard.lean` | Evidence for leanVM's verifier with one public input and for the salted verifier with two: doom with Keccak's two segments as parameters, the split permutation, and roots absorbed before challenges. |
 
 On the fork branch:
 
@@ -57,6 +57,6 @@ On the fork branch:
 | `Recursion/Extractor/`, `Recursion/Density/`, `Recursion/SecondDigest/` | The extractor's statement about one proof, its step cap, and the shares of bad challenges for the verifier with a second public input. |
 | `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled backward pass with its prices. |
 | `Recursion/ErasureCost/Build.lean`, `BuildCost.lean` | The index built in one go: a merge sort of the listed pairs into one sorted array, its answers (`buildIndex_getD`, `preimageIn_buildIndex`), its shape (`oneLevel_buildIndex`) and its price. |
-| `Recursion/Doom/`, `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public input. |
+| `Recursion/Doom/`, `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public input and for the salted verifier with two. |
 
 `notes/` holds research and design notes written by LLM agents during the work; they are not maintained with the code.
