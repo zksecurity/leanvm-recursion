@@ -17,16 +17,18 @@ reduction's time `reductionTime` divided by `c`, the most calls and evaluations 
 on every run of the ideal adversary that runs the reduction (`average_le_idealAdvantage`).
 
 **`event_le_exact`**: for a correct guest, at a call price `c ≥ 1`, under the hypotheses on Keccak
-for the four games, for an adversary of at most `2^100` bits and a work of at most `2^117`, the
+for the four games, for an adversary of at most `2^63` bits and a work of at most `2^117`, the
 event of the end statement has probability at most
 `4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + E) work`, with `E` the
-bits the reduction adds at the preparation's program and the aggregation extractor. On the event one of the four games is won by
-the checked output of the reduction at that game's part of the records (`event_wins`); each game is
-won with probability at most the advantage against Keccak-f[1600] at the reduction's time and bits,
-so at most twice the average advantage (the hypothesis), so at most twice the ideal advantage of
-its local game (`average_le_idealAdvantage`); the four ideal bounds (`idealAdvantage_collision_le`,
-`idealAdvantage_challenge_le`) sum to the bound, the reductions' extra bits (at most `440`) absorbed
-by the gap between the errors of batching and membership and `2^-177` (`bounds_sum_le`).
+bits the reduction adds at the preparation's program and the aggregation extractor, at most `2^47`.
+On the event one of the four games is won by the checked output of the reduction at that game's
+part of the records (`event_wins`); each game is won with probability at most the advantage against
+Keccak-f[1600] at the reduction's time and bits, at most `2^64`, so at most twice the average
+advantage and `2^-200` (the hypothesis), so at most twice the ideal advantage of its local game and
+`2^-200` (`average_le_idealAdvantage`); the four ideal bounds (`idealAdvantage_collision_le`,
+`idealAdvantage_challenge_le`) sum to the bound, the reductions' extra bits (at most `440`) and the
+four `2^-200` absorbed by the gap between the errors of batching and membership and `2^-177`, at a
+work of at least one (`bounds_sum_le`).
 
 **The rounding** (`exact_le_line`): at `32 ≤ c`, `1 ≤ proofs`, at most `2^21` evaluations of the
 seed and within the range hypothesis, the exact bound is at most
@@ -84,38 +86,44 @@ theorem storedData_add (S δ : ℕ) (e : ℝ≥0∞) :
     storedData (S + δ) e = storedData S e + 25 * δ * e * 2⁻¹ ^ 256 := by
   unfold storedData; push_cast; ring
 
-theorem gap_le : 4 * (16417 * (2 : ℝ≥0∞)⁻¹ ^ 192) + 8 * 25 * 440 * 2⁻¹ ^ 256 ≤
+/-- **The gap below `4 · 2^-177`**: it holds the errors of batching and membership, the stored data
+of `440` bits and the four slacks `2^-200` of the hypotheses. -/
+theorem gap_le : 4 * (16417 * (2 : ℝ≥0∞)⁻¹ ^ 192) + 8 * 25 * 440 * 2⁻¹ ^ 256 + 4 * 2⁻¹ ^ 200 ≤
     4 * 2⁻¹ ^ 177 := by
-  rw [two_inv_pow_eq_mul 192 64, two_inv_pow_eq_mul 177 79]
-  have h : (4 * (16417 * 2 ^ 64) + 8 * 25 * 440 : ℝ≥0∞) ≤ 4 * 2 ^ 79 := by
-    have : (4 * (16417 * 2 ^ 64) + 8 * 25 * 440 : ℕ) ≤ 4 * 2 ^ 79 := by norm_num
+  rw [two_inv_pow_eq_mul 192 64, two_inv_pow_eq_mul 200 56, two_inv_pow_eq_mul 177 79]
+  have h : (4 * (16417 * 2 ^ 64) + 8 * 25 * 440 + 4 * 2 ^ 56 : ℝ≥0∞) ≤ 4 * 2 ^ 79 := by
+    have : (4 * (16417 * 2 ^ 64) + 8 * 25 * 440 + 4 * 2 ^ 56 : ℕ) ≤ 4 * 2 ^ 79 := by norm_num
     exact_mod_cast this
-  calc 4 * (16417 * (2 ^ 64 * (2 : ℝ≥0∞)⁻¹ ^ 256)) + 8 * 25 * 440 * 2⁻¹ ^ 256
-      = (4 * (16417 * 2 ^ 64) + 8 * 25 * 440) * 2⁻¹ ^ 256 := by ring
+  calc 4 * (16417 * (2 ^ 64 * (2 : ℝ≥0∞)⁻¹ ^ 256)) + 8 * 25 * 440 * 2⁻¹ ^ 256 +
+        4 * (2 ^ 56 * 2⁻¹ ^ 256)
+      = (4 * (16417 * 2 ^ 64) + 8 * 25 * 440 + 4 * 2 ^ 56) * 2⁻¹ ^ 256 := by ring
     _ ≤ 4 * 2 ^ 79 * 2⁻¹ ^ 256 := by gcongr
     _ = 4 * (2 ^ 79 * 2⁻¹ ^ 256) := by ring
 
-/-- **The four bounds sum to the exact bound**, at evaluations and bits at most its own, the extra
-`440` bits absorbed by the errors' gap. -/
-theorem bounds_sum_le {eP e : ℝ≥0∞} {bitsP S : ℕ} {dP dB dM : ℝ≥0∞} (he : eP ≤ e)
+/-- **The four bounds sum to the exact bound**, at evaluations and bits at most its own and at
+least one evaluation, the extra `440` bits and the four slacks `2^-200` of the hypotheses absorbed
+by the errors' gap. -/
+theorem bounds_sum_le {eP e : ℝ≥0∞} {bitsP S : ℕ} {dP dB dM : ℝ≥0∞} (he1 : 1 ≤ e) (he : eP ≤ e)
     (hbits : bitsP ≤ S + 440) (hdP : dP ≤ 2⁻¹ ^ 128) (hdBM : dB + dM ≤ 16417 * 2⁻¹ ^ 192) :
-    2 * (2 * birthday eP + storedData bitsP eP) +
-        2 * (2 * (eP * dP + 7 * birthday eP) + storedData bitsP eP) +
-        2 * (2 * (eP * dB + 7 * birthday eP) + storedData bitsP eP) +
-        2 * (2 * (eP * dM + 7 * birthday eP) + storedData bitsP eP) ≤
+    (2 * (2 * birthday eP + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dP + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dB + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dM + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200) ≤
       4 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday e + 8 * storedData S e := by
   have hb := birthday_mono he
   have hs := storedData_mono hbits he
   rw [storedData_add] at hs
   simp only [Nat.cast_ofNat] at hs
-  calc 2 * (2 * birthday eP + storedData bitsP eP) +
-        2 * (2 * (eP * dP + 7 * birthday eP) + storedData bitsP eP) +
-        2 * (2 * (eP * dB + 7 * birthday eP) + storedData bitsP eP) +
-        2 * (2 * (eP * dM + 7 * birthday eP) + storedData bitsP eP)
-      = 4 * eP * dP + 4 * eP * (dB + dM) + 88 * birthday eP + 8 * storedData bitsP eP := by ring
+  calc (2 * (2 * birthday eP + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dP + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dB + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200) +
+        (2 * (2 * (eP * dM + 7 * birthday eP) + storedData bitsP eP) + 2⁻¹ ^ 200)
+      = 4 * eP * dP + 4 * eP * (dB + dM) + 88 * birthday eP + 8 * storedData bitsP eP +
+        1 * (4 * 2⁻¹ ^ 200) := by ring
     _ ≤ 4 * e * 2⁻¹ ^ 128 + 4 * e * (16417 * 2⁻¹ ^ 192) + 88 * birthday e +
-        8 * (storedData S e + 25 * 440 * e * 2⁻¹ ^ 256) := by gcongr
-    _ = 4 * e * 2⁻¹ ^ 128 + e * (4 * (16417 * 2⁻¹ ^ 192) + 8 * 25 * 440 * 2⁻¹ ^ 256) +
+        8 * (storedData S e + 25 * 440 * e * 2⁻¹ ^ 256) + e * (4 * 2⁻¹ ^ 200) := by gcongr
+    _ = 4 * e * 2⁻¹ ^ 128 +
+        e * (4 * (16417 * 2⁻¹ ^ 192) + 8 * 25 * 440 * 2⁻¹ ^ 256 + 4 * 2⁻¹ ^ 200) +
         88 * birthday e + 8 * storedData S e := by ring
     _ ≤ 4 * e * 2⁻¹ ^ 128 + e * (4 * 2⁻¹ ^ 177) + 88 * birthday e + 8 * storedData S e := by
         gcongr; exact gap_le
@@ -150,33 +158,36 @@ theorem recordsBound_le_work (G : SaltedGuest) {c : ℕ} (hc : 1 ≤ c) (time pr
     exact Nat.le_add_left _ _)
 
 /-- **A game played by the reduction**: under the hypothesis on Keccak for a game on the whole
-records, the reduction at a part wins the game within the reduction's time with at most twice the
-ideal advantage of the local game, at the work and the reduction's bits and one. -/
+records, the reduction at a part, of at most `2^64` bits, wins the game within the reduction's time
+with at most twice the ideal advantage of the local game, at the work and the reduction's bits and
+one, and `2^-200`. -/
 theorem game_le_ideal {G : SaltedGuest} {game : Game} {localGame : LocalGame}
     (embedding : GameOnRecords G game localGame) {c : ℕ} (hc : 1 ≤ c)
-    (hKeccak : KeccakAsHardAsRandomFor G c game) (R : OracleProgram) (time proofs size : ℕ) :
+    (hKeccak : KeccakAsHardAsRandomFor G c game) (R : OracleProgram) (hR : R.bits ≤ 2 ^ 64)
+    (time proofs size : ℕ) :
     Pr[salt | ∃ r ∈ R.checkedOutputFor G game c keccakF salt (reductionTime G c time proofs size),
         game.Wins keccakF salt r] ≤
-      2 * localGame.idealAdvantage G (aggregationWorkFor G c time proofs size) (R.bits + 1) := by
+      2 * localGame.idealAdvantage G (aggregationWorkFor G c time proofs size) (R.bits + 1) +
+        2⁻¹ ^ 200 := by
   set T := reductionTime G c time proofs size
   have h1 : Pr[salt | ∃ r ∈ R.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r] ≤
       game.advantageFor G c keccakF T R.bits :=
     le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
       Pr[salt | ∃ r ∈ P.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r]) R
       le_rfl
-  refine h1.trans ((hKeccak T R.bits).trans ?_)
+  refine h1.trans ((hKeccak T R.bits hR).trans ?_)
   gcongr
   exact average_le_idealAdvantage embedding hc T R.bits
 
 /-- **The event within the exact bound**, at a call price `c ≥ 1`, for an adversary of at most
-`2^100` bits and a work of at most `2^117`. -/
+`2^63` bits and a work of at most `2^117`. -/
 theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
     (hProof : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : aggregationWorkFor G c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 100) :
+    (hWork : aggregationWorkFor G c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -201,9 +212,9 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
     unfold recordsBound at hrw
     omega
   -- The reductions' bits.
-  have hE : E ≤ 2 ^ 65 := by
-    have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
+  have hE : E ≤ 2 ^ 47 := by
     have h := hG.decoderBits
+    have := oracleReductionBits_le G acceptedProofSize (h.trans (by norm_num))
     omega
   have hrb : recordsBound proofs size < 2 ^ 127 := by
     unfold recordsBound
@@ -219,6 +230,10 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
     rw [hE'] at h
     show (oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program proofs
       (recordsBound proofs size) part).bits + 1 ≤ _
+    omega
+  have hRb : ∀ part, part ≤ 3 → (aggregationReduction G A proofs size part).bits ≤ 2 ^ 64 := by
+    intro part hpart
+    have := hRbits part hpart
     omega
   have hcond : ∀ part, part ≤ 3 →
       ((aggregationReduction G A proofs size part).bits + 1 + 512) * W ≤ 2 ^ 250 := by
@@ -236,17 +251,19 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
       KeccakAsHardAsRandomFor G c game →
       Pr[salt | ∃ r ∈ (aggregationReduction G A proofs size part).checkedOutputFor G game c keccakF
           salt (reductionTime G c time proofs size), game.Wins keccakF salt r] ≤
-        2 * (2 * (W * localGame.error + 7 * birthday W) + storedData B W) := by
+        2 * (2 * (W * localGame.error + 7 * birthday W) + storedData B W) + 2⁻¹ ^ 200 := by
     intro part game localGame embedding hpart hne hK
-    refine (game_le_ideal embedding hc hK _ time proofs size).trans ?_
+    refine (game_le_ideal embedding hc hK _ (hRb part hpart) time proofs size).trans ?_
     gcongr
     refine (idealAdvantage_challenge_le localGame G W _ hW1 (hcond part hpart) hne).trans ?_
     gcongr
     exact storedData_mono (hRbits part hpart) le_rfl
   have h0 : Pr[salt | ∃ r ∈ (aggregationReduction G A proofs size 0).checkedOutputFor G
       (collisionGameFor G) c keccakF salt (reductionTime G c time proofs size),
-        (collisionGameFor G).Wins keccakF salt r] ≤ 2 * (2 * birthday W + storedData B W) := by
-    refine (game_le_ideal (collisionOnRecords G) hc hCollision _ time proofs size).trans ?_
+        (collisionGameFor G).Wins keccakF salt r] ≤
+      2 * (2 * birthday W + storedData B W) + 2⁻¹ ^ 200 := by
+    refine (game_le_ideal (collisionOnRecords G) hc hCollision _ (hRb 0 (by norm_num)) time proofs
+      size).trans ?_
     gcongr
     refine (idealAdvantage_collision_le G W _ hW1 (hcond 0 (by norm_num))).trans ?_
     gcongr
@@ -258,7 +275,8 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
   refine (uniformProbability_le_four _ _ _ _ _ fun salt h ↦
     event_wins G hG A hp hs salt h).trans ?_
   refine (add_le_add (add_le_add (add_le_add h0 h1) h2) h3).trans ?_
-  exact bounds_sum_le le_rfl le_rfl (le_of_eq rfl) errors_le
+  have hW1' : (1 : ℝ≥0∞) ≤ W := by exact_mod_cast hW1
+  exact bounds_sum_le hW1' le_rfl le_rfl (le_of_eq rfl) errors_le
 
 /-! ## The rounding -/
 

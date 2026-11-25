@@ -202,11 +202,12 @@ state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's t
 `saltedGuest_correct` (`SaltedGuest.Correct`): the salted guest is knowledge sound, its decoder
 runs within `2^51` steps on a valid execution of at most `2^30` steps, a decoded statement and its
 children's have at most `2^20` signature claims, its batching hints have at most
-`log₂ |bytecode|` rounds and its decoder program has at most `2^64` bits, from leanVM's
-`End.saltedGuest_correct`. Its axioms are Lean's three.
+`log₂ |bytecode|` rounds, from leanVM's `End.saltedGuest_correct`, and its decoder program has at
+most `2^26` bits, from leanVM's bound on its bit length (`saltedGuest_decoderBits`). Their axioms
+are Lean's three.
 
-**Keccak-f[1600] on the cost machine** (`Recursion/KeccakPrice/`), a ceiling for the price of a
-call. `keccakFProgram_computes`: the program `keccakFProgram` computes `keccakF1600` on every state;
+**Keccak-f[1600] on the cost machine** (`Recursion/KeccakPrice/`), by one program without tables.
+`keccakFProgram_computes`: the program `keccakFProgram` computes `keccakF1600` on every state;
 `keccakFProgram_price`: its run costs at most `13196` steps of the machine on every state;
 `keccakFProgram_outputWithin` and `keccakFProgram_shifted` state both within the program's size and
 the budget `13196`, and in a program that holds it shifted. Their axioms are Lean's three.
@@ -1552,6 +1553,10 @@ end Recursion
 /-- info: 'Recursion.Salted.saltedGuest_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.saltedGuest_correct
+
+/-- info: 'Recursion.Salted.saltedGuest_decoderBits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.saltedGuest_decoderBits
 
 /-- info: 'Recursion.KeccakPrice.keccakFProgram_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

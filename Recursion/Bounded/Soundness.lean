@@ -13,7 +13,7 @@ import Recursion.Bounded.Assembly
 For a salted guest `G` that is correct (`SaltedGuest.Correct`), at a call price `c`, under the
 hypotheses on Keccak at `G` for its four games (`KeccakAsHardAsRandomFor G c`):
 
-* `aggregationSoundnessExact_of_correct`: at `c ≥ 1`, for an adversary of at most `2^100` bits and
+* `aggregationSoundnessExact_of_correct`: at `c ≥ 1`, for an adversary of at most `2^63` bits and
   a work of at most `2^117`, the event has probability at most
   `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
   8 · storedData (A.bits + extractorBitsFor G) work`, with
@@ -30,7 +30,7 @@ The definitions for a general guest:
 * `aggregationExtractorFor G`: the salted tree extractor (`treeProgramOf`) at the node extractor
   of `G` (`nodeExtractorOf G acceptedProofSize`).
 * `extractorBitsFor G`: the bits the reduction adds to the adversary's program, at the preparation's
-  program and that extractor (`oracleReductionBits`).
+  program and that extractor (`oracleReductionBits`), at most `2^47` (`extractorBitsFor_le`).
 -/
 
 namespace Recursion.Bounded
@@ -53,9 +53,17 @@ adversary's program is placed (`oracleReductionBits`). -/
 def extractorBitsFor (G : SaltedGuest) : ℕ :=
   oracleReductionBits Prepare.preparationProgram (aggregationExtractorFor G)
 
+/-- **The reduction adds at most `2^47` bits** for a correct guest: at most its decoder's `2^26`
+bits and `2^46` (`oracleReductionBits_le`). -/
+theorem extractorBitsFor_le (G : SaltedGuest) (hG : G.Correct) : extractorBitsFor G ≤ 2 ^ 47 := by
+  have h := hG.decoderBits
+  have := oracleReductionBits_le G acceptedProofSize (h.trans (by norm_num))
+  unfold extractorBitsFor aggregationExtractorFor
+  omega
+
 /-- **Soundness of aggregation for a correct guest, the exact bound.** For a correct salted guest
 `G`, at a call price `c ≥ 1`, under the hypotheses on Keccak at `G`, for every adversary `A` of at
-most `2^100` bits and every running time, number of proofs and size whose work
+most `2^63` bits and every running time, number of proofs and size whose work
 (`aggregationWorkFor`, the reduction's time divided by `c`) is at most `2^117`, the
 event has probability at most `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
 8 · storedData (A.bits + extractorBitsFor G) work`.
@@ -70,7 +78,7 @@ theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) 
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : aggregationWorkFor G c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 100) :
+    (hWork : aggregationWorkFor G c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -82,9 +90,9 @@ theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) 
 
 /-- **Soundness of aggregation for a correct guest.** For a correct salted guest `G` whose seed
 takes at most `2^21` evaluations, at a call price `c ≥ 32`: if in each of the four games at `G`, for
-every running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
-permutation, then for every adversary `A`, running time, number of proofs and size within the
-range hypotheses, the event has probability at most
+every running time and number of bits up to `2^64`, Keccak-f[1600] is at most twice as easy as the
+average permutation up to `2^-200`, then for every adversary `A` of at most `2^63` bits, running
+time, number of proofs and size within the range hypothesis, the event has probability at most
 `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-125`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full. -/
@@ -96,7 +104,7 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
     (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) :
+    (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -106,18 +114,14 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
   · rw [event_empty_of_zero]
     exact bot_le
   · have hW := aggregationWork_le G hc hp1 hSeed hWork
-    have hE : extractorBitsFor G ≤ 2 ^ 65 := by
-      have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
-      have h := hG.decoderBits
-      unfold extractorBitsFor aggregationExtractorFor
-      omega
+    have hE := extractorBitsFor_le G hG
     refine (aggregationSoundnessExact_of_correct G hG c (by omega) hCollision hProof hBatching
       hMembership A time proofs size (hW.trans (by norm_num)) hBits).trans ?_
     exact exact_le_line G hc hp1 hSeed hWork (by omega)
 
 /-- **The figures for a correct guest**: for a correct salted guest `G` whose seed takes at most
 `2^21` evaluations, under the hypotheses on Keccak at `G` at the call price `2^12`, an adversary of
-at most `2^100` bits running `2^12 · 2^60` steps, which affords `2^60` calls, passes the event with
+at most `2^63` bits running `2^12 · 2^60` steps, which affords `2^60` calls, passes the event with
 at most `40` proofs and an output of size at most `2^45` with probability at most `2^-65`, and
 likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
@@ -126,7 +130,7 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hProof : KeccakAsHardAsRandomFor G (2 ^ 12) (proofChallengeGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G (2 ^ 12) (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G (2 ^ 12) (membershipGameFor G))
-    (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 100) :
+    (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :
     Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
@@ -139,11 +143,7 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 65 := by
-  have hE : extractorBitsFor G ≤ 2 ^ 65 := by
-    have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
-    have h := hG.decoderBits
-    unfold extractorBitsFor aggregationExtractorFor
-    omega
+  have hE := extractorBitsFor_le G hG
   have row : ∀ (proofs size : ℕ), proofs ≤ 1300 → size ≤ 2 ^ 50 →
       Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧

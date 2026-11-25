@@ -85,10 +85,11 @@ noncomputable def Game.advantage (game : Game) (callPrice : ℕ) (f : Permutatio
     ℝ≥0∞ :=
   game.advantageFor saltedGuest callPrice f time bits
 
-/-- Keccak-f is at most twice as easy as the average permutation in `game`, for programs of the
-same running time and length, at `c` steps a call. -/
+/-- Keccak-f is at most twice as easy as the average permutation in `game`, up to `2^-200`, for
+programs of the same running time and length of at most `2^64` bits, at `c` steps a call. -/
 def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ, game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
 /-- **The root is accepted** for a salt: with `seed` the salt's seed, the verifier with a second
 public digest, with the IV `seed` and the keyed hash, accepts the root proof for the root
