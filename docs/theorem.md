@@ -17,8 +17,7 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
 a pair of permutations. -/
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤
-      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -61,7 +60,7 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 | `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | `RecursionStatement/Salted/Comparison.lean` |
 | `keccakHalves` | The pair `(U, V)` of Keccak-f's two halves as permutations of the state: `U` is its first twelve rounds and `V` its last twelve, so `V ∘ U` is Keccak-f (`keccakHalvesPerm`). | `RecursionStatement/Seg/Test.lean` |
 | `proofAdvantage c T time bits` | The best probability of winning the proof-challenge game over the pair `T`, for programs that may ask for `V ∘ U` at `c` steps and for `U` or `V` alone at $\lfloor (c + 1)/2 \rfloor$ ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
-| `tablesAverage X` | The average of `X` over all pairs of permutations of the 1600-bit state. | `RecursionStatement/Salted/Halves.lean` |
+| `𝔼[T \| X]` | The average of `X` over all pairs `T` of permutations of the 1600-bit state (`tablesAverage`). It is written like the average over permutations, and the type of the bound variable decides which is meant. | `RecursionStatement/Salted/Halves.lean` |
 | `KeccakHalvesAsHardAsRandom c` | The hypothesis on Keccak for the proof-challenge game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 
 ## The model of computation

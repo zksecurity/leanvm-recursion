@@ -85,13 +85,12 @@ The end theorem takes this property for the collision, batching and membership g
 ```lean
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤
-      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
 ```
 
 - `game.advantage c f time bits` is the largest probability, over the salt, with which an oracle program of at most `bits` bits wins `game` against `f`, a call at `c` steps (`Game.advantageFor`). The program's output counts only if its run and `c` steps for each evaluation of checking the output together take at most `time` steps (`OracleProgram.checkedOutputFor`).
 - `𝔼[f | …]` is the average over all permutations of the 1600-bit state (`permutationAverage`).
-- `proofAdvantage c T time bits` is the same for the proof-challenge game over the pair `T`, with half queries (`proofAdvantageFor`, `OracleProgram.halvesOutputFor`), and `tablesAverage` is the average over all pairs of permutations.
+- `proofAdvantage c T time bits` is the same for the proof-challenge game over the pair `T`, with half queries (`proofAdvantageFor`, `OracleProgram.halvesOutputFor`), and `𝔼[T | …]` is there the average over all pairs of permutations (`tablesAverage`).
 - The two sides use the same definition, the same programs, the same time, the same length and the same `c`. The supremum is taken for each permutation separately, so on each side a program may carry data computed from that permutation.
 - The factor 2 is there because a fixed permutation can be above the average by chance.
 - The cap `bits ≤ 2 ^ 64` is there because of tables. On the machine a literal array costs one step whatever its size, and reading an entry costs one step. So a long program can hold tables, for instance for the 64-bit rotations, that compute Keccak-f in fewer steps than `keccakFProgram`. The cap keeps such tables below $2^{64}$ bits, two exabytes of program.

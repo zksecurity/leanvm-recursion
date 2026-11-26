@@ -17,8 +17,7 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
 a pair of permutations. -/
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤
-      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -144,11 +143,10 @@ For the proof-challenge game the theorem assumes the same property with pairs in
 ```lean
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤
-      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
 ```
 
-`keccakHalves` is the pair of Keccak-f's two halves, `proofAdvantage c T` is the advantage in the proof-challenge game over a pair `T`, and `tablesAverage` is the average over all pairs of permutations. A program in this game may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
+`keccakHalves` is the pair of Keccak-f's two halves, `proofAdvantage c T` is the advantage in the proof-challenge game over a pair `T`, and `𝔼[T | …]` is here the average over all pairs of permutations. A program in this game may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
 
 The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation plus the slack. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average, up to the slack. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
 
