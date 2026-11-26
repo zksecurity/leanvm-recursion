@@ -47,6 +47,6 @@ The *salted node relation* is leanVM's node relation with every hash and sponge 
 
 A count is the number of nodes of the tree below and at a node. It decreases from a node to each of its children (`NodeCountHeld.lt_of_mem`), so no node is its own descendant, and a tree whose nodes satisfy the relation has at most as many nodes as its root's count (`CountTree.length_nodes_le`). leanVM's node relation has no such quantity: a node with one child and the same claims satisfies it. The guest reads a child's count as one more than four hinted digits in base $2^{15}$, the most significant below $2^{15} - 1$, so that one plus the sum of 16 children's counts stays below $2^{64} - 1$, the order of $g$; a count is thereby fixed by its cell.
 
-The *guest* is leanVM's aggregation program with these changes and a cap below $2^{20}$ on a node's signature claims (`saltedGuest`, `LeanVM/SaltedGuest/EndDecoder.lean`). Its correctness is proved on the fork branch (`End.saltedGuest_correct`, `LeanVM/SaltedGuest/EndCorrect.lean`); [the theorem](theorem.md#the-guest) lists what it says.
+The *guest* is leanVM's aggregation program with these changes and a cap below $2^{20}$ on a node's signature claims (`saltedGuest`, `LeanVM/SaltedGuest/EndDecoder.lean`). Its correctness is proved on the fork branch (`End.saltedGuest_correct`, `LeanVM/SaltedGuest/EndCorrect.lean`, imported in [`Recursion/GuestCorrect.lean`](../Recursion/GuestCorrect.lean)).
 
-What the salt model means for the running time and the program's length is in the [README](../README.md#why-a-salt).
+What the salt model means for the running time and the program's length is in the [README](../README.md#why-recursion-needs-a-different-model).

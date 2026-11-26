@@ -1,6 +1,6 @@
 # A toy version of the proof
 
-This page proves a small example with the same argument as the end theorem: one Merkle tree in place of a tree of proofs, and one game in place of four. It then proves the same example in the random oracle model, to show where the two models differ. The last section lists what the real theorem adds. [The theorem](theorem.md) has the full statement and [the games](games.md) the hypotheses.
+This page proves a small example with the same argument as the end theorem: one Merkle tree in place of a tree of proofs, and one game in place of four. It then proves the same example in the random oracle model, to show where the two models differ. The last section lists what the real theorem adds. [`Recursion/AggregationSoundness.lean`](../Recursion/AggregationSoundness.lean) has the full statement, and [`RecursionStatement/Salted/Comparison.lean`](../RecursionStatement/Salted/Comparison.lean) and [`Halves.lean`](../RecursionStatement/Salted/Halves.lean) define the games and hypotheses.
 
 ## The setting
 
@@ -110,7 +110,7 @@ The random oracle model has a variant in which the adversary may store bits abou
 
 A result in the random oracle model says nothing about Keccak-f by itself. That it carries over is usually left informal. Here the hypothesis says exactly what is assumed to carry over, for one game. The bridge is also the reason why steps have to be counted, as the next section explains.
 
-The toy can be proved in both models. The real theorem cannot even be stated in the random oracle model, because a proof in the tree is about a verifier that computes the hash as a program ([README](../README.md#why-recursion-needs-its-own-theory)).
+The toy can be proved in both models. The real theorem cannot even be stated in the random oracle model, because a proof in the tree is about a verifier that computes the hash as a program ([README](../README.md#why-recursion-needs-a-different-model)).
 
 ## Why $B$'s other work is counted
 
@@ -122,7 +122,7 @@ One kind of work is free: what the game does itself when it decides who wins. On
 
 ## What the real theorem adds
 
-The proof of `aggregationSoundness` has the same six steps ([how the proof goes](theorem.md#how-the-proof-goes)).
+The proof of `aggregationSoundness` has the same six steps ([README](../README.md#how-the-proof-works-and-why-extraction-time-enters-the-bound)).
 
 | Toy | Theorem |
 |---|---|
@@ -139,10 +139,10 @@ What has no counterpart in the toy:
 - **Challenges.** Three of the four games are about challenges that are computed by hashing. A challenge is bad when it lets a false claim pass, and a program wins by outputting a transcript with a bad challenge. The share $\delta$ of bad challenges is proved from leanVM's soundness analysis. Against a random permutation, these games have a term $q \cdot \delta$ in their bound. This term gives the theorem's bound its shape: $2^{-125}$ for each query.
 - **Keccak inside the proofs.** A proof in the tree shows that its program computed Keccak-f correctly, in two halves of 12 rounds. So in one of the games, the definition of a bad challenge evaluates the two halves. For that game the random object is a pair of permutations $(U, V)$ in the place of the halves, with the hashing over $V \circ U$, and a program may ask for each half.
 - **The tree.** At a node, a valid execution and the guest's proved correctness give a witness. The witness names the node's children, with proofs that verify, and the extractor continues at each child. Every statement carries a node count that is one more than the sum of its children's, so the tree has no cycle and at most as many proofs as its root declares. The batching game covers the step in which a node combines its children's claims with a hashed challenge. The membership game covers the outer verifier's check of a DA root. There is one program $B$ for the whole tree, and the games are played once on its output. The extractor never reruns the adversary. So the number of proofs enters the bound only through $B$'s time, and the depth of the tree does not appear.
-- **The cost of extraction and of verification.** In the toy both are small next to the adversary's time. In the theorem, extraction is a long computation for each proof, and verifying $B$'s result reruns the verifier on each proof. These are the terms in `proofs` and `size` in the bound ([the work](theorem.md#the-work)).
+- **The cost of extraction and of verification.** In the toy both are small next to the adversary's time. In the theorem, extraction is a long computation for each proof, and verifying $B$'s result reruns the verifier on each proof. These are the terms in `proofs` and `size` in the bound (`aggregationWork`, [`Recursion/Bounded/Assembly.lean`](../Recursion/Bounded/Assembly.lean)).
 - **The key.** The salt enters the hashing through a seed. The seed keys every hash and is a public input of every proof ([the salted leanVM](protocol.md)).
-- **The stored bits.** Step 6 with stored bits uses a transfer theorem of Coretti, Dodis and Guo. It costs the `storedData` term and a factor 2 ([the exact theorem](theorem.md#the-exact-theorem)).
+- **The stored bits.** Step 6 with stored bits uses a transfer theorem of Coretti, Dodis and Guo. It costs the `storedData` term and a factor 2 (`aggregationSoundnessExact`, [`Recursion/AggregationSoundness.lean`](../Recursion/AggregationSoundness.lean)).
 - **Backward calls.** A program may also call the inverse of the permutation.
 - **The cap on the length.** The real hypothesis is for programs of at most $2^{64}$ bits. On the machine a table written into a program costs one step to load and one step to look up, whatever its size. So a long program can hold tables that make Keccak-f cheaper to compute. The cap keeps such tables below $2^{64}$ bits, two exabytes of program. $B$ has to stay within the cap, so the adversary has at most $2^{63}$ bits.
 - **The slack.** The real hypothesis adds $2^{-200}$ to the right side. It is for times so small that a game is won only by luck of the permutation. In the real collision game, a program that can only output the empty list wins exactly when a string made from the salt has the all-zero digest. The number of such lucky salts is a small number that varies from one permutation to the next, and the factor 2 does not cover it. The slack is far below every term of the bound, and the proof absorbs it.
-- **The accounting.** The cost of passing on a call, and the rounding of the exact bound to one line ([where the three bits go](theorem.md#where-the-three-bits-go)).
+- **The accounting.** The cost of passing on a call, and the rounding of the exact bound to one line ([README](../README.md#how-the-proof-works-and-why-extraction-time-enters-the-bound)).
