@@ -9,18 +9,6 @@ This repository formalizes the step from one proof to an arbitrary tree in Lean 
 From [`Recursion/AggregationSoundness.lean`](Recursion/AggregationSoundness.lean):
 
 ```lean
-/-- Keccak-f is at most twice as easy as the average permutation in `game`, up to `2^-200`,
-for programs of the same running time and length of at most `2^64` bits, at `c` steps a call. -/
-def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
-
-/-- The same for a game over a pair of permutations, in which Keccak-f's two halves are compared
-with the average pair. -/
-def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
-  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
-
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
     (hProof : KeccakHalvesAsHardAsRandom c proofGame)
@@ -36,15 +24,15 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
       ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
 
-In plain English: fix a program `A` before the 256-bit salt is drawn. After seeing the salt, `A` runs for at most `time` steps (paying `c` steps per Keccak-f call) and outputs a root statement with its node count, a root proof, a data-availability (DA) root, and a list of hash inputs. Under four explicit assumptions on Keccak-f, the probability over the salt that the root verifies (`RootAccepted`), the list covers what the tree's proofs hash (`Aware`), and our fixed extractor still fails to recover a verifying signature for every root claim or valid data for the DA root (`¬ WitnessesExtracted`) is at most the bound above.
+In plain English: fix a program `A` before the 256-bit salt is drawn. After seeing the salt, `A` runs for at most `time` steps (paying `c` steps per Keccak-f call) and outputs a root statement with its node count, a root proof, a data-availability (DA) root, and a list of hash inputs. Under four explicit assumptions on Keccak-f ([defined below](#the-assumptions-on-keccak)), the probability over the salt that the root verifies (`RootAccepted`), the list covers what the tree's proofs hash (`Aware`), and our fixed extractor still fails to recover a verifying signature for every root claim or valid data for the DA root (`¬ WitnessesExtracted`) is at most the bound above.
 
 Key pieces of the statement:
 
-- **Adversary (`A`, `time`, `c`, `hBits`):** Any deterministic program on leanVM's cost machine of at most $2^{63}$ bits (which covers randomized adversaries up to the bit bound by averaging, and PRG-seeded randomness unconditionally), allowed to query `keccakF` forward or backward at `c` steps per call. The `2^63` cap leaves room for the reduction to stay under the `2^64` cap in the Keccak hypotheses.
-- **No depth loss:** The bound depends linearly on the root's declared `proofs` count and `size`, not on tree depth — a single straight-line extractor recovers the whole tree without rewinding `A`.
-- **Exact bound & range hypothesis:** `hWork` just keeps the headline formula to one line; [`aggregationSoundnessExact`](Recursion/AggregationSoundness.lean) gives every term explicitly (bad-challenge error, birthday, and stored-data terms) for any `c ≥ 1`.
+- **Why `A` is an `OracleProgram` even for concrete Keccak:** `A` is any deterministic program on leanVM's cost machine of at most $2^{63}$ bits (covering randomized adversaries up to the bit bound by averaging, and PRG-seeded randomness unconditionally). It may compute anything it wants in ordinary machine steps — including computing concrete Keccak-f itself — *and* it may query `keccakF` forward or backward at `c` steps per call. The oracle interface is there so the exact same class of programs can run against concrete `keccakF` and against a random permutation in the hypotheses ([below](#the-assumptions-on-keccak)).
+- **Why `2^51 * proofs` is in the bound (and why depth isn't):** There is no depth factor because a single straight-line extractor recovers the whole tree without rewinding `A`. However, because the proof switches from concrete Keccak-f to the *best* program of the reduction's total time, the extractor's own running time (`2^51` steps per proof, `2^12` per unit of output size) counts toward the bound ([explained below](#how-the-proof-works-and-why-extraction-time-enters-the-bound)).
+- **Exact bound & range hypothesis:** `hWork` only rounds the bound to one line; `aggregationSoundnessExact` gives every term explicitly (bad-challenge error, birthday, and stored-data terms) for any `c ≥ 1`.
 
-Evaluated at `c = 2^12` for an adversary affording $2^{60}$ Keccak calls (`time = 2^12 * 2^60`), proved directly from the exact bound ([`aggregationFigures`](Recursion/AggregationSoundness.lean)):
+Evaluated at `c = 2^12` for an adversary affording $2^{60}$ Keccak calls (`time = 2^12 * 2^60`), proved directly from the exact bound (`aggregationFigures`):
 
 | Proofs in tree | Signatures (approx.) | Output size | Soundness error |
 |---|---|---|---|
@@ -59,26 +47,52 @@ Moving to concrete Keccak forces three design choices:
 
 1. **A prover-supplied hash list (`Aware`).** Without an oracle log, the adversary outputs a list of hash preimages alongside its root proof, and the extractor reads only that list, the proofs, and concrete Keccak. [Below](#awareness) explains what this assumes about provers.
 2. **A published salt.** Against a fixed, unkeyed hash function, no soundness theorem can hold for all bounded-time programs — a program can hardcode a precomputed collision or false proof. We derive a seed $\sigma = \text{Keccak-256}(\text{salt} \mathbin{\Vert} \text{tag} \mathbin{\Vert} \text{bytecode})$ from a fresh 256-bit salt published *after* `A` is fixed. The seed prefixes every adversary-chosen hash input (Merkle leaves/nodes, DA cells, statement digests), starts every Fiat–Shamir transcript, and enters every proof as a **second public input** so every recursive node is bound to the same seed. Pre-salt work can only enter via `A.bits` (charged in the stored-data term of the exact bound); post-salt work counts toward `time`. See [docs/protocol.md](docs/protocol.md) for the exact wire format.
-3. **A node count per statement.** In upstream leanVM, nothing decreases from parent to child, so a proof that verifies itself would satisfy the node relation without any leaf signatures. We include `nodeCount` in every statement digest (as $g^{\text{nodeCount}}$) and have the guest enforce `nodeCount = 1 + ∑ child.nodeCount` with each child count positive. Counts strictly decrease down every path, ruling out cycles and letting the outer verifier read the maximum tree size off the root.
+3. **A node count per statement.** In upstream leanVM, nothing decreases from parent to child, so a proof that verifies itself would satisfy the node relation without any leaf signatures. We bind `nodeCount` into every statement digest (as $g^{\text{nodeCount}}$) and have the guest enforce `nodeCount = 1 + ∑ child.nodeCount` with positive child counts. Counts strictly decrease down every path, ruling out cycles. An adversary cannot cheat by declaring a tiny `output.nodeCount` for a huge tree: the root proof commits to that count, and the extractor walks at most `proofs` nodes — if any node violates its parent's declared count, that node is caught within the first `proofs` steps and wins one of the four games.
 
 ## The assumptions on Keccak
 
-Since Keccak-f is a concrete function, soundness requires assuming something about it. Rather than assuming the entire recursive protocol is secure, we reduce soundness to **four narrow, non-recursive games** about salted hashing.
+Since Keccak-f is a concrete function, soundness requires assuming something about it. Every real deployment of Fiat–Shamir relies on the heuristic belief that its concrete hash has no exploitable structure on the checks the protocol performs. Standard proofs either stop in the random-oracle model (where recursion cannot even be stated) or assume a numerical soundness bound directly (which blurs what was proved about the protocol versus what was assumed about the hash).
 
-For each game, we **prove** a concrete upper bound when Keccak-f is replaced by a uniformly random permutation (even for adversaries holding arbitrary advice computed from the entire permutation before the salt is drawn). What we **assume** is only the comparison: that Keccak-f is at most twice as easy to beat as the average random permutation (plus $2^{-200}$ slack), for programs of the same running time and length up to $2^{64}$ bits. On both sides, the supremum over programs is taken *knowing* the permutation, so the ideal side also gets arbitrary permutation-specific advice.
+We instead formulate that heuristic belief directly, as a comparison on **four local, non-recursive games** — none of which mentions trees, recursion, or the extractor. A `Game` specifies what a player outputs, when an output wins against a permutation `f` of Keccak's 1600-bit state, and how many evaluations of `f` checking the output takes (charged to the player at `c` steps each, so outputs cannot offload work onto the check):
 
-Exact definitions live in [`RecursionStatement/Salted/Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`RecursionStatement/Salted/Halves.lean`](RecursionStatement/Salted/Halves.lean), and [`RecursionStatement/Salted/Games.lean`](RecursionStatement/Salted/Games.lean).
+```lean
+structure Game where
+  Output : Type
+  [decoding : MachineDecoding Output]
+  Wins : Permutation → Salt → Output → Prop
+  evaluations : Output → ℕ
+```
+
+`PairGame` is the same structure with a pair of permutations `PermutationPair` in place of `Permutation`, used for the proof-challenge game where Keccak-f is split into its two 12-round halves (`keccakHalves`).
+
+For each game, `game.advantage c f time bits` is the best winning probability over a random salt of any oracle program of length $\le \text{bits}$ running within `time` steps (checking evaluations included), with `f` answering both oracle calls and the game check. The theorem's hypotheses contain **no numbers and no soundness claims of their own** — they simply state that Keccak-f is at most twice as easy to beat as an average random permutation, up to a tiny $2^{-200}$ slack:
+
+```lean
+/-- Keccak-f is at most twice as easy as the average permutation in `game`, up to `2^-200`,
+for programs of the same running time and length of at most `2^64` bits, at `c` steps a call. -/
+def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
+
+/-- The same for a game over a pair of permutations, in which Keccak-f's two halves are compared
+with the average pair. -/
+def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
+```
+
+Why compare *best program* against *best program* rather than comparing a single fixed program on Keccak-f versus a random permutation? Because a single-program statement is trivially false: a program can compute concrete Keccak-f in ordinary machine steps without calling the oracle, beating Keccak-f while learning nothing about any other permutation. Comparing the best program of the same time and length avoids this, and placing the supremum *inside* `𝔼[f | …]` means the ideal-world player is chosen knowing the sampled permutation (full non-uniform advice), making the assumption weaker.
+
+Crucially, **all the hard protocol math is proved, not assumed**: we prove in Lean that bad challenges are rare in every game (WHIR, sumchecks, PoW, batching, and leanDA), and we prove concrete upper bounds on the right-hand side against a random permutation (or pair) with stored advice. Those proofs turn the right-hand side into the explicit numbers in `aggregationSoundness`; the hypotheses assume *only* that Keccak-f transfers those ideal-model bounds without hidden structural shortcuts.
 
 ### The four games
 
-A challenge is *bad* if it lets a false claim pass a check. Every bad-challenge share in the table below is a proved theorem (from leanVM's round-by-round soundness analysis for WHIR/sumchecks/PoW, leanVM's batching proof, and leanDA's Reed–Solomon bound), not an assumption.
+A Fiat–Shamir challenge is *bad* if it lets a false claim pass a check. Every bad-challenge share below is a proved theorem (from leanVM's round-by-round soundness analysis for WHIR, sumchecks, and PoW; leanVM's batching proof; and leanDA's Reed–Solomon bound), not an assumption.
 
-| Game | What the player outputs to win | Proved bad-challenge share | Definition |
-|---|---|---|---|
-| **Collision** (`collisionGame`) | Two distinct salted inputs (leaves, nodes, statements, DA claims/roots) with the same digest, or one with the all-zero digest. | — | [`Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`Games.lean`](RecursionStatement/Salted/Games.lean) |
-| **Proof challenges** (`proofGame`) | A collision-free hash list and statements/proofs where the verifier accepts through the list, yet either a non-opening challenge group rescues a doomed history or an unsupported codeword passes queries on a completely listed level. | $2^{-128}$ | [`Halves.lean`](RecursionStatement/Salted/Halves.lean), [`SplitSalted.lean`](RecursionStatement/SplitSalted.lean) |
-| **Batching** (`batchingGame`) | Up to 16 child claims and batching sumcheck hints where the linear-combination challenge or a sumcheck round lets a false child claim survive. | $17 \cdot 2^{-191}$ | [`Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`Games.lean`](RecursionStatement/Salted/Games.lean) |
-| **Membership** (`membershipGame`) | A DA root and matrix that opens the derived challenge $(R, z)$ even though some row is not a Reed–Solomon codeword. | $\le (2^{14} - 1) \cdot 2^{-192}$ | [`Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`Games.lean`](RecursionStatement/Salted/Games.lean) |
+- **Collision (`collisionGame`).** The player outputs salted inputs of the kinds appearing in a tree (Merkle leaves/nodes, statements, DA claims/roots) and wins if two distinct inputs have the same Keccak-256 digest, or if one hashes to the all-zero digest (which the guest treats as "no DA claim").
+- **Proof challenges (`proofGame`).** The player outputs a list of hash inputs together with statements and proofs, and wins if the list is collision-free, the verifier accepts a proof using only listed hashes, and either a non-opening challenge group rescues a doomed history (bad-challenge share **$2^{-128}$**) or an unsupported codeword passes queries on a completely listed level. Defined as a `PairGame` over `(U, V)` because leanVM proves Keccak-f inside its proofs in two 12-round halves ([below](#diagonalization-and-self-reference)).
+- **Batching (`batchingGame`).** The player outputs up to 16 child claims and batching sumcheck hints, and wins if the linear-combination challenge or a subsequent sumcheck round lets a false child claim survive (bad-challenge share **$17 \cdot 2^{-191}$**).
+- **Membership (`membershipGame`).** The player outputs a DA root and a matrix, and wins if the matrix opens the challenge $(R, z)$ derived from the root while some row is not a Reed–Solomon codeword (bad-challenge share **$\le (2^{14} - 1) \cdot 2^{-192}$**).
 
 **Falsifiability.** The collision, batching, and membership games have efficiently checkable winning conditions, so each is directly falsifiable: any program (within the $2^{64}$-bit cap) that wins more often than twice the proved random-permutation bound plus $2^{-200}$ refutes it. The proof-challenge game is correlation intractability for leanVM's round-by-round bad-challenge relation. As stated, it existentially quantifies over sub-readings of the committed words to keep the game decoupled from the extractor. The proof only needs a small explicit family of readings determined by the extractor's backward pass, and doom is decidable via Reed–Solomon list decoding; restricting the game to those explicit readings would make it polynomial-time checkable (falsifiable in principle), though not concretely cheap to run since leanVM's list decoder is proved at up to about $2^{82}$ steps.
 
@@ -86,29 +100,33 @@ A challenge is *bad* if it lets a false claim pass a check. Every bad-challenge 
 
 - **Program length cap (`bits ≤ 2^64`).** On leanVM's cost machine, loading or indexing a literal array costs 1 step regardless of size. Without a length cap, an enormous program could embed lookup tables that compute Keccak-f in far fewer steps than `c`. Capping programs at $2^{64}$ bits (~2 exabytes) keeps such tables bounded while leaving the cap far above any physical program.
 - **Factor 2 and $2^{-200}$ slack.** The factor 2 allows concrete Keccak-f to be slightly luckier than average. The $2^{-200}$ slack handles tiny running times where a program can only output the empty list and wins `collisionGame` solely if the salt's own string hashes to zero — a rare count whose variance across permutations exceeds a factor of 2.
-- **The call price `c`.** Nothing stops a program attacking `keccakF` from computing Keccak-f directly in ordinary machine steps instead of calling the oracle. Read as a statement about all computations, instantiating the theorem at price `c` therefore assumes that no $\le 2^{64}$-bit program computes Keccak-f on the cost machine in fewer than `c` steps. No lower bound on that cost is proved: our table-free [`keccakFProgram`](Recursion/KeccakPrice/Price.lean) takes 13,196 steps, and a program with tables can take fewer, so `c = 2^12` is a concrete modeling parameter rather than a proved lower bound.
+- **The call price `c`.** Nothing stops a program attacking `keccakF` from computing Keccak-f directly in ordinary machine steps instead of calling the oracle. Read as a statement about all computations, instantiating the theorem at price `c` therefore assumes that no $\le 2^{64}$-bit program computes Keccak-f on the cost machine in fewer than `c` steps. No lower bound on that cost is proved: our table-free `keccakFProgram` takes 13,196 steps, and a program with tables can take fewer, so `c = 2^12` is a concrete modeling parameter rather than a proved lower bound.
 
 ### Diagonalization and self-reference
 
 The proof-challenge game is the one place where Keccak-f appears **both** in Fiat–Shamir hashing and **inside** the proved statement: leanVM proves Keccak-f evaluations in-circuit by splitting the 24 rounds into two 12-round halves $(U, V)$ and committing to the midpoint, so the bad-challenge predicate (`doom`) evaluates both halves.
 
-If the ideal side of the hypothesis randomized only the outer hash while leaving fixed `keccakF` inside `doom`, the ideal world would have two unrelated functions where the real protocol has one — silently assuming away self-reference. Instead, `KeccakHalvesAsHardAsRandom` defines the proof-challenge game over a **pair of permutations** $T = (U, V)$:
+If the ideal side of the hypothesis randomized only the outer hash while leaving fixed `keccakF` inside `doom`, the ideal world would have two unrelated functions where the real protocol has one — silently assuming away self-reference. Instead, `KeccakHalvesAsHardAsRandom` defines `proofGame` over a **pair of permutations** $T = (U, V)$:
 - outer hashing and Fiat–Shamir challenges use $V \circ U$;
 - the in-circuit `doom` predicate uses the **same** $(U, V)$;
 - programs may query $V \circ U$ at `c` steps, and $U$ or $V$ individually at $\lfloor(c+1)/2\rfloor$ steps (matching an honest prover that commits to the 12-round midpoint).
 
 This cleanly separates what is **proved** from what is **assumed**:
 
-- **What is proved:** Sharing $(U, V)$ between the in-circuit verifier and Fiat–Shamir creates **no diagonalization advantage** against a uniformly random pair $(U, V)$, even with arbitrary stored advice ([`SaltedSplitStoredBound`](RecursionStatement/SplitSalted.lean), pinned in [`Recursion/IdealTheorems.lean`](Recursion/IdealTheorems.lean)). That proof rests on two concrete structural facts proved about leanVM's verifier:
-  1. Every commitment's root is absorbed into the sponge before any subsequent challenge ([`saltedVerifier_root_absorbed_before_challenge`](Recursion/RootGuard.lean)), and `doom` reads $(U, V)$ only at states fixed by data committed before the challenge ([`segmentDoomReadsKeys₂`](Recursion/Theorems.lean)). This is why `[KRS25]`'s uncommitted-computation attack ([KRS25](https://eprint.iacr.org/2025/118)) does not apply: an execution computing its own challenge would have to commit to a hash cycle.
+- **What is proved:** Sharing $(U, V)$ between the in-circuit verifier and Fiat–Shamir creates **no diagonalization advantage** against a uniformly random pair $(U, V)$, even with arbitrary stored advice (`SaltedSplitStoredBound`). That proof rests on two concrete structural facts proved about leanVM's verifier:
+  1. Every commitment's root is absorbed into the sponge before any subsequent challenge (`saltedVerifier_root_absorbed_before_challenge`), and `doom` reads $(U, V)$ only at states fixed by data committed before the challenge (`segmentDoomReadsKeys₂`). This is why `[KRS25]`'s uncommitted-computation attack ([KRS25](https://eprint.iacr.org/2025/118)) does not apply: an execution computing its own challenge would have to commit to a hash cycle.
   2. The aggregation guest program is fixed and bound into the initial seed $\sigma$, which rules out `[Fen26]`'s adversary-generated statement attack ([Fen26](https://eprint.iacr.org/2026/1838)).
-- **What is assumed:** Only that Keccak-f's actual 12+12 rounds do not exhibit a concrete algebraic correlation between their in-circuit evaluations and duplex outputs that two independent random permutations lack (a generic assumption that cannot follow from collision resistance alone, cf. [BBHMR19](https://eprint.iacr.org/2019/997)).
+- **What is assumed:** Only that Keccak-f's actual 12+12 rounds do not exhibit a concrete algebraic correlation between their in-circuit evaluations and duplex outputs that two **independent** random permutations lack. Modeling the two 12-round halves as independent is an explicit part of this assumption (forced by leanVM committing to the 12-round midpoint), and ruling out algebraic correlations for concrete Keccak-f cannot follow from collision resistance alone (cf. [BBHMR19](https://eprint.iacr.org/2019/997)).
 
 ## Awareness
 
-`Aware` ([`RecursionStatement/Salted/Event.lean`](RecursionStatement/Salted/Event.lean)) states that at every node of the extracted tree, (1) the verifier still accepts when the hash only answers inputs in the adversary's list, and (2) at any WHIR level where an unsupported codeword passes queries, the list contains the level's committed word completely.
+`Aware` states that at every node of the extracted tree:
+1. the verifier still accepts when the hash only answers inputs in the adversary's list; and
+2. at any WHIR level where an unsupported codeword passes queries, the list contains the level's committed word completely.
 
-A real malicious prover outputs only a root statement and proof, not a hash list. Putting `Aware` in the event cleanly isolates the unavoidable non-black-box knowledge assumption for succinct arguments (preimage awareness / extractable hashes): assume an extractor with access to the prover produces an `Aware` list alongside its proof, and the theorem handles the rest of recursive extraction and soundness with no further knowledge assumptions. As sanity evidence in the ideal model, we prove in Lean that against a random permutation — even with stored advice — any prover that simply lists the keyed inputs it hashed after the salt is aware except with negligible probability ([`SaltedChainAwarenessAdvice`](RecursionStatement/Salted/Awareness.lean)).
+Why the second clause? Listing only the opened Merkle paths is not enough to decode a committed codeword, so even an *honest* prover that only lists its openings leaves the later-round codeword unsupported on the listed columns. An honest prover that lists every input it hashes *is* aware (every committed word is then complete in the list). A cheating prover need not be — it could leave part of a Merkle tree unhashed, put arbitrary roots in the unhashed subtrees, and still list everything it hashed.
+
+More fundamentally, a real malicious prover outputs only a root statement and proof, not a hash list. Putting `Aware` in the event isolates the unavoidable non-black-box knowledge assumption for succinct arguments (preimage awareness / extractable hashes): assume an extractor with access to the prover produces an `Aware` list alongside its proof, and the theorem handles the rest of recursive extraction and soundness with no further knowledge assumptions. As sanity evidence in the ideal model, we prove in Lean that against a random permutation — even with stored advice — any prover that simply lists the keyed inputs it hashed after the salt is aware except with negligible probability (`SaltedChainAwarenessAdvice`).
 
 ## How the proof works and why extraction time enters the bound
 
@@ -125,7 +143,7 @@ Compared to the single-proof baseline `(time / c) * 2⁻¹ ^ 128`, the headline 
 
 ## The salted aggregation guest
 
-The theorem has **no hypothesis on the guest program** — the salted aggregation guest (`saltedGuest`, on the pinned fork branch [`zks/salted`](https://github.com/mitschabaude-bot/leanVM/tree/zks/salted)) is proved correct and imported directly ([`Recursion/GuestCorrect.lean`](Recursion/GuestCorrect.lean)):
+The theorem has **no hypothesis on the guest program** — the salted aggregation guest (`saltedGuest`, on the pinned fork branch [`zks/salted`](https://github.com/mitschabaude-bot/leanVM/tree/zks/salted)) is proved correct and imported directly:
 
 - knowledge sound for the salted node relation with node counts and a $2^{20}$ cap on signature claims per node;
 - decoder runs within $2^{51}$ steps on valid executions up to $2^{30}$ steps (the cap on every extracted execution), with decoder size $\le 2^{26}$ bits;
@@ -155,7 +173,7 @@ Statements (`RecursionStatement/`) and proofs (`Recursion/`) are kept strictly s
 |---|---|
 | [`Recursion/AggregationSoundness.lean`](Recursion/AggregationSoundness.lean) | `aggregationSoundness`, `aggregationSoundnessExact`, `aggregationFigures`. |
 | [`RecursionStatement/AggregationSoundness.lean`](RecursionStatement/AggregationSoundness.lean) | Top-level definitions at `saltedGuest`. |
-| [`RecursionStatement/Salted/Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`Halves.lean`](RecursionStatement/Salted/Halves.lean), [`Games.lean`](RecursionStatement/Salted/Games.lean), [`Event.lean`](RecursionStatement/Salted/Event.lean) | Oracle programs, the four games, `KeccakAsHardAsRandom`, `KeccakHalvesAsHardAsRandom`, and the theorem's event. |
+| [`RecursionStatement/Salted/Comparison.lean`](RecursionStatement/Salted/Comparison.lean), [`Halves.lean`](RecursionStatement/Salted/Halves.lean), [`Games.lean`](RecursionStatement/Salted/Games.lean), [`Event.lean`](RecursionStatement/Salted/Event.lean) | Oracle programs, `Game`/`PairGame`, the four games, `KeccakAsHardAsRandom`, `KeccakHalvesAsHardAsRandom`, and the theorem's event. |
 | [`RecursionStatement/SplitSalted.lean`](RecursionStatement/SplitSalted.lean), [`Recursion/RootGuard.lean`](Recursion/RootGuard.lean) | Coupled split-permutation bound with stored advice (`SaltedSplitStoredBound`) and root-before-challenge theorems. |
 | [`Recursion/IdealTheorems.lean`](Recursion/IdealTheorems.lean), [`Recursion/Theorems.lean`](Recursion/Theorems.lean) | Axiom-checked pins of all end theorems and supporting lemmas. |
 | [`docs/`](docs/) | [Paper-style report](docs/report.pdf), [toy proof](docs/toy.md), [salted protocol spec](docs/protocol.md), [erasure extractor](docs/extractor.md), and [full file map](docs/code.md). |
