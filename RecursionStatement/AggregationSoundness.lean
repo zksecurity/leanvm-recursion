@@ -30,9 +30,10 @@ at `saltedGuest`:
   (`OracleProgram.checkedOutputFor`);
 * `game.advantage c f time bits`: the advantage in a game (`Game.advantageFor`);
 * `KeccakAsHardAsRandom c game`: the hypothesis on Keccak for a game (`KeccakAsHardAsRandomFor`);
-* `proofAdvantage c T time bits`: the advantage in the proof-challenge game over a pair of
-  permutations `T`, whose programs may ask for each half (`proofAdvantageFor`);
-* `KeccakHalvesAsHardAsRandom c`: the hypothesis on Keccak-f's halves for the proof-challenge game
+* `proofGame`: the fourth game, over a pair of permutations `T` (`proofGameFor`, a `PairGame`);
+* `game.advantage c T time bits` for a game over a pair: its advantage against `T`, whose programs
+  may ask for each half (`PairGame.advantageFor`);
+* `KeccakHalvesAsHardAsRandom c game`: the hypothesis on Keccak-f's halves for a game over a pair
   (`KeccakHalvesAsHardAsRandomFor`);
 * `RootAccepted salt output`, `Aware salt output`, `WitnessesExtracted salt output`: the event's
   parts (`RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`); the event's bound on the number of
@@ -92,20 +93,27 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
-/-- **The advantage in the proof-challenge game over a pair** `T` of permutations, a call of
-`V ∘ U` at `callPrice` steps and a half query at `(callPrice + 1) / 2`: the most any oracle program
-of at most `bits` bits wins with its checked output against `T`, over a uniformly random salt: an
-accepted proof with a group of Fiat–Shamir challenges that is bad, for the doom at the two halves,
-for the data committed before it. It is `proofAdvantageFor` at the salted guest. -/
-noncomputable def proofAdvantage (callPrice : ℕ) (T : Tables) (time bits : ℕ) : ℝ≥0∞ :=
-  proofAdvantageFor saltedGuest callPrice T time bits
+/-- **The proof-challenge game**, a game over a pair `T = (U, V)` of permutations: an accepted
+proof with a group of Fiat–Shamir challenges that is bad, for the doom at the two halves, for the
+data committed before it, Keccak-256 the sponge over `V ∘ U`. It is `proofGameFor` at the salted
+guest. -/
+noncomputable def proofGame : PairGame := proofGameFor saltedGuest
 
-/-- Keccak-f's halves are at most twice as easy as the average pair of permutations in the
-proof-challenge game, up to `2^-200`, for programs of the same running time and length of at most
+/-- **The advantage in a game over a pair** against the pair `T`, a call of `V ∘ U` at `callPrice`
+steps and a half query at `(callPrice + 1) / 2`: the most any oracle program of at most `bits` bits
+wins the game against `T`, over a uniformly random salt, with its output counted only if its run
+and the evaluations of checking the output, at `callPrice` steps each, take at most `time` steps
+together (`OracleProgram.pairOutputFor`). It is `PairGame.advantageFor` at the salted guest. -/
+noncomputable def PairGame.advantage (game : PairGame) (callPrice : ℕ) (T : Tables)
+    (time bits : ℕ) : ℝ≥0∞ :=
+  game.advantageFor saltedGuest callPrice T time bits
+
+/-- Keccak-f's halves are at most twice as easy as the average pair of permutations in `game`, a
+game over a pair, up to `2^-200`, for programs of the same running time and length of at most
 `2^64` bits, at `c` steps a call. -/
-def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
+    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
 
 /-- **The root is accepted** for a salt: with `seed` the salt's seed, the root's node count is
 positive, the verifier with a second public digest, with the IV `seed` and the keyed hash, accepts

@@ -27,11 +27,11 @@ and every number of bits up to `2^64`, the advantage against Keccak-f[1600] (`ga
 keccakF`: the most a program of at most that many bits wins the game within that time, its
 output's check included) is at most twice the average advantage against a uniformly random
 permutation, and `2^-200`. Assume the same of Keccak-f's two twelve-round halves `U` and `V` in the
-proof-challenge game against a pair of permutations (`KeccakHalvesAsHardAsRandom c`): there
-Keccak-256 is the sponge over `V ∘ U`, a challenge group is bad for the doom at the two halves, and
-a program may ask for `V ∘ U` at `c` steps a call and for each half at `(c + 1) / 2` steps
-(`proofAdvantage c T`); at Keccak's halves (`keccakHalves`) the advantage is at most twice the
-average over the pairs of permutations, and `2^-200`. The cap of `2^64` bits keeps out programs
+proof-challenge game, a game over a pair of permutations (`proofGame`,
+`KeccakHalvesAsHardAsRandom c`): there Keccak-256 is the sponge over `V ∘ U`, a challenge group is
+bad for the doom at the two halves, and a program may ask for `V ∘ U` at `c` steps a call and for
+each half at `(c + 1) / 2` steps (`proofGame.advantage c T`); at Keccak's halves (`keccakHalves`)
+the advantage is at most twice the average over the pairs of permutations, and `2^-200`. The cap of `2^64` bits keeps out programs
 that hold tables large enough to compute Keccak-f[1600] in fewer steps; the `2^-200` covers times
 so short that a game is won only by luck of the permutations.
 
@@ -127,7 +127,7 @@ forward the adversary's calls, which make the adversary's time count `(c + 18) /
 the reduction's, and the rounding of a node's extraction to `2^51` steps. -/
 theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom c)
+    (hProof : KeccakHalvesAsHardAsRandom c proofGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -156,7 +156,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- as the average pair of permutations in the proof-challenge game, up to `2^-200`, for
     -- programs of the same running time and length of at most `2^64` bits, at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom c)
+    (hProof : KeccakHalvesAsHardAsRandom c proofGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -176,7 +176,7 @@ root node count of at most `40` and an output of size at most `2^45` with probab
 `2^-65`, and likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures
     (hCollision : KeccakAsHardAsRandom (2 ^ 12) collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom (2 ^ 12))
+    (hProof : KeccakHalvesAsHardAsRandom (2 ^ 12) proofGame)
     (hBatching : KeccakAsHardAsRandom (2 ^ 12) batchingGame)
     (hMembership : KeccakAsHardAsRandom (2 ^ 12) membershipGame)
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :

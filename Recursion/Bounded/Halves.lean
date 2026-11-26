@@ -356,8 +356,8 @@ theorem halvesAdversary_then {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) (stored 
 
 theorem proofAdvantageFor_attained (c : ℕ) (T : Tables) (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
-    ∃ P : OracleProgram, P.bits ≤ bits ∧ proofAdvantageFor G c T time bits =
-      Pr[salt | ∃ r ∈ P.halvesOutputFor G c T salt time, WinsProofAt G T salt r] :=
+    ∃ P : OracleProgram, P.bits ≤ bits ∧ (proofGameFor G).advantageFor G c T time bits =
+      Pr[salt | ∃ r ∈ P.pairOutputFor G (proofGameFor G) c T salt time, WinsProofAt G T salt r] :=
   iSup_programs_attained _ bits hne
 
 open Classical in
@@ -384,12 +384,14 @@ theorem fst_run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt
 /-- **Where the stored program's checked output wins, the adversary's output against the pair is a
 salted proof escape**, and so the event holds on every run. -/
 theorem halvesAdversary_wins {c : ℕ} (time bits : ℕ) {P : OracleProgram} (hP : P.bits ≤ bits)
-    (T : Tables) (salt : Salt) {r : ProofRecords} (hr : r ∈ P.halvesOutputFor G c T salt time) :
+    (T : Tables) (salt : Salt) {r : ProofRecords}
+    (hr : r ∈ P.pairOutputFor G (proofGameFor G) c T salt time) :
     simulateQ (modelAnswers tablesAns T)
         (halvesAdversary G c time bits (programBits bits P) salt (splitSeed G T salt)) =
       pure (splitRecords T (splitSeed G T salt) r) := by
-  have hr' : P.halvesOutputFor G c T salt time = some r := hr
-  unfold OracleProgram.halvesOutputFor at hr'
+  have hr' : P.pairOutputFor G (proofGameFor G) c T salt time = some r := hr
+  unfold OracleProgram.pairOutputFor at hr'
+  dsimp only [proofGameFor] at hr'
   obtain ⟨⟨result, steps⟩, hrun, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨r', hdec, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨⟨⟩, hguard, hr'⟩ := Option.bind_eq_some_iff.mp hr'
@@ -441,7 +443,7 @@ theorem prEvent_uniformSalt_bind {β : Type} (k : Salt → ProbComp β) (E : β 
 /-- **The advantage at a pair is at most the escape of the adversary of its best program.** -/
 theorem proofAdvantage_le_saltedRun {c : ℕ} (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) (T : Tables) :
-    proofAdvantageFor G c T time bits ≤
+    (proofGameFor G).advantageFor G c T time bits ≤
       Pr{let z ← saltedRun G (halvesAdversary G c time bits
           (programBits bits (bestHalvesProgram G c time bits T))) T}[
         SaltedProofEscape G z.1 T z.2.1] := by
@@ -466,7 +468,7 @@ theorem proofAdvantage_le_saltedRun {c : ℕ} (time bits : ℕ)
 data**, at `bits + 1` stored bits and `2 (time - c · seedEvaluations G) / c` half queries. -/
 theorem tablesAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
     let Q := 2 * (time - c * seedEvaluations G) / c
-    𝔼[T | proofAdvantageFor G c T time bits] ≤
+    𝔼[T | (proofGameFor G).advantageFor G c T time bits] ≤
       2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)
           (6 * (bits + 1 + 512) * (4 * saltBlocks G + (2 ^ 23 + 2) * Q)) +
         2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
@@ -479,7 +481,7 @@ theorem tablesAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
     rw [ENNReal.div_eq_inv_mul]
     gcongr with T
     exact proofAdvantage_le_saltedRun G time bits hne T
-  · have h0 : ∀ T, proofAdvantageFor G c T time bits = 0 := fun T ↦
+  · have h0 : ∀ T, (proofGameFor G).advantageFor G c T time bits = 0 := fun T ↦
       le_antisymm (iSup₂_le fun P hP ↦ absurd ⟨P, hP⟩ hne) bot_le
     simp only [tablesAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
 

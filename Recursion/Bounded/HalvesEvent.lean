@@ -17,7 +17,7 @@ public import RecursionStatement.Salted.Halves
 
 At Keccak's halves `T` (`keccakHalves`):
 
-* `halvesOutputFor_of_run`: a program whose run against Keccak-f[1600] returns proof records has
+* `pairOutputFor_of_run`: a program whose run against Keccak-f[1600] returns proof records has
   the same run against `T`, its calls answered by `V ∘ U` at the same price
   (`ContinuesWith.map`), and so the same checked output.
 * `winsProofAt_of_winsProof`: records that win the proof game win it over `T`: the seed, the keyed
@@ -81,15 +81,15 @@ theorem runWith_of_run {P : OracleProgram} {c time : ℕ}
 
 /-- **At Keccak's halves, the checked output of a program's records** is the records its run
 against Keccak-f[1600] returns, where the run and the check fit in the time. -/
-theorem halvesOutputFor_of_run {R : OracleProgram}
+theorem pairOutputFor_of_run {R : OracleProgram}
     {G : SaltedGuest} {c : ℕ} {salt : Salt} {time tR : ℕ} {v : MachineValue} {r : ProofRecords}
     (hrun : R.run c keccakF time (encodeValue (salt, seedUnder G keccakF salt)) = some (v, tR))
     (hdec : decodeValue v = some r) (ht : tR + c * proofEvaluationsFor G r ≤ time) :
-    R.halvesOutputFor G c keccakHalves salt time = some r := by
+    R.pairOutputFor G (proofGameFor G) c keccakHalves salt time = some r := by
   have hs : seedUnder G keccakHalves.perm salt = seedUnder G keccakF salt := by
     rw [Seg.keccakHalves_perm]
-  unfold OracleProgram.halvesOutputFor
-  dsimp only
+  unfold OracleProgram.pairOutputFor
+  dsimp only [proofGameFor]
   rw [hs, runWith_of_run hrun (by simp only; omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, hdec]
   simp only [guard, ht, ↓reduceIte]

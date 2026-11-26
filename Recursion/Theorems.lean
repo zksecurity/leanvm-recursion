@@ -216,7 +216,7 @@ leanVM's doom on reachable histories (`splitDoomDecides`, `SplitDoomDecides`). E
 injective on the state's bits (leanVM's `round_injective`, `LeanVM/Protocol/Keccak/Perm.lean`) and
 so bijective. At Keccak's halves a program's run against
 Keccak-f[1600] within its time is its run against the pair, its calls answered by `V ∘ U`
-(`Salted.halvesOutputFor_of_run`), and records that win the proof game win the proof-challenge game
+(`Salted.pairOutputFor_of_run`), and records that win the proof game win the proof-challenge game
 over the pair (`Salted.winsProofAt_of_winsProof`), a bad group for the certificate's doom being
 one for the doom at Keccak's segments. Their axioms are Lean's three.
 
@@ -1676,9 +1676,9 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 #guard_msgs in
 #print axioms Recursion.KeccakPrice.keccakFProgram_shifted
 
-/-- info: 'Recursion.Salted.halvesOutputFor_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Salted.pairOutputFor_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Salted.halvesOutputFor_of_run
+#print axioms Recursion.Salted.pairOutputFor_of_run
 
 /-- info: 'Recursion.Salted.winsProofAt_of_winsProof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

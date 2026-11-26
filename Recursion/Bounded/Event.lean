@@ -34,7 +34,7 @@ against Keccak-f[1600] has an accepted root, is aware, its root's node count is 
 one of the four games is won by the checked output, within `reductionTime G c time proofs size`
 steps, of the reduction at that game's part of the records: the collision, batching and membership
 games against Keccak-f[1600], the proof-challenge game over Keccak's halves (`keccakHalves`), where
-the reduction's run is its run against Keccak-f[1600] (`halvesOutputFor_of_run`) and a won proof
+the reduction's run is its run against Keccak-f[1600] (`pairOutputFor_of_run`) and a won proof
 game is won over the pair (`winsProofAt_of_winsProof`). The
 reduction forwards the adversary's run (`forward_run`), then finishes on its output, the preparation
 asking for Keccak-f[1600], within the extraction time and `c` steps for each of the preparation's
@@ -166,8 +166,8 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     let time' := reductionTime G c time proofs size
     (∃ r ∈ (aggregationReduction G A proofs size 0).checkedOutputFor G (collisionGameFor G) c
         keccakF salt time', (collisionGameFor G).Wins keccakF salt r) ∨
-      (∃ r ∈ (aggregationReduction G A proofs size 1).halvesOutputFor G c keccakHalves salt
-        time', WinsProofAt G keccakHalves salt r) ∨
+      (∃ r ∈ (aggregationReduction G A proofs size 1).pairOutputFor G (proofGameFor G) c
+        keccakHalves salt time', WinsProofAt G keccakHalves salt r) ∨
       (∃ r ∈ (aggregationReduction G A proofs size 2).checkedOutputFor G (batchingGameFor G) c
         keccakF salt time', (batchingGameFor G).Wins keccakF salt r) ∨
       (∃ r ∈ (aggregationReduction G A proofs size 3).checkedOutputFor G (membershipGameFor G) c
@@ -284,7 +284,7 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
   obtain ⟨k1, k3, k4⟩ := won_keccak G salt records
   rcases hwin with h | h | h | h
   · exact Or.inl ⟨_, checkedOutput_part (game := collisionGameFor G) hr0 hd0 ht0, k1.mpr h⟩
-  · exact Or.inr (Or.inl ⟨_, halvesOutputFor_of_run hr1 hd1 ht1,
+  · exact Or.inr (Or.inl ⟨_, pairOutputFor_of_run hr1 hd1 ht1,
       winsProofAt_of_winsProof G salt _ h⟩)
   · exact Or.inr (Or.inr (Or.inl ⟨_, checkedOutput_part (game := batchingGameFor G) hr2 hd2 ht2,
       k3.mpr h⟩))

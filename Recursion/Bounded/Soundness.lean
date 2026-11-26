@@ -13,7 +13,7 @@ import Recursion.Bounded.Assembly
 For a salted guest `G` that is correct (`SaltedGuest.Correct`) and whose seed takes at most `2^21`
 evaluations, at a call price `c`, under the hypotheses on Keccak at `G` for its collision, batching
 and membership games (`KeccakAsHardAsRandomFor G c`) and on Keccak-f's halves for its
-proof-challenge game (`KeccakHalvesAsHardAsRandomFor G c`):
+proof-challenge game (`KeccakHalvesAsHardAsRandomFor G c (proofGameFor G)`):
 
 * `aggregationSoundnessExact_of_correct`: at `c ≥ 1`, for an adversary of at most `2^63` bits and
   a work of at most `2^88`, the event has probability at most
@@ -75,7 +75,7 @@ the reduction's, and the rounding of a node's extraction to `2^51` steps. -/
 theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
-    (hProof : KeccakHalvesAsHardAsRandomFor G c)
+    (hProof : KeccakHalvesAsHardAsRandomFor G c (proofGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
@@ -108,7 +108,7 @@ preparation's calls for the permutation, at most a `12`th of the size and `7`, c
 theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21) (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
-    (hProof : KeccakHalvesAsHardAsRandomFor G c)
+    (hProof : KeccakHalvesAsHardAsRandomFor G c (proofGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
@@ -140,7 +140,7 @@ likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21)
     (hCollision : KeccakAsHardAsRandomFor G (2 ^ 12) (collisionGameFor G))
-    (hProof : KeccakHalvesAsHardAsRandomFor G (2 ^ 12))
+    (hProof : KeccakHalvesAsHardAsRandomFor G (2 ^ 12) (proofGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G (2 ^ 12) (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G (2 ^ 12) (membershipGameFor G))
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 63) :

@@ -206,20 +206,20 @@ reduction at a part, of at most `2^64` bits, wins the proof-challenge game over 
 within the reduction's time with at most twice the bound against its bits and one stored about a
 uniformly random pair, at `2 (time' - c · seedEvaluations G) / c` half queries, and `2^-200`. -/
 theorem halvesGame_le {G : SaltedGuest} {c : ℕ} (hc : 1 ≤ c)
-    (hKeccak : KeccakHalvesAsHardAsRandomFor G c) (R : OracleProgram) (hR : R.bits ≤ 2 ^ 64)
-    (time' : ℕ) :
+    (hKeccak : KeccakHalvesAsHardAsRandomFor G c (proofGameFor G)) (R : OracleProgram)
+    (hR : R.bits ≤ 2 ^ 64) (time' : ℕ) :
     let Q := 2 * (time' - c * seedEvaluations G) / c
-    Pr[salt | ∃ r ∈ R.halvesOutputFor G c keccakHalves salt time',
+    Pr[salt | ∃ r ∈ R.pairOutputFor G (proofGameFor G) c keccakHalves salt time',
         WinsProofAt G keccakHalves salt r] ≤
       2 * (2 * Split.presetProofBound (Split.saltBlocks G) (Q + 4 * Split.saltBlocks G)
           (6 * (R.bits + 1 + 512) * (4 * Split.saltBlocks G + (2 ^ 23 + 2) * Q)) +
         2 * 2⁻¹ ^ 256) + 2⁻¹ ^ 200 := by
   intro Q
-  have h1 : Pr[salt | ∃ r ∈ R.halvesOutputFor G c keccakHalves salt time',
+  have h1 : Pr[salt | ∃ r ∈ R.pairOutputFor G (proofGameFor G) c keccakHalves salt time',
       WinsProofAt G keccakHalves salt r] ≤
-      proofAdvantageFor G c keccakHalves time' R.bits :=
+      (proofGameFor G).advantageFor G c keccakHalves time' R.bits :=
     le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
-      Pr[salt | ∃ r ∈ P.halvesOutputFor G c keccakHalves salt time',
+      Pr[salt | ∃ r ∈ P.pairOutputFor G (proofGameFor G) c keccakHalves salt time',
         WinsProofAt G keccakHalves salt r]) R le_rfl
   refine h1.trans ((hKeccak time' R.bits hR).trans ?_)
   gcongr
@@ -264,7 +264,7 @@ than `2^64 - 2` proofs. -/
 theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (hSeed : seedEvaluations G ≤ 2 ^ 21)
     (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
-    (hProof : KeccakHalvesAsHardAsRandomFor G c)
+    (hProof : KeccakHalvesAsHardAsRandomFor G c (proofGameFor G))
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
