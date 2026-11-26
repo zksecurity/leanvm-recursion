@@ -391,12 +391,12 @@ theorem halvesAdversary_wins {c : ℕ} (time bits : ℕ) {P : OracleProgram} (hP
       pure (splitRecords T (splitSeed G T salt) r) := by
   have hr' : P.pairOutputFor G (proofGameFor G) c T salt time = some r := hr
   unfold OracleProgram.pairOutputFor at hr'
-  dsimp only [proofGameFor] at hr'
   obtain ⟨⟨result, steps⟩, hrun, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨r', hdec, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨⟨⟩, hguard, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   have hrr : r' = r := Option.some_injective _ hr'
   subst hrr
+  have hdec : (decodeValue result : Option ProofRecords) = some r' := hdec
   have hle : steps + c * proofEvaluationsFor G r' ≤ time := by
     unfold guard at hguard
     split at hguard

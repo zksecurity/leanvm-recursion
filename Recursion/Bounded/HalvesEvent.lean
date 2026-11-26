@@ -81,15 +81,15 @@ theorem runWith_of_run {P : OracleProgram} {c time : ℕ}
 
 /-- **At Keccak's halves, the checked output of a program's records** is the records its run
 against Keccak-f[1600] returns, where the run and the check fit in the time. -/
-theorem pairOutputFor_of_run {R : OracleProgram}
-    {G : SaltedGuest} {c : ℕ} {salt : Salt} {time tR : ℕ} {v : MachineValue} {r : ProofRecords}
+theorem pairOutputFor_of_run {R : OracleProgram} {game : PairGame}
+    {G : SaltedGuest} {c : ℕ} {salt : Salt} {time tR : ℕ} {v : MachineValue} {r : game.Output}
     (hrun : R.run c keccakF time (encodeValue (salt, seedUnder G keccakF salt)) = some (v, tR))
-    (hdec : decodeValue v = some r) (ht : tR + c * proofEvaluationsFor G r ≤ time) :
-    R.pairOutputFor G (proofGameFor G) c keccakHalves salt time = some r := by
+    (hdec : decodeValue v = some r) (ht : tR + c * game.evaluations r ≤ time) :
+    R.pairOutputFor G game c keccakHalves salt time = some r := by
   have hs : seedUnder G keccakHalves.perm salt = seedUnder G keccakF salt := by
     rw [Seg.keccakHalves_perm]
   unfold OracleProgram.pairOutputFor
-  dsimp only [proofGameFor]
+  dsimp only
   rw [hs, runWith_of_run hrun (by simp only; omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, hdec]
   simp only [guard, ht, ↓reduceIte]

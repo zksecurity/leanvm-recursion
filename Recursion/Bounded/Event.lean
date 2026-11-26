@@ -284,7 +284,7 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
   obtain ⟨k1, k3, k4⟩ := won_keccak G salt records
   rcases hwin with h | h | h | h
   · exact Or.inl ⟨_, checkedOutput_part (game := collisionGameFor G) hr0 hd0 ht0, k1.mpr h⟩
-  · exact Or.inr (Or.inl ⟨_, pairOutputFor_of_run hr1 hd1 ht1,
+  · exact Or.inr (Or.inl ⟨_, pairOutputFor_of_run (game := proofGameFor G) hr1 hd1 ht1,
       winsProofAt_of_winsProof G salt _ h⟩)
   · exact Or.inr (Or.inr (Or.inl ⟨_, checkedOutput_part (game := batchingGameFor G) hr2 hd2 ht2,
       k3.mpr h⟩))
