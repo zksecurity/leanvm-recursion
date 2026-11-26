@@ -15,7 +15,7 @@ public import RecursionStatement.Seg.Test
 # The proof-challenge game over a pair of permutations
 
 Keccak-f[1600] is the composition `V ∘ U` of its two twelve-round segments `U` and `V`
-(`KeccakHalves`). The proof-challenge game is played over a pair of permutations `T = (U, V)` of
+(`keccakHalves`). The proof-challenge game is played over a pair of permutations `T = (U, V)` of
 the Keccak state (`Tables`): Keccak-256 is the sponge over `V ∘ U`, and the challenges are bad for
 the doom at the two halves (`SaltedProofEscape`).
 
@@ -36,7 +36,7 @@ seed (`splitRecords`), they are a salted proof escape at `T`. **The advantage**
 with its checked output, over a uniformly random salt.
 
 **The hypothesis on Keccak-f's halves** (`KeccakHalvesAsHardAsRandomFor G callPrice`): for every
-time and every number of bits up to `2^64`, the advantage at Keccak's halves is at most twice the
+time and every number of bits up to `2^64`, the advantage at `keccakHalves` is at most twice the
 average advantage over the pairs of permutations of the Keccak state (`tablesAverage`), and
 `2^-200`.
 -/
@@ -142,9 +142,9 @@ noncomputable def tablesAverage (X : Tables → ℝ≥0∞) : ℝ≥0∞ :=
 proof-challenge game of the guest `G`, up to `2^-200`, for programs of the same running time and
 length of at most `2^64` bits, at `c` steps a call. -/
 def KeccakHalvesAsHardAsRandomFor (c : ℕ) : Prop :=
-  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantageFor G c T time bits ≤
-      2 * tablesAverage (fun T' ↦ proofAdvantageFor G c T' time bits) + 2⁻¹ ^ 200
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantageFor G c keccakHalves time bits ≤
+      2 * tablesAverage (fun T ↦ proofAdvantageFor G c T time bits) + 2⁻¹ ^ 200
 
 end
 end Recursion.Salted

@@ -210,11 +210,11 @@ at the segment functions (`Seg.leanVmSpec₂`); at Keccak's segments it is the d
 the split experiment, at most `2^37` half queries and escape `2^-128` per group. Their axioms are
 Lean's three.
 
-`keccakTables` is the pair of Keccak's two twelve-round segments as permutations of the state,
-whose segment functions are Keccak's segments and whose composition is Keccak-f[1600]
-(`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
-reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
-state's bits (`Seg.round_injective`) and so bijective. At Keccak's halves a program's run against
+`keccakHalves` is the pair of Keccak's two twelve-round segments as permutations of the state. Its
+composition is Keccak-f[1600] (`keccakHalvesPerm`), and at it the split experiment's test is
+leanVM's doom on reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is
+injective on the state's bits (leanVM's `round_injective`, `LeanVM/Protocol/Keccak/Perm.lean`) and
+so bijective. At Keccak's halves a program's run against
 Keccak-f[1600] within its time is its run against the pair, its calls answered by `V ∘ U`
 (`Salted.halvesOutputFor_of_run`), and records that win the proof game win the proof-challenge game
 over the pair (`Salted.winsProofAt_of_winsProof`), a bad group for the certificate's doom being
@@ -290,19 +290,13 @@ def leanVmSplitTest₂ (prog : LeanVM.Semantics.LeanIsaProgram) :
       ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
   Seg.leanVmSplitTest₂ prog
 
-/-- **Keccak's halves as tables**: Keccak's two twelve-round segments as permutations. -/
-noncomputable def keccakTables : Split.Tables := Seg.keccakTables
-
-/-- **Keccak's tables are Keccak's halves**: their segment functions are Keccak's segments and
-their composition `V ∘ U` is Keccak-f[1600]. -/
-theorem keccakTablesHalves : KeccakHalves keccakTables := Seg.keccakTables_halves
+/-- **Keccak's halves compose to Keccak-f[1600]**: `V ∘ U` at `keccakHalves` is the permutation of
+leanVM's hash. -/
+theorem keccakHalvesPerm : keccakHalves.perm = LeanVM.Parameters.keccakF1600 :=
+  Seg.keccakHalves_perm
 
 /-- **At Keccak's halves, the split experiment's test is leanVM's doom** on reachable histories. -/
-theorem splitDoomDecides : SplitDoomDecides keccakTables := Seg.splitDoomDecides
-
-/-- Keccak's halves and the test at them, checked against the statement library. -/
-example : ∃ T, KeccakHalves T ∧ SplitDoomDecides T :=
-  ⟨keccakTables, keccakTablesHalves, splitDoomDecides⟩
+theorem splitDoomDecides : SplitDoomDecides keccakHalves := Seg.splitDoomDecides
 
 /-- The lemmas behind the end theorems, checked against the statement library. -/
 example : LeanVmDoomDecides := leanVmDoomDecides
@@ -1318,13 +1312,9 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 #guard_msgs in
 #print axioms Recursion.Seg.splitDoom₂_iff
 
-/-- info: 'Recursion.keccakTables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.keccakHalvesPerm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.keccakTables
-
-/-- info: 'Recursion.keccakTablesHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.keccakTablesHalves
+#print axioms Recursion.keccakHalvesPerm
 
 /-- info: 'Recursion.splitDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

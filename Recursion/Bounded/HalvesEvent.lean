@@ -9,12 +9,13 @@ module
 
 public import Recursion.Salted.Continues
 public import Recursion.Seg.ProofTest
+public import Recursion.Seg.Perm
 public import RecursionStatement.Salted.Halves
 
 /-!
 # The proof game at Keccak's halves
 
-For tables `T` that are Keccak's halves (`KeccakHalves T`):
+At Keccak's halves `T` (`keccakHalves`):
 
 * `halvesOutputFor_of_run`: a program whose run against Keccak-f[1600] returns proof records has
   the same run against `T`, its calls answered by `V ∘ U` at the same price
@@ -55,9 +56,10 @@ theorem decode_pairQuery_call {v : MachineValue} {q : PermutationQuery KeccakSta
   · cases h
 
 /-- **At Keccak's halves, a call is answered as Keccak-f[1600] answers it.** -/
-theorem pairAnswer_call {T : Tables} (hT : KeccakHalves T) (q : PermutationQuery KeccakState) :
-    pairAnswer T (.call q) = permutationAnswer keccakF q := by
-  have hp : T.perm = keccakF1600 := hT.2
+theorem pairAnswer_call (q : PermutationQuery KeccakState) :
+    pairAnswer keccakHalves (.call q) = permutationAnswer keccakF q := by
+  have hp : keccakHalves.perm = keccakF1600 := Seg.keccakHalves_perm
+  generalize keccakHalves = T at hp ⊢
   rcases q with x | y
   · exact congrFun hp x
   · have hinj : Function.Injective keccakF1600 := by
@@ -70,24 +72,25 @@ theorem pairAnswer_call {T : Tables} (hT : KeccakHalves T) (q : PermutationQuery
     exact hinj (hy.trans (Function.invFun_eq (f := keccakF1600) ⟨_, hy⟩).symm)
 
 /-- **A run against Keccak-f[1600] within its time is the run against Keccak's halves.** -/
-theorem runWith_of_run {T : Tables} (hT : KeccakHalves T) {P : OracleProgram} {c time : ℕ}
+theorem runWith_of_run {P : OracleProgram} {c time : ℕ}
     {x : MachineValue} {out : MachineValue × ℕ} (h : P.run c keccakF time x = some out)
-    (ht : out.2 ≤ time) : P.runWith (pairAnswer T) (pairPrice c) time x = some out := by
+    (ht : out.2 ≤ time) : P.runWith (pairAnswer keccakHalves) (pairPrice c) time x = some out := by
   obtain ⟨v₀, p₀, h0, hc⟩ := continues_of_run h
   exact runWith_of_continuesWith h0 (hc.map PairQuery.call (fun _ _ ↦ decode_pairQuery_call)
-    (pairAnswer_call hT) (fun _ ↦ rfl)) ht
+    pairAnswer_call (fun _ ↦ rfl)) ht
 
 /-- **At Keccak's halves, the checked output of a program's records** is the records its run
 against Keccak-f[1600] returns, where the run and the check fit in the time. -/
-theorem halvesOutputFor_of_run {T : Tables} (hT : KeccakHalves T) {R : OracleProgram}
+theorem halvesOutputFor_of_run {R : OracleProgram}
     {G : SaltedGuest} {c : ℕ} {salt : Salt} {time tR : ℕ} {v : MachineValue} {r : ProofRecords}
     (hrun : R.run c keccakF time (encodeValue (salt, seedUnder G keccakF salt)) = some (v, tR))
     (hdec : decodeValue v = some r) (ht : tR + c * proofEvaluationsFor G r ≤ time) :
-    R.halvesOutputFor G c T salt time = some r := by
-  have hs : seedUnder G T.perm salt = seedUnder G keccakF salt := by rw [hT.2]
+    R.halvesOutputFor G c keccakHalves salt time = some r := by
+  have hs : seedUnder G keccakHalves.perm salt = seedUnder G keccakF salt := by
+    rw [Seg.keccakHalves_perm]
   unfold OracleProgram.halvesOutputFor
   dsimp only
-  rw [hs, runWith_of_run hT hrun (by simp only; omega)]
+  rw [hs, runWith_of_run hrun (by simp only; omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, hdec]
   simp only [guard, ht, ↓reduceIte]
   rfl
@@ -116,9 +119,11 @@ theorem badGroup_deployed {prog : LeanIsaProgram} {input : PublicInput₂}
   · exact fun h ↦ hnD ((Seg.leanVmDoomDecides₂ prog input _ hr₂).1 h)
 
 /-- **At Keccak's halves, records that win the proof game win it over the pair.** -/
-theorem winsProofAt_of_winsProof {T : Tables} (hT : KeccakHalves T) (G : SaltedGuest)
-    (salt : Salt) (r : ProofRecords) (h : WinsProof G salt r) : WinsProofAt G T salt r := by
-  obtain ⟨hseg, hp⟩ := hT
+theorem winsProofAt_of_winsProof (G : SaltedGuest) (salt : Salt) (r : ProofRecords)
+    (h : WinsProof G salt r) : WinsProofAt G keccakHalves salt r := by
+  have hseg : Seg.tableSegments keccakHalves = deployedSegments := Seg.keccakHalves_segments
+  have hp : keccakHalves.perm = keccakF1600 := Seg.keccakHalves_perm
+  generalize keccakHalves = T at hseg hp ⊢
   obtain ⟨hcol, p, hpm, hacc, hev⟩ := h
   have hseed : splitSeed G T salt = seedOfSalt G.program salt := by
     simp only [splitSeed, hp]

@@ -209,19 +209,19 @@ theorem halvesGame_le {G : SaltedGuest} {c : ℕ} (hc : 1 ≤ c)
     (hKeccak : KeccakHalvesAsHardAsRandomFor G c) (R : OracleProgram) (hR : R.bits ≤ 2 ^ 64)
     (time' : ℕ) :
     let Q := 2 * (time' - c * seedEvaluations G) / c
-    Pr[salt | ∃ r ∈ R.halvesOutputFor G c Seg.keccakTables salt time',
-        WinsProofAt G Seg.keccakTables salt r] ≤
+    Pr[salt | ∃ r ∈ R.halvesOutputFor G c keccakHalves salt time',
+        WinsProofAt G keccakHalves salt r] ≤
       2 * (2 * Split.presetProofBound (Split.saltBlocks G) (Q + 4 * Split.saltBlocks G)
           (6 * (R.bits + 1 + 512) * (4 * Split.saltBlocks G + (2 ^ 23 + 2) * Q)) +
         2 * 2⁻¹ ^ 256) + 2⁻¹ ^ 200 := by
   intro Q
-  have h1 : Pr[salt | ∃ r ∈ R.halvesOutputFor G c Seg.keccakTables salt time',
-      WinsProofAt G Seg.keccakTables salt r] ≤
-      proofAdvantageFor G c Seg.keccakTables time' R.bits :=
+  have h1 : Pr[salt | ∃ r ∈ R.halvesOutputFor G c keccakHalves salt time',
+      WinsProofAt G keccakHalves salt r] ≤
+      proofAdvantageFor G c keccakHalves time' R.bits :=
     le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
-      Pr[salt | ∃ r ∈ P.halvesOutputFor G c Seg.keccakTables salt time',
-        WinsProofAt G Seg.keccakTables salt r]) R le_rfl
-  refine h1.trans ((hKeccak _ Seg.keccakTables_halves time' R.bits hR).trans ?_)
+      Pr[salt | ∃ r ∈ P.halvesOutputFor G c keccakHalves salt time',
+        WinsProofAt G keccakHalves salt r]) R le_rfl
+  refine h1.trans ((hKeccak time' R.bits hR).trans ?_)
   gcongr
   exact tablesAverage_le G hc time' R.bits
 

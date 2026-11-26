@@ -30,7 +30,7 @@ permutation, and `2^-200`. Assume the same of Keccak-f's two twelve-round halves
 proof-challenge game against a pair of permutations (`KeccakHalvesAsHardAsRandom c`): there
 Keccak-256 is the sponge over `V ∘ U`, a challenge group is bad for the doom at the two halves, and
 a program may ask for `V ∘ U` at `c` steps a call and for each half at `(c + 1) / 2` steps
-(`proofAdvantage c T`); at Keccak's halves (`KeccakHalves`) the advantage is at most twice the
+(`proofAdvantage c T`); at Keccak's halves (`keccakHalves`) the advantage is at most twice the
 average over the pairs of permutations, and `2^-200`. The cap of `2^64` bits keeps out programs
 that hold tables large enough to compute Keccak-f[1600] in fewer steps; the `2^-200` covers times
 so short that a game is won only by luck of the permutations.

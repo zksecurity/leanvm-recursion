@@ -21,13 +21,14 @@ pp.unicode.fun = true
 # count in the salted statement: the count in the statement's digest, one more than the sum of the
 # children's counts, each positive and below `2^60`, so that a child's count is below its parent's
 # and a tree whose first nodes, as many as its root's count, have held counts has at most its
-# root's count of nodes (`Salted/Node.lean`).
+# root's count of nodes (`Salted/Node.lean`), and with the two twelve-round segments of
+# Keccak-f[1600] as permutations of the state (`Protocol/Keccak/Perm.lean`).
 # It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
 # checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "c4d412b09de9c62609677cd1ff2549247db52179"
+rev = "8628fbd6dd18910e2230e7ac61897128629a5c52"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.

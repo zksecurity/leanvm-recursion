@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Seg.Keys
 public import RecursionStatement.Split
+public import LeanVM.Protocol.Keccak.Perm
 
 /-!
 # leanVM's doom at two ideal halves
@@ -26,15 +27,15 @@ per group (`Recursion.Seg.splitTest`).
 
 `SegmentDoomSparse`: the same bound for the doom at any two segment functions, bijective or not,
 for every program and public input.
-`KeccakHalves T`: the segment functions of `T` are Keccak's segments (`deployedSegments`) and its
-composition `V ∘ U` is Keccak-f[1600]. `SplitDoomDecides T`: at `T`, `splitDoom` is leanVM's doom
-on reachable histories.
+`keccakHalves`: the pair of Keccak-f[1600]'s two twelve-round segments as permutations of the state
+(`keccakSegmentPerm`). `SplitDoomDecides T`: at `T`, `splitDoom` is leanVM's doom on reachable
+histories.
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom Recursion.Split
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakGkr Recursion.Split
 open scoped ENNReal
 
 @[expose] public section
@@ -76,10 +77,9 @@ def SplitDoomSparse (prog : LeanIsaProgram) (input : PublicInput) : Prop :=
     Boundary h → (programOf prog input).after h = some p → Seg.splitDoom prog input T h →
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (Seg.splitDoom prog input T) h p ≤ 2⁻¹ ^ 128
 
-/-- **Keccak's halves**: tables whose segment functions are Keccak's two twelve-round segments and
-whose composition `V ∘ U` is Keccak-f[1600], the permutation of leanVM's hash. -/
-def KeccakHalves (T : Tables) : Prop :=
-  Seg.tableSegments T = deployedSegments ∧ T.perm = keccakF1600
+/-- **Keccak-f's halves**: the pair `(U, V)` of Keccak-f[1600]'s two twelve-round segments, rounds
+`0` to `11` and rounds `12` to `23`, as permutations of the state. -/
+noncomputable def keccakHalves : Tables := (keccakSegmentPerm 0, keccakSegmentPerm 1)
 
 /-- **At the tables `T`, the doom at the two halves is leanVM's doom** on reachable
 histories. -/
