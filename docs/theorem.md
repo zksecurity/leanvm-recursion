@@ -13,15 +13,15 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
-/-- The same for the proof-challenge game, in which Keccak-f's two halves are compared with
-a pair of permutations. -/
-def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+/-- The same for a game over a pair of permutations, in which Keccak-f's two halves are compared
+with the average pair. -/
+def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
+    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom c)
+    (hProof : KeccakHalvesAsHardAsRandom c proofGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -55,13 +55,14 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 | `output.nodeCount` | The node count the root is accepted with: the number of proofs the root declares for its tree. A node's count is one more than the sum of its children's ([the salted leanVM](protocol.md#the-node-relation-and-the-guest)), so the extracted tree has at most that many nodes unless a node is not as its parent declared. | same |
 | `WitnessesExtracted salt output` | Every leanXMSS and leanSPHINCS claim of the root statement has, at some node, a raw signature that verifies; and for a DA root, some node's matrix opens the claim derived from the root, with Reed–Solomon codewords as rows. | same |
 | `Game`, `collisionGame`, `batchingGame`, `membershipGame` | What a game is, and three of the four games ([the games](games.md)). | `RecursionStatement/Salted/Comparison.lean`, `RecursionStatement/AggregationSoundness.lean` |
+| `PairGame`, `proofGame` | A game over a pair of permutations (`PermutationPair`), with the parts of a `Game` and a pair in the place of `f`, and the fourth game, the proof-challenge game ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
 | `game.advantage c f time bits` | The best probability of winning a game against `f` at `c` steps a call ([the games](games.md#the-hypotheses)). | same |
 | `KeccakAsHardAsRandom c game` | The hypothesis on Keccak for one game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 | `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | `RecursionStatement/Salted/Comparison.lean` |
 | `keccakHalves` | The pair `(U, V)` of Keccak-f's two halves as permutations of the state: `U` is its first twelve rounds and `V` its last twelve, so `V ∘ U` is Keccak-f (`keccakHalvesPerm`). | `RecursionStatement/Seg/Test.lean` |
-| `proofAdvantage c T time bits` | The best probability of winning the proof-challenge game over the pair `T`, for programs that may ask for `V ∘ U` at `c` steps and for `U` or `V` alone at $\lfloor (c + 1)/2 \rfloor$ ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
-| `𝔼[T \| X]` | The average of `X` over all pairs `T` of permutations of the 1600-bit state (`tablesAverage`). It is written like the average over permutations, and the type of the bound variable decides which is meant. | `RecursionStatement/Salted/Halves.lean` |
-| `KeccakHalvesAsHardAsRandom c` | The hypothesis on Keccak for the proof-challenge game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
+| `game.advantage c T time bits`, for a `PairGame` | The best probability of winning the game against the pair `T`, for programs that may ask for `V ∘ U` at `c` steps and for `U` or `V` alone at $\lfloor (c + 1)/2 \rfloor$ ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
+| `𝔼[T \| X]` | The average of `X` over all pairs `T` of permutations of the 1600-bit state (`pairAverage`). It is written like the average over permutations, and the type of the bound variable decides which is meant. | `RecursionStatement/Salted/Halves.lean` |
+| `KeccakHalvesAsHardAsRandom c game` | The hypothesis on Keccak-f's halves for one game over a pair, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 
 ## The model of computation
 
@@ -117,8 +118,8 @@ Under the range hypothesis, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{13} \
 [A toy version](toy.md) gives the same argument for one Merkle tree and one game.
 
 1. **The reduction.** A program runs the adversary and passes on each of its calls. On the adversary's output it runs the preparation, which asks for Keccak-f to hash the key, the listed inputs, the root statement's claim lists and the root statement; then the tree extractor on the prepared output, which walks at most `proofs` nodes; then it writes records of the extracted proofs and checks them. If every node of the walk satisfies the node relation with the statement and the count its parent gave it, the tree has no more nodes than the root's count, the walk has entered all of them, and every claim of the root reaches a signature (`length_le_of_explained`). So on the event some node fails, and one game's part of the records wins that game against Keccak-f within the reduction's time (`event_wins`).
-2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, at most $2^{64}$, so with at most twice the average advantage and $2^{-200}$. For the proof-challenge game, the reduction's run against Keccak-f is its run against Keccak-f's halves, and a win is a win over that pair (`halvesOutputFor_of_run`, `winsProofAt_of_winsProof`).
-3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), whose queries and checking evaluations are together at most `time / c` on every run, and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`). For the proof-challenge game it stores the best program for the pair, and its half queries are at most twice `time / c` (`tablesAverage_le`, `Recursion/Bounded/Halves.lean`).
+2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, at most $2^{64}$, so with at most twice the average advantage and $2^{-200}$. For the proof-challenge game, the reduction's run against Keccak-f is its run against Keccak-f's halves, and a win is a win over that pair (`pairOutputFor_of_run`, `winsProofAt_of_winsProof`).
+3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), whose queries and checking evaluations are together at most `time / c` on every run, and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`). For the proof-challenge game it stores the best program for the pair, and its half queries are at most twice `time / c` (`pairAverage_le`, `Recursion/Bounded/Halves.lean`).
 4. **A random permutation.** The advantages against a random permutation are bounded by proved theorems (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`, `Recursion/Bounded/IdealBounds.lean`), and so is the proof-challenge game's against a random pair (`SaltedSplitStoredBound`, `halvesTerm_le`; [evidence](evidence.md)). Their sum is the exact bound.
 
 ## Where the three bits go

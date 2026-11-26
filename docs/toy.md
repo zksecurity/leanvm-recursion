@@ -130,7 +130,7 @@ The proof of `aggregationSoundness` has the same six steps ([how the proof goes]
 | hashing up the paths | the preparation, the tree extractor, and writing the records for the games |
 | step 1 | the extractor's statement about one proof and the guest's correctness, at every node (`event_wins`) |
 | the collision game | four games; on the event, one of them is won |
-| step 5 | `average_le_idealAdvantage`, `tablesAverage_le` |
+| step 5 | `average_le_idealAdvantage`, `pairAverage_le` |
 | the bound of step 6 | `idealAdvantage_collision_le`, `idealAdvantage_challenge_le`, `SaltedSplitStoredBound` |
 
 What has no counterpart in the toy:

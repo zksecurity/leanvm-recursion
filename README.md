@@ -13,15 +13,15 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits] + 2⁻¹ ^ 200
 
-/-- The same for the proof-challenge game, in which Keccak-f's two halves are compared with
-a pair of permutations. -/
-def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+/-- The same for a game over a pair of permutations, in which Keccak-f's two halves are compared
+with the average pair. -/
+def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
+    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom c)
+    (hProof : KeccakHalvesAsHardAsRandom c proofGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -104,7 +104,7 @@ structure Game where
   evaluations : Output → ℕ
 ```
 
-`Wins f salt output` is the check with `f` in the place of Keccak-f, and `evaluations output` is the number of times the check evaluates `f`. Three of the four games have this form. The proof-challenge game has the same parts with a pair of permutations in the place of `f`.
+`Wins f salt output` is the check with `f` in the place of Keccak-f, and `evaluations output` is the number of times the check evaluates `f`. Three of the four games have this form. The proof-challenge game is a game over a pair (`PairGame`), which has the same parts with a pair of permutations (`PermutationPair`) in the place of `f`.
 
 ### The four games
 
@@ -112,7 +112,7 @@ The first game is about collisions. The other three are about Fiat–Shamir chal
 
 **The collision game** (`collisionGame`). The program outputs salted hash inputs of the kinds that occur in a tree: the inputs of Merkle leaves and nodes, statements, and data-availability claims and roots. It wins when two different inputs have the same Keccak-256 digest, or when one has the all-zero digest, which the aggregation program reads as "no data-availability claim". Every Merkle root and every statement digest in a tree binds its data only as long as no such pair is found.
 
-**The proof-challenge game** (`WinsProofAt`). The program outputs statements with proofs. It also outputs a list of hash inputs: the Merkle leaves and nodes behind the roots in its proofs. It wins when the verifier accepts one of the proofs and a group of that proof's challenges is bad. Whether a challenge is bad depends on the data the prover committed to before it, and a Merkle root alone does not show that data. So the check reads the committed data off this list of hash inputs, and it counts a win only when the list has no collision and contains every hash input the verifier relied on. The positions at which the verifier opens a commitment are challenges too, and they are bad when a codeword that the listed data does not support passes the checks at them. At most a $2^{-128}$ share of a group's challenges are bad.
+**The proof-challenge game** (`proofGame`). The program outputs statements with proofs. It also outputs a list of hash inputs: the Merkle leaves and nodes behind the roots in its proofs. It wins when the verifier accepts one of the proofs and a group of that proof's challenges is bad. Whether a challenge is bad depends on the data the prover committed to before it, and a Merkle root alone does not show that data. So the check reads the committed data off this list of hash inputs, and it counts a win only when the list has no collision and contains every hash input the verifier relied on. The positions at which the verifier opens a commitment are challenges too, and they are bad when a codeword that the listed data does not support passes the checks at them. At most a $2^{-128}$ share of a group's challenges are bad.
 
 This game differs from the other three in one respect. leanVM proves Keccak evaluations inside its proofs: an execution that hashes contains, for each evaluation of Keccak-f, the input, the output and the state after the first 12 of the 24 rounds, and the proof shows that each half was computed correctly. Whether a challenge is bad therefore depends on the two halves of Keccak-f. So this game is stated for a pair of permutations `(U, V)` in the place of the two halves: the hashing and the challenges use `V ∘ U`, and the definition of a bad challenge uses `U` and `V`.
 
@@ -138,15 +138,15 @@ The theorem assumes `KeccakAsHardAsRandom c game` for the collision, batching an
 - **The cap** `bits ≤ 2 ^ 64`. On the machine, a table written into a program costs one step to look up, whatever its size, so a very long program can hold tables that make Keccak-f cheaper to compute. The property is therefore stated only for programs of at most $2^{64}$ bits, which is two exabytes.
 - **The slack** `2⁻¹ ^ 200` covers running times so small that a game is won only by luck of the permutation, where a factor 2 is not enough ([the games](docs/games.md#the-hypotheses)). It is far below every term of the bound.
 
-For the proof-challenge game the theorem assumes the same property with pairs in the place of permutations:
+For a game over a pair the same property is stated with pairs in the place of permutations, and the theorem assumes it for the proof-challenge game, `KeccakHalvesAsHardAsRandom c proofGame`:
 
 ```lean
-def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
+def KeccakHalvesAsHardAsRandom (c : ℕ) (game : PairGame) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
+    game.advantage c keccakHalves time bits ≤ 2 * 𝔼[T | game.advantage c T time bits] + 2⁻¹ ^ 200
 ```
 
-`keccakHalves` is the pair of Keccak-f's two halves, `proofAdvantage c T` is the advantage in the proof-challenge game over a pair `T`, and `𝔼[T | …]` is here the average over all pairs of permutations. A program in this game may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
+`keccakHalves` is the pair of Keccak-f's two halves, `game.advantage c T` is the advantage in the game against a pair `T`, and `𝔼[T | …]` is here the average over all pairs of permutations. A program in a game over a pair may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
 
 The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation plus the slack. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average, up to the slack. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
 

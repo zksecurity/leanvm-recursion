@@ -60,21 +60,21 @@ inductive HalfQuery where
   | inv (i : Half) (y : KeccakState)
   deriving DecidableEq
 abbrev SplitOracles := unifSpec + (HalfQuery →ₒ KeccakState)
-abbrev Tables : Type := Equiv.Perm KeccakState × Equiv.Perm KeccakState
-def Tables.ans (T : Tables) : HalfQuery → KeccakState
+abbrev PermutationPair : Type := Equiv.Perm KeccakState × Equiv.Perm KeccakState
+def PermutationPair.ans (T : PermutationPair) : HalfQuery → KeccakState
   | .fwd .u x => T.1 x | .fwd .v x => T.2 x | .inv .u y => T.1.symm y | .inv .v y => T.2.symm y
-def Tables.perm (T : Tables) : KeccakState → KeccakState := fun s ↦ T.2 (T.1 s)
+def PermutationPair.perm (T : PermutationPair) : KeccakState → KeccakState := fun s ↦ T.2 (T.1 s)
 abbrev SplitLog : Type := List (HalfQuery × KeccakState)
-def loggedSplit (T : Tables) : QueryImpl SplitOracles (StateT SplitLog ProbComp)
+def loggedSplit (T : PermutationPair) : QueryImpl SplitOracles (StateT SplitLog ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => StateT.mk fun ℓ ↦ pure (T.ans q, ℓ ++ [(q, T.ans q)])
 def halfCost : SplitOracles.Domain → ℕ | .inl _ => 0 | .inr _ => 1
 abbrev SplitAdversary : Type := OracleComp SplitOracles (PublicInput × Proof)
-def uniformTables : ProbComp Tables :=
+def uniformPair : ProbComp PermutationPair :=
   letI := SampleableType.ofFintype (Equiv.Perm KeccakState)
   do let U ← $ᵗ Equiv.Perm KeccakState; let V ← $ᵗ Equiv.Perm KeccakState; pure (U, V)
-def splitExperiment (A : SplitAdversary) : ProbComp (Tables × (PublicInput × Proof) × SplitLog) := do
-  let T ← uniformTables
+def splitExperiment (A : SplitAdversary) : ProbComp (PermutationPair × (PublicInput × Proof) × SplitLog) := do
+  let T ← uniformPair
   let (z, ℓ) ← (simulateQ (loggedSplit T) A).run []
   pure (T, z, ℓ)
 
@@ -102,12 +102,12 @@ def splitListed (ℓ : SplitLog) : List Bytes := (keccakEvaluationsOfTranscript 
 
 abbrev Key : Type := HalfQuery
 structure GroupTest (P : VerifierProgram Bool) (w : ℕ) (δ : ℝ≥0∞) where
-  D : Tables → List Ev → Prop
+  D : PermutationPair → List Ev → Prop
   keys : List Ev → Finset Key
   card_keys : ∀ h, P.Reachable h → Boundary h → (keys h).card ≤ w
-  local_ : ∀ h, P.Reachable h → Boundary h → ∀ T T' : Tables, (∀ k ∈ keys h, T.ans k = T'.ans k) →
+  local_ : ∀ h, P.Reachable h → Boundary h → ∀ T T' : PermutationPair, (∀ k ∈ keys h, T.ans k = T'.ans k) →
     ∀ h', h <+: h' → NoBnd h h' → (D T h' ↔ D T' h')
-  sparse : ∀ (T : Tables) {h p}, P.Reachable h → Boundary h → P.after h = some p → D T h →
+  sparse : ∀ (T : PermutationPair) {h p}, P.Reachable h → Boundary h → P.after h = some p → D T h →
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (D T) h p ≤ δ
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
@@ -115,7 +115,7 @@ def LeavesDoomWith (D : List Ev → Prop) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) (h h_e : List Ev) : Prop :=
   h_e <+: listedHistory prog input hash perm L π ∧ Boundary h ∧
     GroupEnd (programOf prog input) h h_e ∧ D h ∧ ¬ D h_e
-def SplitEscape {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest (programOf prog input) w δ) (T : Tables)
+def SplitEscape {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest (programOf prog input) w δ) (T : PermutationPair)
     (ℓ : SplitLog) (π : Proof) : Prop :=
   let hash : Bytes → Option Digest := fun x ↦ some (Id.run (keccak256With (fun s ↦ pure (T.perm s)) x))
   let perm : KeccakState → Option KeccakState := fun s ↦ some (T.perm s)
@@ -144,7 +144,7 @@ end Recursion.Split
 **Choices and what is not expressed directly.**
 
 - **Eager tables.** The tables are two eagerly drawn uniform `Equiv.Perm`s, not leanVM's lazy edge list. This is the paper's experiment verbatim, and the event can read `T` directly. The full verifier, the true hash and the features need no referee queries. The price is one generic lemma, eager ≡ lazy from a partial graph, which no repository has (§3, P1). A lazy statement in the style of `Rpm.runAdversaryThen` would need a referee that queries every boundary's batch. It would still need the same lemma inside the proof, for the private trial. Use `verifierQueries` (Errors.lean:36) instead of the literal `v`.
-- **The test is a doom predicate on histories.** It is `D : Tables → List Ev → Prop` with one batch `keys h`, locality along the group, and sparsity through leanVM's `esc` with the work discount. The paper's class also lets a test read the full consumed states and the issuing address `x` (consolidated, F6). Neither can be stated for an event on the *listed history*, because `Ev` carries challenges, not states, and the history does not determine `x`. leanVM's guest test (Lemma 6) needs neither. The general tape-based class could be stated as a separate lemma about trials. The library statement should not carry it.
+- **The test is a doom predicate on histories.** It is `D : PermutationPair → List Ev → Prop` with one batch `keys h`, locality along the group, and sparsity through leanVM's `esc` with the work discount. The paper's class also lets a test read the full consumed states and the issuing address `x` (consolidated, F6). Neither can be stated for an event on the *listed history*, because `Ev` carries challenges, not states, and the history does not determine `x`. leanVM's guest test (Lemma 6) needs neither. The general tape-based class could be stated as a separate lemma about trials. The library statement should not carry it.
 - **"Every consistent view" becomes "every pair of permutations `T`".** By `local_`, and by extending a consistent partial view to permutations (`exists_perm_extends`, common/Common/Model.lean:312), this equals F5's quantifier.
 - **`esc` versus the paper's truncated test.** `esc` follows the group to its end, with no overflow cap at `g`. The paper's test stops at `g` states and calls overflow a miss. Requiring `esc ≤ δ` is the stronger hypothesis, so it is harmless for the guest. The proof uses `g` only for the length of groups inside accepted runs, at most `v` calls.
 - **No completeness guard.** The event drops `WitnessEscape`'s `OpensColumns → CompleteAt`. It is still bounded, because an opening of an unlisted row aborts the listed run, whose history is then `[]`. The witness version follows by monotonicity.

@@ -17,7 +17,7 @@
 |---|---|
 | `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs at a price of a call, their run and output. |
 | `RecursionStatement/Salted/Comparison.lean` | `Game`, three of the four games (`collisionGameFor`, `batchingGameFor`, `membershipGameFor`), the checked output, `Game.advantageFor`, `𝔼[f \| …]`, `KeccakAsHardAsRandomFor`; the local games on whole records (`LocalGame`), `IdealAdversary`, `LocalGame.idealAdvantage`. |
-| `RecursionStatement/Salted/Halves.lean` | The proof-challenge game over a pair of permutations: queries to the pair and their prices (`PairQuery`, `pairAnswer`, `pairPrice`), `WinsProofAt`, `proofAdvantageFor`, `tablesAverage`, `KeccakHalvesAsHardAsRandomFor`. |
+| `RecursionStatement/Salted/Halves.lean` | Games over a pair of permutations: queries to the pair and their prices (`PairQuery`, `pairAnswer`, `pairPrice`), `PairGame`, the checked output, `PairGame.advantageFor`, `𝔼[T \| …]`, `KeccakHalvesAsHardAsRandomFor`; the proof-challenge game (`proofGameFor`, `WinsProofAt`). |
 | `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The games' records and checks, and the counts of checking evaluations (`seedEvaluations`, `Records.evaluations`). |
 | `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `WitnessesExtractedFor`. |
 | `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt and the tree extracted to a depth. |

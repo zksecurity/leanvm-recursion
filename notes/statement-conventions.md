@@ -32,7 +32,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     -- up to `2^-200`, for programs of the same running time and length of at most `2^64` bits,
     -- at `c` steps a call.
     (hCollision : KeccakAsHardAsRandom c collisionGame)
-    (hProof : KeccakHalvesAsHardAsRandom c)
+    (hProof : KeccakHalvesAsHardAsRandom c proofGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
@@ -63,7 +63,7 @@ def Game.advantageFor (game : Game) (G : SaltedGuest) (callPrice : ℕ)
     Pr[salt | ∃ output ∈ P.checkedOutputFor G game callPrice f salt time, game.Wins f salt output]
 ```
 
-Three games have this form: `collisionGame`, `batchingGame` and `membershipGame`; each counts the seed's evaluations (`seedEvaluations G`) and its own records'. The proof-challenge game is stated over a pair of permutations in the place of Keccak-f's two halves, because leanVM proves Keccak-f inside its proofs in two halves and the definition of a bad challenge evaluates them: the hashing and the challenges run over `V ∘ U`, doom reads `U` and `V`, and a program may ask for a half at half the price of a call (`RecursionStatement/Salted/Halves.lean`). Its hypothesis is `KeccakHalvesAsHardAsRandom c`: at Keccak-f's halves (`keccakHalves`) the advantage is at most twice the average over pairs, and the slack. With one permutation in the hashing and the fixed Keccak-f inside doom, the ideal world would lack the sharing of one function between the two that the real world has.
+Three games have this form: `collisionGame`, `batchingGame` and `membershipGame`; each counts the seed's evaluations (`seedEvaluations G`) and its own records'. The proof-challenge game, `proofGame`, is a game over a pair of permutations in the place of Keccak-f's two halves (`PairGame`), because leanVM proves Keccak-f inside its proofs in two halves and the definition of a bad challenge evaluates them: the hashing and the challenges run over `V ∘ U`, doom reads `U` and `V`, and a program may ask for a half at half the price of a call (`RecursionStatement/Salted/Halves.lean`). Its hypothesis is `KeccakHalvesAsHardAsRandom c proofGame`: at Keccak-f's halves (`keccakHalves`) the advantage is at most twice the average over pairs, and the slack. With one permutation in the hashing and the fixed Keccak-f inside doom, the ideal world would lack the sharing of one function between the two that the real world has.
 
 The model of computation:
 
