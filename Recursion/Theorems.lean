@@ -292,7 +292,7 @@ def leanVmSplitTest₂ (prog : LeanVM.Semantics.LeanIsaProgram) :
 
 /-- **Keccak's halves compose to Keccak-f[1600]**: `V ∘ U` at `keccakHalves` is the permutation of
 leanVM's hash. -/
-theorem keccakHalvesPerm : keccakHalves.perm = LeanVM.Parameters.keccakF1600 :=
+theorem keccakHalvesPerm : keccakHalves.perm = LeanVM.Semantics.keccakF1600 :=
   Seg.keccakHalves_perm
 
 /-- **At Keccak's halves, the split experiment's test is leanVM's doom** on reachable histories. -/

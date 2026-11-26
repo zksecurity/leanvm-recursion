@@ -41,7 +41,7 @@ The share is proved for the verifier with a second public input. At every reacha
 
 #### Over a pair of permutations
 
-leanVM proves Keccak-f inside its proofs, in two segments of twelve rounds, and commits to the state between them. So whether a history is doomed depends on the two segments, evaluated on committed rows. The game is therefore stated over a pair $T = (U, V)$ of permutations of the Keccak state (`Tables`; `WinsProofAt`, `SaltedProofEscape`, `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/SplitSalted.lean`): Keccak-256 and the challenges run over $V \circ U$, and doom is the verifier's doom with $U$ and $V$ in the place of the segments (`Seg.seededAt₂`). At Keccak-f's halves (`KeccakHalves T`: the segments are Keccak's and $V \circ U$ is Keccak-f; such a pair exists, `keccakTables_halves`) this is the game above (`winsProofAt_of_winsProof`, `Recursion/Bounded/HalvesEvent.lean`).
+leanVM proves Keccak-f inside its proofs, in two segments of twelve rounds, and commits to the state between them. So whether a history is doomed depends on the two segments, evaluated on committed rows. The game is therefore stated over a pair $T = (U, V)$ of permutations of the Keccak state (`Tables`; `WinsProofAt`, `SaltedProofEscape`, `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/SplitSalted.lean`): Keccak-256 and the challenges run over $V \circ U$, and doom is the verifier's doom with $U$ and $V$ in the place of the segments (`Seg.seededAt₂`). At Keccak-f's halves (`keccakHalves`: $U$ is its first twelve rounds and $V$ its last twelve, each a permutation of the state, and $V \circ U$ is Keccak-f, `keccakHalvesPerm`) this is the game above (`winsProofAt_of_winsProof`, `Recursion/Bounded/HalvesEvent.lean`).
 
 A player of this game may ask for $V \circ U$ forwards or backwards at `c` steps, as in the other games, and for $U$ or $V$ alone, forwards or backwards, at $\lfloor (c + 1)/2 \rfloor$ steps (`PairQuery`, `pairAnswer`, `pairPrice`). The share of bad challenges is $2^{-128}$ at every two functions in the place of the segments (`segmentDoomSparse₂`), and doom reads them at no more than $2^{37}$ states fixed before a group's challenges, also over the readings with fewer listed columns (`segmentDoomReadsKeys₂`, `segmentKeys_mono`).
 
@@ -84,8 +84,9 @@ The end theorem takes this property for the collision, batching and membership g
 
 ```lean
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
-  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c keccakHalves time bits ≤
+      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
 ```
 
 - `game.advantage c f time bits` is the largest probability, over the salt, with which an oracle program of at most `bits` bits wins `game` against `f`, a call at `c` steps (`Game.advantageFor`). The program's output counts only if its run and `c` steps for each evaluation of checking the output together take at most `time` steps (`OracleProgram.checkedOutputFor`).

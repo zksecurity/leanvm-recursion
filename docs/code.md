@@ -30,7 +30,7 @@
 | `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor for one proof, its statement about one proof, the erasure decoder, and the prices of the extractor's parts, among them a lookup in an index of one level (`lookupPrice`) and the index built in one go (`buildIndexPrice`). |
 | `RecursionStatement/Events.lean`, `BadChallenges.lean` | The events of one proof, and bad challenges. |
 | `RecursionStatement/Aggregation.lean` | The batching and membership errors. |
-| `RecursionStatement/Doom.lean`, `Doom/`, `SecondDigest/Doom.lean`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `SplitSalted.lean`, `RootGuard.lean` | Doom with Keccak's two segments as parameters, for leanVM's verifier with one public input and for the salted verifier with two; the model of two random halves; the proof-challenge game against a random pair with stored data (`SaltedSplitStoredBound`); and roots absorbed before challenges. |
+| `RecursionStatement/Doom.lean`, `Doom/`, `SecondDigest/Doom.lean`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `SplitSalted.lean`, `RootGuard.lean` | Doom with Keccak's two segments as parameters, for leanVM's verifier with one public input and for the salted verifier with two; the pair of Keccak-f's two halves (`keccakHalves`, `Seg/Test.lean`); the model of two random halves; the proof-challenge game against a random pair with stored data (`SaltedSplitStoredBound`); and roots absorbed before challenges. |
 
 On the fork branch:
 
@@ -41,6 +41,7 @@ On the fork branch:
 | `LeanVM/Salted/ProgramCode.lean` | `MachineProgram.bits`, a program's length in bits. |
 | `LeanVM/SecondDigest/` | The verifier with a second public input, its public-input phase and its certificate. |
 | `LeanVM/SaltedGuest/EndDecoder.lean`, `EndCorrect.lean` | The salted guest with its compiled decoder, and its correctness. |
+| `LeanVM/Protocol/Keccak/Perm.lean` | Keccak-f's two segments of twelve rounds as permutations of the state (`keccakSegmentPerm`). |
 
 ## Proofs
 

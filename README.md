@@ -16,8 +16,9 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
 /-- The same for the proof-challenge game, in which Keccak-f's two halves are compared with
 a pair of permutations. -/
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
-  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c keccakHalves time bits ≤
+      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -142,11 +143,12 @@ For the proof-challenge game the theorem assumes the same property with pairs in
 
 ```lean
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
-  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c keccakHalves time bits ≤
+      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
 ```
 
-`T` is the pair of Keccak-f's two halves (`KeccakHalves T`), `proofAdvantage c T` is the advantage in the proof-challenge game over a pair, and `tablesAverage` is the average over all pairs of permutations. A program in this game may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
+`keccakHalves` is the pair of Keccak-f's two halves, `proofAdvantage c T` is the advantage in the proof-challenge game over a pair `T`, and `tablesAverage` is the average over all pairs of permutations. A program in this game may ask for `V ∘ U` at `c` steps, as in the other games, and also for `U` or `V` alone at half that price. An honest prover needs the halves, because it has to write the state between them into its execution.
 
 The left side is the advantage against Keccak-f, and the right side is twice the average advantage against a random permutation plus the slack. So the property says: with the same running time and the same program length, the best program against Keccak-f wins the game at most twice as often as the best program against a random permutation does on average, up to the slack. On the right side the best program is chosen for each permutation separately, so it may be written with full knowledge of that permutation. This makes the right side larger and the assumption weaker. The factor 2 leaves room for a fixed permutation being slightly easier than the average by chance.
 
@@ -243,7 +245,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 |---|---|
 | `Recursion/AggregationSoundness.lean` | The theorem shown above, its exact form and the figures. |
 | `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest, `KeccakAsHardAsRandom` and `KeccakHalvesAsHardAsRandom`. |
-| `RecursionStatement/Salted/OracleProgram.lean`, `Comparison.lean`, `Halves.lean` | Programs that may ask for the permutation, what a game is, the collision, batching and membership games and the advantage; the proof-challenge game over a pair of permutations. |
+| `RecursionStatement/Salted/OracleProgram.lean`, `Comparison.lean`, `Halves.lean`, `RecursionStatement/Seg/Test.lean` | Programs that may ask for the permutation, what a game is, the collision, batching and membership games and the advantage; the proof-challenge game over a pair of permutations, and Keccak-f's two halves as a pair (`keccakHalves`). |
 | `RecursionStatement/Salted/Games.lean` | The games' checks. |
 | `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree and the event. |
 | `RecursionStatement/Salted/TreeProgram.lean`, `Recursion/GuestCorrect.lean` | What a correct guest is, the salted guest's correctness and the tree extractor's running time. |

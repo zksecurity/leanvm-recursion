@@ -16,8 +16,9 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
 /-- The same for the proof-challenge game, in which Keccak-f's two halves are compared with
 a pair of permutations. -/
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
-  ∀ T, KeccakHalves T → ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c T time bits ≤ 2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+  ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
+    proofAdvantage c keccakHalves time bits ≤
+      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
 
 theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
@@ -58,7 +59,7 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 | `game.advantage c f time bits` | The best probability of winning a game against `f` at `c` steps a call ([the games](games.md#the-hypotheses)). | same |
 | `KeccakAsHardAsRandom c game` | The hypothesis on Keccak for one game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
 | `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | `RecursionStatement/Salted/Comparison.lean` |
-| `KeccakHalves T` | The pair `T = (U, V)` of permutations is Keccak-f's two halves: `U` and `V` are its two segments of twelve rounds, and `V ∘ U` is Keccak-f. | `RecursionStatement/Seg/Test.lean` |
+| `keccakHalves` | The pair `(U, V)` of Keccak-f's two halves as permutations of the state: `U` is its first twelve rounds and `V` its last twelve, so `V ∘ U` is Keccak-f (`keccakHalvesPerm`). | `RecursionStatement/Seg/Test.lean` |
 | `proofAdvantage c T time bits` | The best probability of winning the proof-challenge game over the pair `T`, for programs that may ask for `V ∘ U` at `c` steps and for `U` or `V` alone at $\lfloor (c + 1)/2 \rfloor$ ([the games](games.md#over-a-pair-of-permutations)). | `RecursionStatement/Salted/Halves.lean`, `RecursionStatement/AggregationSoundness.lean` |
 | `tablesAverage X` | The average of `X` over all pairs of permutations of the 1600-bit state. | `RecursionStatement/Salted/Halves.lean` |
 | `KeccakHalvesAsHardAsRandom c` | The hypothesis on Keccak for the proof-challenge game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
