@@ -466,7 +466,7 @@ theorem proofAdvantage_le_saltedRun {c : ℕ} (time bits : ℕ)
 data**, at `bits + 1` stored bits and `2 (time - c · seedEvaluations G) / c` half queries. -/
 theorem tablesAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
     let Q := 2 * (time - c * seedEvaluations G) / c
-    tablesAverage (fun T ↦ proofAdvantageFor G c T time bits) ≤
+    𝔼[T | proofAdvantageFor G c T time bits] ≤
       2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)
           (6 * (bits + 1 + 512) * (4 * saltBlocks G + (2 ^ 23 + 2) * Q)) +
         2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by

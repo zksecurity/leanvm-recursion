@@ -37,8 +37,8 @@ with its checked output, over a uniformly random salt.
 
 **The hypothesis on Keccak-f's halves** (`KeccakHalvesAsHardAsRandomFor G callPrice`): for every
 time and every number of bits up to `2^64`, the advantage at `keccakHalves` is at most twice the
-average advantage over the pairs of permutations of the Keccak state (`tablesAverage`), and
-`2^-200`.
+average advantage over the pairs of permutations of the Keccak state (`𝔼[T | …]`,
+`tablesAverage`), and `2^-200`.
 -/
 
 namespace Recursion.Salted
@@ -138,13 +138,18 @@ of a pair. -/
 noncomputable def tablesAverage (X : Tables → ℝ≥0∞) : ℝ≥0∞ :=
   (∑ T : Tables, X T) / Fintype.card Tables
 
+/-- `𝔼[T | X]`: the average of `X` over a uniformly random pair `T` of permutations of the Keccak
+state. It shares its form with the average over a permutation (`permutationAverage`); the type of
+the bound variable, a pair or a permutation, decides which one is meant. -/
+notation3 "𝔼[" (...) " | " r:(scoped X => tablesAverage X) "]" => r
+
 /-- **Keccak-f's halves are at most twice as easy as an average pair** of permutations in the
 proof-challenge game of the guest `G`, up to `2^-200`, for programs of the same running time and
 length of at most `2^64` bits, at `c` steps a call. -/
 def KeccakHalvesAsHardAsRandomFor (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
     proofAdvantageFor G c keccakHalves time bits ≤
-      2 * tablesAverage (fun T ↦ proofAdvantageFor G c T time bits) + 2⁻¹ ^ 200
+      2 * 𝔼[T | proofAdvantageFor G c T time bits] + 2⁻¹ ^ 200
 
 end
 end Recursion.Salted

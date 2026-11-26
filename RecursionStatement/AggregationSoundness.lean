@@ -105,8 +105,7 @@ proof-challenge game, up to `2^-200`, for programs of the same running time and 
 `2^64` bits, at `c` steps a call. -/
 def KeccakHalvesAsHardAsRandom (c : ℕ) : Prop :=
   ∀ time bits : ℕ, bits ≤ 2 ^ 64 →
-    proofAdvantage c keccakHalves time bits ≤
-      2 * tablesAverage (proofAdvantage c · time bits) + 2⁻¹ ^ 200
+    proofAdvantage c keccakHalves time bits ≤ 2 * 𝔼[T | proofAdvantage c T time bits] + 2⁻¹ ^ 200
 
 /-- **The root is accepted** for a salt: with `seed` the salt's seed, the root's node count is
 positive, the verifier with a second public digest, with the IV `seed` and the keyed hash, accepts
