@@ -48,8 +48,8 @@ def edgePair : Common.PermutationQuery KeccakState × KeccakState → KeccakStat
 
 open Classical in
 /-- An emitted edge is new: its `U` half or its `V` half is new at the query, both are known after
-it, and it is the table's. -/
-theorem edgeSem_pair {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+it, and it is the pair's. -/
+theorem edgeSem_pair {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     (hc : Consistent T (ℓ ++ [e])) {ed : Common.PermutationQuery KeccakState × KeccakState}
     (h : edgeSem T ℓ e = some ed) :
     (edgePair ed).2 = T.perm (edgePair ed).1 ∧
@@ -66,33 +66,33 @@ theorem edgeSem_pair {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState
     try simp at h
   · obtain rfl := h
     rename_i hh
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     refine ⟨rfl, Or.inl hh.1, (hU x).mpr (Or.inr (by simp [uEdge])), (hV _).mpr (Or.inl hh.2)⟩
   · rename_i hh
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     split_ifs at h with hf <;> obtain rfl := h <;> simp only [edgePair]
-    · refine ⟨by simp [Tables.perm], Or.inr (by simpa using hh.1),
+    · refine ⟨by simp [PermutationPair.perm], Or.inr (by simpa using hh.1),
         (hU _).mpr (Or.inl hh.2), (hV _).mpr (Or.inr (by simp [vEdge]))⟩
-    · refine ⟨by simp [Tables.perm], Or.inr (by simpa using hh.1),
+    · refine ⟨by simp [PermutationPair.perm], Or.inr (by simpa using hh.1),
         (hU _).mpr (Or.inl hh.2), (hV _).mpr (Or.inr (by simp [vEdge]))⟩
   · obtain rfl := h
     rename_i hh
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     simp only [edgePair, Equiv.apply_symm_apply]
-    exact ⟨by simp [Tables.perm], Or.inl hh.1, (hU _).mpr (Or.inr (by simp [uEdge])),
+    exact ⟨by simp [PermutationPair.perm], Or.inl hh.1, (hU _).mpr (Or.inr (by simp [uEdge])),
       (hV _).mpr (Or.inl hh.2)⟩
   · obtain rfl := h
     rename_i hh
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     simp only [edgePair, Equiv.apply_symm_apply]
-    exact ⟨by simp [Tables.perm], Or.inr hh.1, (hU _).mpr (Or.inl hh.2),
+    exact ⟨by simp [PermutationPair.perm], Or.inr hh.1, (hU _).mpr (Or.inl hh.2),
       (hV _).mpr (Or.inr (by simp [vEdge]))⟩
 
-/-- **Each whole edge is emitted once**, the table's, with both halves known. -/
-theorem edges_projectLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
+/-- **Each whole edge is emitted once**, the pair's, with both halves known. -/
+theorem edges_projectLog {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) :
     ((projectLog ℓ).map fun ed ↦ (edgePair ed).1).Nodup ∧
       ∀ ed ∈ projectLog ℓ, (edgePair ed).2 = T.perm (edgePair ed).1 ∧
         (edgePair ed).1 ∈ uDom ℓ ∧ T.1 (edgePair ed).1 ∈ vDom ℓ := by
@@ -329,7 +329,7 @@ theorem replayAt_suffix (ℓ : SplitLog) {j j' : ℕ} (h : j ≤ j') :
     · exact List.suffix_refl _
 
 /-- The replay after one more query: its whole edge's step, if it completes one. -/
-theorem replayAt_succ {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
+theorem replayAt_succ {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
     (hj : j < ℓ.length) :
     replayAt ℓ (j + 1) = match edgeSem T (ℓ.take j) ℓ[j] with
       | some ed => (replayAt ℓ j).step ed
@@ -341,7 +341,7 @@ theorem replayAt_succ {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j :
   rcases edgeSem T (ℓ.take j) ℓ[j] with _ | ed <;> rfl
 
 /-- **Every path was added at one query**, as the path that query's edge adds. -/
-theorem mem_replayAt {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
+theorem mem_replayAt {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) :
     ∀ (j : ℕ) {p : KeccakState × Bytes}, p ∈ (replayAt ℓ j).spongePaths →
       p = (Vector.replicate 25 0, []) ∨
         ∃ j' < j, j' < ℓ.length ∧ newPath (replayAt ℓ j') (replayAt ℓ (j' + 1)) = some p
@@ -384,7 +384,7 @@ theorem mem_replayAt {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
 
 /-- **A new path is added only by a forward completion**: it extends the path its input
 continues, by the block between them, to its output. -/
-theorem newPath_fwd {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
+theorem newPath_fwd {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
     (hj : j < ℓ.length) {p : KeccakState × Bytes}
     (hp : newPath (replayAt ℓ j) (replayAt ℓ (j + 1)) = some p) :
     ∃ x, edgeSem T (ℓ.take j) ℓ[j] = some (.forward x, T.perm x) ∧
@@ -415,17 +415,17 @@ theorem newPath_fwd {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : �
 
 /-! ## Paths along a chain -/
 
-theorem edgesOf'_projectLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
+theorem edgesOf'_projectLog {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) :
     EdgesOf' T.perm (projectLog ℓ) := by
   intro ed hed
   have h := ((edges_projectLog hc).2 ed hed).1
   obtain ⟨q, a⟩ := ed
   rcases q with x | y <;> simp only [edgePair] at h <;> exact h.symm
 
-theorem replayInv_at {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (j : ℕ) :
+theorem replayInv_at {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) (j : ℕ) :
     ReplayInv T.perm (projectLog (ℓ.take j)) (replayAt ℓ j) := by
   rw [replayAt, dstates_replay]
-  exact replayInv_fold (fun a b h ↦ by simpa [Tables.perm] using h) _
+  exact replayInv_fold (fun a b h ↦ by simpa [PermutationPair.perm] using h) _
     (edgesOf'_projectLog (hc.take j)) (edges_projectLog (hc.take j)).1
 
 theorem find?_eq_of_unique {α : Type} (P : α → Bool) {l : List α} {a : α} (ha : a ∈ l)
@@ -435,7 +435,7 @@ theorem find?_eq_of_unique {α : Type} (P : α → Bool) {l : List α} {a : α} 
   · exact congrArg some (huniq b (List.mem_of_find?_eq_some h) (List.find?_some h))
 
 /-- The completion of a forward edge: the query, its newness and its whole edge. -/
-theorem fwdEdge_step {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
+theorem fwdEdge_step {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
     (h : FwdEdge T ℓ x) : ∃ (j : ℕ) (hj : j < ℓ.length),
       ℓ[j] = (.fwd .v (T.1 x), T.perm x) ∧ T.1 x ∉ vDom (ℓ.take j) ∧
       (∃ (i : ℕ) (hi : i < j), (uEdge (ℓ[i]'(lt_trans hi hj))).map Prod.fst = some x) ∧
@@ -469,7 +469,7 @@ theorem newPath_mem {R R' : TranscriptReplay} {p : KeccakState × Bytes}
   · cases h
 
 /-- The path a forward completion adds: the one it continues, extended by its block. -/
-theorem newPath_at_completion {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
+theorem newPath_at_completion {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
     (hj : j < ℓ.length) {x : KeccakState}
     (hed : edgeSem T (ℓ.take j) ℓ[j] = some (.forward x, T.perm x)) {p₀ : KeccakState × Bytes}
     (hfind : findPath (replayAt ℓ j) x = some p₀) :
@@ -491,7 +491,8 @@ theorem newPath_at_completion {T : Tables} {ℓ : SplitLog} (hc : Consistent T �
   simp [newPath]
 
 /-- **Off the flags the replay's paths end at states of distinct capacities.** -/
-theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem paths_cap8_inj {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     {j : ℕ} {p p' : KeccakState × Bytes} (hp : p ∈ (replayAt ℓ j).spongePaths)
     (hp' : p' ∈ (replayAt ℓ j).spongePaths) (hcap : cap8 p.1 = cap8 p'.1) : p = p' := by
   have hfwd : ∀ {q : KeccakState × Bytes} {j' : ℕ} (hj' : j' < ℓ.length),
@@ -506,7 +507,7 @@ theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf
     rw [Prod.ext_iff]
     refine ⟨hm, ?_⟩
     rw [ha, hm]
-    simp [Tables.ans, Tables.perm, hmx]
+    simp [PermutationPair.ans, PermutationPair.perm, hmx]
   have hz : cap8 (Vector.replicate 25 0 : KeccakState) = zero8 := rfl
   rcases mem_replayAt hc j hp with rfl | ⟨j1, -, hl1, hn1⟩ <;>
     rcases mem_replayAt hc j hp' with rfl | ⟨j2, -, hl2, hn2⟩
@@ -522,7 +523,8 @@ theorem paths_cap8_inj {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf
     rw [hn1] at hn2
     exact Option.some.inj hn2
 
-theorem findPath_eq {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ) {j : ℕ}
+theorem findPath_eq {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ) {j : ℕ}
     {p : KeccakState × Bytes} (hp : p ∈ (replayAt ℓ j).spongePaths) {x : KeccakState}
     (hcap : cap8 p.1 = cap8 x) : findPath (replayAt ℓ j) x = some p :=
   find?_eq_of_unique _ hp (by simpa [cap8] using hcap) fun q hq hqx ↦ by
@@ -536,7 +538,8 @@ def chainBytes (s x : ℕ → KeccakState) (c : ℕ) : Bytes :=
 /-- **A chain builds its path.** Off the flags, a chain of inputs `x c` from the zero state, each
 continuing the capacity of the state `s c` before it, each with both halves known, has a path of
 the replay ending at each of its outputs, with the blocks it absorbed, added at its completion. -/
-theorem chain_paths {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem chain_paths {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     (s x : ℕ → KeccakState) (n : ℕ) (hs0 : s 0 = Vector.replicate 25 0)
     (hs : ∀ c < n, s (c + 1) = T.perm (x c)) (hcap : ∀ c ≤ n, cap8 (x c) = cap8 (s c))
     (hu : ∀ c ≤ n, x c ∈ uDom ℓ) (hv : ∀ c ≤ n, T.1 (x c) ∈ vDom ℓ) :

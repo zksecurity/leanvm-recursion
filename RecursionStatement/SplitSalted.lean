@@ -24,13 +24,13 @@ the guest's IV input), computed with half queries before the adversary runs (`sp
 The adversary (`SaltedSplitAdversary`) receives the salt and the seed, makes half queries and
 outputs a list of inputs and public inputs with proofs (`SaltedOutput`); the keyed input under the
 seed of every listed input is then hashed with half queries (`listingCalls`, `seededSplit`). In the
-experiment with stored data (`storedSplitExperiment G f A`) the tables are uniform, `S` bits are
+experiment with stored data (`storedSplitExperiment G f A`) the pair is uniform, `S` bits are
 computed from all of them (`f`), the salt is uniform, and the seeded adversary runs on the bits.
 
 **The verifier** is the verifier with a second public digest at the public input of two digests
 whose second is the seed (`saltedInput`), with the keyed hash over `V ∘ U`: the seed at the IV
 input and Keccak-256 of the keyed input `σ ‖ 0^240 ‖ x` at every other input `x`
-(`splitKeyedHash`). Its doom at the tables is the doom at their halves (`Seg.seededAt₂`).
+(`splitKeyedHash`). Its doom at the pair is the doom at its halves (`Seg.seededAt₂`).
 
 **The event** (`SaltedProofEscape`): the adversary's list has no collision under the keyed hash,
 and the verifier accepts one of its proofs with the hash the list explains, where on the history
@@ -80,7 +80,7 @@ def splitSeedCalls (salt : Salt) : OracleComp SplitOracles Digest :=
   splitKeccak256 (saltString G salt)
 
 /-- **The seed over `V ∘ U`.** -/
-def splitSeed (T : Tables) (salt : Salt) : Digest :=
+def splitSeed (T : PermutationPair) (salt : Salt) : Digest :=
   Id.run (keccak256With (fun s ↦ pure (T.perm s)) (saltString G salt))
 
 /-! ## The experiment -/
@@ -114,22 +114,22 @@ def saltedInput (seed : Digest) (input : PublicInput) : PublicInput₂ :=
 
 /-- **The keyed hash over `V ∘ U`** under `seed`: the seed at the guest's IV input, and Keccak-256
 over `V ∘ U` of the keyed input at every other input. -/
-def splitKeyedHash (T : Tables) (seed : Digest) : Bytes → Option Digest := fun x ↦
+def splitKeyedHash (T : PermutationPair) (seed : Digest) : Bytes → Option Digest := fun x ↦
   some (if x = ivInput G.program then seed else
     Id.run (keccak256With (fun s ↦ pure (T.perm s)) (keyedInput seed x)))
 
 /-- **A salted proof escape**: under the salt's seed over `V ∘ U`, the list has no collision under
 the keyed hash, and the verifier with a second public digest accepts one of the proofs with the
 hash the list explains, where a group without an opening has challenges bad for the doom at the
-tables' halves, or an unsupported member or residual passes the query group of a completely listed
+pair's halves, or an unsupported member or residual passes the query group of a completely listed
 level. -/
-def SaltedProofEscape (salt : Salt) (T : Tables) (out : SaltedOutput) : Prop :=
+def SaltedProofEscape (salt : Salt) (T : PermutationPair) (out : SaltedOutput) : Prop :=
   let seed := splitSeed G T salt
   let hash := splitKeyedHash G T seed
   ¬ Collision G.program hash out.1 ∧ ∃ z ∈ out.2,
     Accepted (seededSecondDigest G.program (saltedInput seed z.1))
         (listedTable G.program hash out.1) (splitPerm T) z.2 ∧
-      (BadGroup (Seg.seededAt₂ (Seg.tableSegments T) G.program (saltedInput seed z.1)) hash
+      (BadGroup (Seg.seededAt₂ (Seg.pairSegments T) G.program (saltedInput seed z.1)) hash
           (splitPerm T) out.1 z.2 ∨
         QueryPassComplete (seededSecondDigest G.program (saltedInput seed z.1)) hash (splitPerm T)
           out.1 z.2)
@@ -170,13 +170,14 @@ noncomputable def presetProofBound (k n p : ℕ) : ℝ≥0∞ :=
 
 variable {S : ℕ}
 
-/-- **The salted split experiment with stored data**: uniform tables, `S` bits computed from all of
-them, a uniform salt, then the seeded adversary on the bits. The tables, the salt, the adversary's
+/-- **The salted split experiment with stored data**: a uniform pair, `S` bits computed from all of
+it, a uniform salt, then the seeded adversary on the bits. The pair, the salt, the adversary's
 output and its log. -/
-noncomputable def storedSplitExperiment (f : Tables → BitVec S)
-    (A : BitVec S → SaltedSplitAdversary) : ProbComp (Tables × Salt × SaltedOutput × SplitLog) :=
+noncomputable def storedSplitExperiment (f : PermutationPair → BitVec S)
+    (A : BitVec S → SaltedSplitAdversary) :
+    ProbComp (PermutationPair × Salt × SaltedOutput × SplitLog) :=
   do
-  let T ← uniformTables
+  let T ← uniformPair
   let salt ← $ᵗ Salt
   let z ← (simulateQ (loggedSplit T) (seededSplit G (A (f T)) salt)).run []
   pure (T, salt, z)
@@ -187,7 +188,7 @@ on them whose half queries and the cost of its output are together at most `Q` o
 salt and seed, a salted proof escape has probability at most twice the bound from
 `6 (S + 512) (4k + (2^23 + 2) Q)` preset edges at `Q + 4k` half queries, and `2 · 2^-256`. -/
 def SaltedSplitStoredBound : Prop :=
-  ∀ (G : SaltedGuest) (S : ℕ) (f : Tables → BitVec S) (A : BitVec S → SaltedSplitAdversary)
+  ∀ (G : SaltedGuest) (S : ℕ) (f : PermutationPair → BitVec S) (A : BitVec S → SaltedSplitAdversary)
     (Q : ℕ), (∀ a salt seed, QueryCostThenAtMost (A a salt seed) halfCost outputCost Q) →
     Pr{let r ← storedSplitExperiment G f A}[SaltedProofEscape G r.2.1 r.1 r.2.2.1] ≤
       2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)

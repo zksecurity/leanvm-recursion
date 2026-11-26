@@ -33,15 +33,15 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 variable {named : Bytes → Bytes} (V : SeededVerifier) (hash : Bytes → Option Digest)
   (L : List Bytes) (π : Proof)
 
-/-- The listed verifier's permutation calls on the tables. -/
-noncomputable def listedCalls (T : Tables) : List KeccakState :=
+/-- The listed verifier's permutation calls on the pair. -/
+noncomputable def listedCalls (T : PermutationPair) : List KeccakState :=
   verifyCalls (listedTable V.prog hash L) T.perm (verifierComp V.seed V.program π)
 
 variable {V hash L π}
 
 /-- **The listed run's calls complete forward**, off the flags of the main log, when they are
 among the referee's calls and the verifier follows the duplex discipline. -/
-theorem listedCalls_fwd {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Unit}
+theorem listedCalls_fwd {T : PermutationPair} {ℓA : SplitLog} {r : OracleComp PSpec Unit}
     (hcA : Consistent T ℓA) (hf : ¬ Flags named (mainLog T r ℓA))
     (hsub : ∀ x ∈ listedCalls V hash L π T, x ∈ refereeCalls T r)
     (hdup : DuplexVm (verifierComp V.seed V.program π) []) :
@@ -64,7 +64,8 @@ theorem listedCalls_fwd {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Uni
 
 /-- **The derived log answers the listed run as the listed answers do**, when its hash is the
 listed one. -/
-theorem agree_derived {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Unit} {rd : Reading}
+theorem agree_derived {T : PermutationPair} {ℓA : SplitLog} {r : OracleComp PSpec Unit}
+    {rd : Reading}
     (hcA : Consistent T ℓA) (hf : ¬ Flags named (mainLog T r ℓA))
     (hsub : ∀ x ∈ listedCalls V hash L π T, x ∈ refereeCalls T r)
     (hdup : DuplexVm (verifierComp V.seed V.program π) [])
@@ -86,7 +87,8 @@ theorem agree_derived {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Unit}
       ⟨listedCalls_fwd hcA hf hsub hdup s hs, rfl⟩
 
 /-- **The run on the derived log is the listed run.** -/
-theorem xverifyM_derived {T : Tables} {ℓA : SplitLog} {r : OracleComp PSpec Unit} {rd : Reading}
+theorem xverifyM_derived {T : PermutationPair} {ℓA : SplitLog} {r : OracleComp PSpec Unit}
+    {rd : Reading}
     (hcA : Consistent T ℓA) (hf : ¬ Flags named (mainLog T r ℓA))
     (hsub : ∀ x ∈ listedCalls V hash L π T, x ∈ refereeCalls T r)
     (hdup : DuplexVm (verifierComp V.seed V.program π) [])
@@ -116,7 +118,7 @@ theorem queriesUnder_answered (impl : QueryImpl KeccakCalls Option) {α : Type} 
 
 /-- **A listed group makes the listed run accept**: a nonempty listed history is a completed run,
 whose verdict is the full run's. -/
-theorem listed_accepted {T : Tables}
+theorem listed_accepted {T : PermutationPair}
     (hacc : Accepted V hash (splitPerm T) π)
     (hne : listedHistory V hash (splitPerm T) L π ≠ []) :
     Rom.verify (listedTable V.prog hash L) (splitPerm T) V.seed V.program π = some true := by

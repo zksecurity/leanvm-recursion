@@ -1,7 +1,7 @@
 /-
   Recursion.Split.PairLocal
 
-  A salted proof escape reads the tables only at the half queries of the seed's and the listing
+  A salted proof escape reads the pair only at the half queries of the seed's and the listing
   calls, of the listed verifications' calls, and of the keys of their listed histories.
 -/
 
@@ -11,9 +11,9 @@ import Recursion.Split.PairModel
 /-!
 # The reads of a salted proof escape
 
-A salted proof escape at the tables `T` reads `T` only at the half queries of the calls of the
+A salted proof escape at the pair `T` reads `T` only at the half queries of the calls of the
 seed's string, of the keyed inputs of the listed inputs and of the listed verifications of the
-proofs, and at the keys of the proofs' listed histories (`escapeReads`): tables that answer those
+proofs, and at the keys of the proofs' listed histories (`escapeReads`): pairs that answer those
 as `T` does have the escape exactly when `T` has (`saltedProofEscape_congr`).
 
 Keccak-256 reads the permutation only at its calls (`keccak256With_congr`), so the seed and the
@@ -62,23 +62,24 @@ theorem keccak256With_congr {f g : KeccakState → KeccakState} (data : Bytes)
   exact congrArg (fun st : KeccakState ↦ #v[Keccak.lane st 0, Keccak.lane st 1, Keccak.lane st 2,
     Keccak.lane st 3]) (absorb_congr _ _ _ h).2
 
-/-- Tables that agree on both halves of a call agree on the call over `V ∘ U`. -/
-theorem perm_eq_of_ans {T T' : Tables} {x : KeccakState}
+/-- PermutationPair that agree on both halves of a call agree on the call over `V ∘ U`. -/
+theorem perm_eq_of_ans {T T' : PermutationPair} {x : KeccakState}
     (hu : T'.ans (.fwd .u x) = T.ans (.fwd .u x))
     (hv : T'.ans (.fwd .v (T.1 x)) = T.ans (.fwd .v (T.1 x))) : T'.perm x = T.perm x := by
-  simp only [Tables.ans] at hu hv
-  simp only [Tables.perm, hu, hv]
+  simp only [PermutationPair.ans] at hu hv
+  simp only [PermutationPair.perm, hu, hv]
 
 /-! ## The reads -/
 
 /-- The half queries of a list of calls: each call's forward `U` query and its forward `V` query
-on the tables. -/
-def callQueries (T : Tables) (cs : List KeccakState) : List HalfQuery :=
+on the pair. -/
+def callQueries (T : PermutationPair) (cs : List KeccakState) : List HalfQuery :=
   cs.flatMap fun x ↦ [.fwd .u x, .fwd .v (T.1 x)]
 
 /-- **The calls a salted proof escape reads**: the seed's, the listing calls and the listed
 verifications'. -/
-noncomputable def escapeCalls (G : SaltedGuest) (T : Tables) (salt : Salt) (out : SaltedOutput) :
+noncomputable def escapeCalls (G : SaltedGuest) (T : PermutationPair) (salt : Salt)
+    (out : SaltedOutput) :
     List KeccakState :=
   let seed := splitSeed G T salt
   absorbCalls T.perm ((saltString G salt).length / rate) (Vector.replicate 25 0)
@@ -91,7 +92,8 @@ noncomputable def escapeCalls (G : SaltedGuest) (T : Tables) (salt : Salt) (out 
 
 /-- **The half queries a salted proof escape reads**: those of its calls, and the keys of the
 proofs' listed histories. -/
-noncomputable def escapeReads (G : SaltedGuest) (T : Tables) (salt : Salt) (out : SaltedOutput) :
+noncomputable def escapeReads (G : SaltedGuest) (T : PermutationPair) (salt : Salt)
+    (out : SaltedOutput) :
     List HalfQuery :=
   let seed := splitSeed G T salt
   callQueries T (escapeCalls G T salt out) ++
@@ -99,15 +101,16 @@ noncomputable def escapeReads (G : SaltedGuest) (T : Tables) (salt : Salt) (out 
       (listedHistory (seededSecondDigest G.program (saltedInput seed z.1))
         (splitKeyedHash G T seed) (splitPerm T) out.1 z.2)).toList
 
-theorem perm_eq_of_reads {G : SaltedGuest} {T T' : Tables} {salt : Salt} {out : SaltedOutput}
+theorem perm_eq_of_reads {G : SaltedGuest} {T T' : PermutationPair} {salt : Salt}
+    {out : SaltedOutput}
     (h : ∀ q ∈ escapeReads G T salt out, T'.ans q = T.ans q) :
     ∀ x ∈ escapeCalls G T salt out, T'.perm x = T.perm x := fun x hx ↦
   perm_eq_of_ans (h _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨x, hx, by simp⟩)))
     (h _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨x, hx, by simp⟩)))
 
-/-- **A salted proof escape reads the tables only at its reads.** -/
+/-- **A salted proof escape reads the pair only at its reads.** -/
 theorem saltedProofEscape_congr (G : SaltedGuest) (salt : Salt) (out : SaltedOutput)
-    {T T' : Tables} (h : ∀ q ∈ escapeReads G T salt out, T'.ans q = T.ans q) :
+    {T T' : PermutationPair} (h : ∀ q ∈ escapeReads G T salt out, T'.ans q = T.ans q) :
     SaltedProofEscape G salt T' out ↔ SaltedProofEscape G salt T out := by
   have hp := perm_eq_of_reads h
   have hseed : splitSeed G T' salt = splitSeed G T salt :=
@@ -154,11 +157,11 @@ theorem saltedProofEscape_congr (G : SaltedGuest) (salt : Salt) (out : SaltedOut
   have hev : ∀ z ∈ out.2,
       Accepted (seededSecondDigest G.program (saltedInput seed z.1))
         (listedTable G.program (splitKeyedHash G T seed) out.1) (splitPerm T) z.2 →
-      ((BadGroup (Seg.seededAt₂ (Seg.tableSegments T') G.program (saltedInput seed z.1))
+      ((BadGroup (Seg.seededAt₂ (Seg.pairSegments T') G.program (saltedInput seed z.1))
           (splitKeyedHash G T' seed) (splitPerm T') out.1 z.2 ∨
         QueryPassComplete (seededSecondDigest G.program (saltedInput seed z.1))
           (splitKeyedHash G T' seed) (splitPerm T') out.1 z.2) ↔
-      (BadGroup (Seg.seededAt₂ (Seg.tableSegments T) G.program (saltedInput seed z.1))
+      (BadGroup (Seg.seededAt₂ (Seg.pairSegments T) G.program (saltedInput seed z.1))
           (splitKeyedHash G T seed) (splitPerm T) out.1 z.2 ∨
         QueryPassComplete (seededSecondDigest G.program (saltedInput seed z.1))
           (splitKeyedHash G T seed) (splitPerm T) out.1 z.2)) := fun z hz hacc ↦ by
@@ -166,17 +169,18 @@ theorem saltedProofEscape_congr (G : SaltedGuest) (salt : Salt) (out : SaltedOut
     have ha := hagree z hz
     have hacc' : Accepted V (listedTable G.program (splitKeyedHash G T' seed) out.1)
         (splitPerm T') z.2 := (accepted_listed_congrOf ha).mpr hacc
-    have hfull : ∀ (Y : Tables), Accepted V (listedTable G.program (splitKeyedHash G Y seed) out.1)
+    have hfull : ∀ (Y : PermutationPair),
+        Accepted V (listedTable G.program (splitKeyedHash G Y seed) out.1)
         (splitPerm Y) z.2 → Accepted V (splitKeyedHash G Y seed) (splitPerm Y) z.2 :=
       fun Y hY ↦ Recursion.Rom.accepted_mono (fun _ _ h ↦ (listedAnswers_eq_some.mp h).2)
         (fun _ _ h ↦ h) hY
     have hhist := listedHistory_congrOf ha
     refine or_congr ?_ ?_
     · unfold BadGroup
-      simp only [show ∀ Y : Tables, Accepted (Seg.seededAt₂ (Seg.tableSegments Y) G.program
+      simp only [show ∀ Y : PermutationPair, Accepted (Seg.seededAt₂ (Seg.pairSegments Y) G.program
           (saltedInput seed z.1)) (splitKeyedHash G Y seed) (splitPerm Y) z.2 ↔
           Accepted V (splitKeyedHash G Y seed) (splitPerm Y) z.2 from fun _ ↦ Iff.rfl,
-        show ∀ Y : Tables, listedHistory (Seg.seededAt₂ (Seg.tableSegments Y) G.program
+        show ∀ Y : PermutationPair, listedHistory (Seg.seededAt₂ (Seg.pairSegments Y) G.program
           (saltedInput seed z.1)) = listedHistory V from fun _ ↦ rfl]
       rw [hhist, iff_true_intro (hfull T' hacc'), iff_true_intro (hfull T hacc), true_and,
         true_and]

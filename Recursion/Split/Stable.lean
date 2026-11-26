@@ -151,7 +151,7 @@ theorem info_setter {X : Type} {σ : Seeds X} {P : VerifierProgram Bool} :
 
 /-- Off the flags two permutation entries of the derived log whose outputs share a capacity are
 one entry. -/
-theorem rightOf_capOf_inj {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+theorem rightOf_capOf_inj {T : PermutationPair} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
     (hf : ¬ Flags rd.named L)
     {n : ℕ} {s u s' u' : KeccakState}
     (h1 : (s, u) ∈ rightOf (derivedLog rd (L.take n)))
@@ -171,7 +171,7 @@ theorem rightOf_capOf_inj {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consi
   subst this
   exact ⟨rfl, rfl⟩
 
-theorem predIn_of_mem {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+theorem predIn_of_mem {T : PermutationPair} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
     (hf : ¬ Flags rd.named L)
     {n : ℕ} {s u t : KeccakState}
     (h : (s, u) ∈ rightOf (derivedLog rd (L.take n))) (hcap : capOf u = capOf t) :
@@ -191,7 +191,8 @@ theorem straddleRoot_congr {ℓ₁ ℓ₂ : Log} (h : rightOf ℓ₁ = rightOf �
   simp only [straddleRoot, predIn, h]
 
 /-- **A straddled root is the one before the input.** -/
-theorem straddleRoot_of_half {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+theorem straddleRoot_of_half {T : PermutationPair} {L : SplitLog} {rd : Reading}
+    (hc : Consistent T L)
     (hf : ¬ Flags rd.named L)
     {n : ℕ} {t : KeccakState} {h : List Ev} {ht w : ℕ}
     {k : VerifierProgram Bool} {x₀ : E}
@@ -278,7 +279,7 @@ theorem roots_of_pending {t : KeccakState} {pos : Pos} {r : Digest}
 
 /-- **The entries one query adds to the derived log**: none, or the forward edge it completes,
 followed by the hash entry of the path it adds. -/
-theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (rd : Reading)
+theorem derivedLog_step {T : PermutationPair} {L : SplitLog} (hc : Consistent T L) (rd : Reading)
     {n : ℕ} (hn : n < L.length) :
     derivedLog rd (L.take (n + 1)) = derivedLog rd (L.take n) ∨
       ∃ x, edgeSem T (L.take n) L[n] = some (.forward x, T.perm x) ∧
@@ -315,13 +316,14 @@ theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (rd : 
     · left; simp [edgeEntries]
 
 /-- A forward `U` query completes no forward edge. -/
-theorem edgeSem_fwdU_not_forward {T : Tables} {ℓ : SplitLog} {x a y z : KeccakState} :
+theorem edgeSem_fwdU_not_forward {T : PermutationPair} {ℓ : SplitLog} {x a y z : KeccakState} :
     edgeSem T ℓ (.fwd .u x, a) ≠ some (.forward y, z) := by
   simp only [edgeSem]
   split <;> simp
 
 /-- **No hash entry after the issue answers a pointer of the issue.** -/
-theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Consistent T L)
+theorem hEntriesBefore_issue {T : PermutationPair} {L : SplitLog} (rd : Reading)
+    (hc : Consistent T L)
     (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length) {x a : KeccakState}
     (hei : L[i] = (.fwd .u x, a)) {r : Digest} (hr : r ∈ ptrs rd.named (L.take i) x) :
     ∀ n, i ≤ n → n ≤ L.length →
@@ -376,7 +378,7 @@ theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Co
           exact ptrs_sub_allPtrs (by omega) hnl.le hei r hr
 
 /-- **The decoding at the capacity of the issued input is the one at its issue.** -/
-theorem info_issue (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+theorem info_issue (σ : Seeds X) (P : VerifierProgram Bool) {T : PermutationPair} {L : SplitLog}
     (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
     {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) :
     ∀ n, i ≤ n → n ≤ L.length →
@@ -423,7 +425,7 @@ theorem derivedLog_take_length {L : SplitLog} {rd : Reading} {i k : ℕ}
       derivedLog rd (L.take i) :=
   (List.prefix_iff_eq_take.mp (derivedLog_prefix rd (List.take_prefix_take_left hik))).symm
 
-theorem lookH_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Consistent T L)
+theorem lookH_issue {T : PermutationPair} {L : SplitLog} (rd : Reading) (hc : Consistent T L)
     (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length) {x a : KeccakState}
     (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length) {r : Digest}
     (hr : r ∈ ptrs rd.named (L.take i) x) {m : Bytes}
@@ -435,7 +437,7 @@ theorem lookH_issue {T : Tables} {L : SplitLog} (rd : Reading) (hc : Consistent 
   rwa [derivedLog_take_length hik] at this
 
 /-- **The seed recognition at the issue.** -/
-theorem rootAt_issue (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables} {L : SplitLog}
+theorem rootAt_issue (σ : Seeds X) (hoffs : σ.offs = []) {T : PermutationPair} {L : SplitLog}
     (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
     {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k)
     (hk : k ≤ L.length) :
@@ -476,7 +478,7 @@ theorem rootAt_issue (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables} {L : Spl
     rw [dite_eq_right_of_eq_false (eq_false hk'), dite_eq_right_of_eq_false (eq_false hi')]
 
 /-- **The words of the roots the issued input completes are the ones at its issue.** -/
-theorem consume_issue (hoffs : σ.offs = []) {T : Tables} {L : SplitLog} (rd : Reading)
+theorem consume_issue (hoffs : σ.offs = []) {T : PermutationPair} {L : SplitLog} (rd : Reading)
     (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ} (hi : i < L.length)
     {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k) (hk : k ≤ L.length)
     {h : List Ev} {pos : Pos}
@@ -501,7 +503,8 @@ theorem consume_issue (hoffs : σ.offs = []) {T : Tables} {L : SplitLog} (rd : R
 
 /-- **The record at the issue is the record at any later point**, off the flags: leanVM's decoder
 reads the issued input the same on the derived log before the query and on any longer one. -/
-theorem stepF_issue (σ : Seeds X) (hoffs : σ.offs = []) (P : VerifierProgram Bool) {T : Tables}
+theorem stepF_issue (σ : Seeds X) (hoffs : σ.offs = []) (P : VerifierProgram Bool)
+    {T : PermutationPair}
     {L : SplitLog} (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {i : ℕ}
     (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) {k : ℕ} (hik : i ≤ k)
     (hk : k ≤ L.length) :

@@ -39,15 +39,16 @@ open OracleComp OracleSpec
 
 /-- **Rooted calls** at `R`: every call is in `R` or has the `cap8` of the answer over `V ∘ U` of
 an earlier call. -/
-def RootedCalls (R : KeccakState → Prop) (T : Tables) (cs : List KeccakState) : Prop :=
+def RootedCalls (R : KeccakState → Prop) (T : PermutationPair) (cs : List KeccakState) : Prop :=
   ∀ (i : ℕ) (hi : i < cs.length), R cs[i] ∨
     ∃ (j : ℕ) (hj : j < i), cap8 cs[i] = cap8 (T.perm (cs[j]'(lt_trans hj hi)))
 
-theorem RootedCalls.mono {R R' : KeccakState → Prop} {T : Tables} {cs : List KeccakState}
+theorem RootedCalls.mono {R R' : KeccakState → Prop} {T : PermutationPair} {cs : List KeccakState}
     (h : RootedCalls R T cs) (hR : ∀ x, R x → R' x) : RootedCalls R' T cs := fun i hi ↦
   (h i hi).imp (hR _) id
 
-theorem RootedCalls.append {R : KeccakState → Prop} {T : Tables} {cs cs' : List KeccakState}
+theorem RootedCalls.append {R : KeccakState → Prop} {T : PermutationPair}
+    {cs cs' : List KeccakState}
     (h : RootedCalls R T cs) (h' : RootedCalls R T cs') : RootedCalls R T (cs ++ cs') := by
   intro i hi
   rcases Nat.lt_or_ge i cs.length with hlt | hge
@@ -65,7 +66,7 @@ theorem RootedCalls.append {R : KeccakState → Prop} {T : Tables} {cs cs' : Lis
       rw [List.getElem_append_right hge, List.getElem_append_right (by omega)]
       simpa using hc
 
-theorem rootedCalls_flatMap {R : KeccakState → Prop} {T : Tables} {γ : Type}
+theorem rootedCalls_flatMap {R : KeccakState → Prop} {T : PermutationPair} {γ : Type}
     (g : γ → List KeccakState) :
     ∀ l : List γ, (∀ c ∈ l, RootedCalls R T (g c)) → RootedCalls R T (l.flatMap g)
   | [], _ => fun i hi ↦ by simp at hi
@@ -81,7 +82,7 @@ theorem getD_absBlk_zero {data : Bytes} (hr : rate ≤ data.length) {j : ℕ} (h
     List.getElem?_take_of_lt hj]
 
 /-- **An absorption is rooted** at the root set of the digest its data starts with. -/
-theorem rootedCalls_absorb (T : Tables) (d : Digest) {data : Bytes}
+theorem rootedCalls_absorb (T : PermutationPair) (d : Digest) {data : Bytes}
     (hd : digestBytes d <+: data) (hr : rate ≤ data.length) :
     RootedCalls (InRoot d) T
       (absorbCalls T.perm (data.length / rate) (Vector.replicate 25 0) data) := by
@@ -134,7 +135,8 @@ theorem verifyCalls_verifierComp₂ (H : Bytes → Option Digest) (f : KeccakSta
 
 /-- **The verifier's calls are rooted** at the root set of the digest its answers give its IV
 input. -/
-theorem rootedCalls_verify₂ (H : Bytes → Option Digest) (T : Tables) (prog : LeanIsaProgram)
+theorem rootedCalls_verify₂ (H : Bytes → Option Digest) (T : PermutationPair)
+    (prog : LeanIsaProgram)
     (pi sd : Digest) (P : VerifierProgram Bool) (π : Proof) {d : Digest}
     (hd : H (Recursion.ivInput prog) = some d) :
     RootedCalls (InRoot d) T (verifyCalls H T.perm
@@ -170,12 +172,12 @@ theorem rootedCalls_verify₂ (H : Bytes → Option Digest) (T : Tables) (prog :
 
 /-- **Calls laid out in a log** from position `s`: the halves of the `i`-th call stand at
 `s + 2i` and `s + 2i + 1`, wherever the log reaches them. -/
-def LaidOut (T : Tables) (ℓ : SplitLog) (s : ℕ) (cs : List KeccakState) : Prop :=
+def LaidOut (T : PermutationPair) (ℓ : SplitLog) (s : ℕ) (cs : List KeccakState) : Prop :=
   ∀ (i : ℕ) (hi : i < cs.length), s + 2 * i + 1 < ℓ.length →
     ℓ[s + 2 * i]? = some (.fwd .u cs[i], T.1 cs[i]) ∧
       ℓ[s + 2 * i + 1]? = some (.fwd .v (T.1 cs[i]), T.perm cs[i])
 
-theorem LaidOut.take {T : Tables} {ℓ : SplitLog} {s : ℕ} {cs : List KeccakState}
+theorem LaidOut.take {T : PermutationPair} {ℓ : SplitLog} {s : ℕ} {cs : List KeccakState}
     (h : LaidOut T ℓ s cs) (n : ℕ) : LaidOut T (ℓ.take n) s cs := by
   intro i hi hn
   rw [List.length_take] at hn
@@ -184,7 +186,7 @@ theorem LaidOut.take {T : Tables} {ℓ : SplitLog} {s : ℕ} {cs : List KeccakSt
   exact ⟨h1, h2⟩
 
 /-- **The calls of a log laid out** from their position: the halves of a list of calls. -/
-theorem laidOut_flatMap (T : Tables) (ℓ₁ ℓ₂ : SplitLog) (cs : List KeccakState) :
+theorem laidOut_flatMap (T : PermutationPair) (ℓ₁ ℓ₂ : SplitLog) (cs : List KeccakState) :
     LaidOut T (ℓ₁ ++ cs.flatMap (callHalves T) ++ ℓ₂) ℓ₁.length cs := by
   intro i hi _
   obtain ⟨h1, h2⟩ := getElem?_flatMap_callHalves T cs i hi
@@ -197,7 +199,7 @@ theorem laidOut_flatMap (T : Tables) (ℓ₁ ℓ₂ : SplitLog) (cs : List Kecca
 
 /-- **Off the flags, rooted calls complete forward**: the calls of a list rooted at a set of
 capacity zero, laid out in a log, whose halves the log holds, complete forward. -/
-theorem fwdEdge_of_rooted {named : Bytes → Bytes} {T : Tables} {ℓ : SplitLog}
+theorem fwdEdge_of_rooted {named : Bytes → Bytes} {T : PermutationPair} {ℓ : SplitLog}
     (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ) {R : KeccakState → Prop}
     (hR : ∀ x, R x → cap8 x = zero8) {s : ℕ} {cs : List KeccakState} (hr : RootedCalls R T cs)
     (hl : LaidOut T ℓ s cs) :

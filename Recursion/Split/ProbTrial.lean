@@ -2,7 +2,7 @@
   Recursion.Split.ProbTrial
 
   The private trial: at a forward completion `V m` of a forward `U` query, the group followed on
-  the tables hits with probability at most `δ + eCouple g M`; and the alias at the `U` query.
+  the pair hits with probability at most `δ + eCouple g M`; and the alias at the `U` query.
 -/
 
 module
@@ -14,15 +14,15 @@ public import Recursion.Split.ProbEngine
 
 Fix a split log `ℓ` of at most `n` entries in which a new forward `U` query at `x` was answered by
 `m`, a new forward `V` query at `m`, and a record `κ` with `ShapeOk` whose view leaves `m` outside
-the known domain of `V`. Over the completions of `ℓ`, the group of `κ` followed on the tables from
+the known domain of `V`. Over the completions of `ℓ`, the group of `κ` followed on the pair from
 the state `V m` hits (`HitT`) on at most `δ + eCouple g M` of them (`sum_ext_trialC_le`), with
 `g = groupStates` and `M = n + w + 2g + 2`. The proof averages over the completions one answer
 at a time; there is no coupling with an ideal tape, only the three costs of the paper's Lemma 4
 at each state.
 
-* **The view** (`viewOf`). The test reads the tables only at the batch `keys h` of the record's
+* **The view** (`viewOf`). The test reads the pair only at the batch `keys h` of the record's
   boundary `h`, at most `w` half queries (`GroupTest.card_keys`). The completions split by the
-  answers there; within one part, doom along the group is the doom of any one of its tables
+  answers there; within one part, doom along the group is the doom of any one of its pairs
   (`GroupTest.reads`, `termF_congr`). A part is the set of completions of the log extended by the
   view, of at most `n + w` entries.
 * **The alias** (`sum_ext_alias_le`). At the forward `U` query, its answer `U x` lies in the known
@@ -33,12 +33,12 @@ at each state.
   and over all states (`avg_fresh_le`) and the tail: the next squeeze's input, a function of the
   capacity, lies in the known domain of `U` with probability at most `|L| 2^-576`.
 * **The group** (`sum_grpF_le`, `sum_grp1F_le`). From a state whose squeeze input is new, the
-  group on the tables with `r` more squeezes is on average at most `esc` plus `r` costs `epsC M`:
+  group on the pair with `r` more squeezes is on average at most `esc` plus `r` costs `epsC M`:
   at a squeeze, a `U` draw and a `V` draw, then the challenge of a uniform state is uniform
   (`avg_esc_sample`). `grpF` is truncated, so the bound holds without its fuel running out.
 * **The first state** (`sum_termF_first_le`). The state `V m` is a `V` draw; the proof of
   work on its challenge passes with probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and
-  the test's sparsity at the view's tables bounds `2^-min(b,64) esc` by `δ` (`rho_le`).
+  the test's sparsity at the view's pair bounds `2^-min(b,64) esc` by `δ` (`rho_le`).
 
 **The trials at forward completions.** An alias step (`AliasStep`, `sum_ext_aliasStep_le`) is a
 new forward `U` query at `x` whose answer lies in the known domain of `V` after the view of its
@@ -69,7 +69,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 /-- The cost of a capacity tail against `a` known inputs: `a / 2^576`. -/
 noncomputable def aTail (a : ℕ) : ℝ≥0∞ := a / 2 ^ 576
 
-/-- The cost of one state of a group on tables of at most `M` entries. -/
+/-- The cost of one state of a group on a pair with at most `M` known entries. -/
 noncomputable def epsC (M : ℕ) : ℝ≥0∞ := 2 * M / (2 ^ 1600 - M) + M / 2 ^ 576
 
 theorem aDisc_mono {a b : ℕ} (h : a ≤ b) : aDisc a ≤ aDisc b := by
@@ -332,7 +332,7 @@ theorem length_append_one (L : SplitLog) (e : HalfQuery × KeccakState) :
     (L ++ [e]).length = L.length + 1 := by
   rw [List.length_append, List.length_singleton]
 
-theorem sum_ext_le_card (L : SplitLog) (G : Tables → ℝ≥0∞) (hG : ∀ T, G T ≤ 1) :
+theorem sum_ext_le_card (L : SplitLog) (G : PermutationPair → ℝ≥0∞) (hG : ∀ T, G T ≤ 1) :
     ∑ T ∈ ext L, G T ≤ 1 * (ext L).card := by
   rw [one_mul, card_eq_sum_ones]
   exact Finset.sum_le_sum fun T _ ↦ hG T
@@ -341,7 +341,7 @@ theorem sum_ext_le_card (L : SplitLog) (G : Tables → ℝ≥0∞) (hG : ∀ T, 
 
 /-- **A `V` draw**: a new forward `V` query at `m`, its answer the next state `u`. -/
 theorem sum_ext_vdraw_le (L : SplitLog) (m : KeccakState) (hm : m ∉ vDom L)
-    (G : KeccakState → Tables → ℝ≥0∞) (hG : ∀ u T, G u T ≤ 1) (ψ : KeccakState → ℝ≥0∞)
+    (G : KeccakState → PermutationPair → ℝ≥0∞) (hG : ∀ u T, G u T ≤ 1) (ψ : KeccakState → ℝ≥0∞)
     (hψ : ∀ u, sqIn u ∉ uDom L → ∑ T ∈ ext (L ++ [(.fwd .v m, u)]), G u T ≤
       ψ u * (ext (L ++ [(.fwd .v m, u)])).card) :
     ∑ T ∈ ext L, G (T.2 m) T ≤
@@ -383,7 +383,7 @@ theorem sum_ext_vdraw_le (L : SplitLog) (m : KeccakState) (hm : m ∉ vDom L)
 /-- **A `U` draw**: a new forward `U` query at `t`; its answer aliases the known domain of `V`
 with probability at most `aDisc |L|`. -/
 theorem sum_ext_udraw_le (L : SplitLog) (t : KeccakState) (ht : t ∉ uDom L)
-    (G : Tables → ℝ≥0∞) (hG : ∀ T, G T ≤ 1) (c : ℝ≥0∞)
+    (G : PermutationPair → ℝ≥0∞) (hG : ∀ T, G T ≤ 1) (c : ℝ≥0∞)
     (hc : ∀ m, m ∉ vDom L → ∑ T ∈ ext (L ++ [(.fwd .u t, m)]), G T ≤
       c * (ext (L ++ [(.fwd .u t, m)])).card) :
     ∑ T ∈ ext L, G T ≤ (aDisc L.length + c) * (ext L).card := by
@@ -401,7 +401,7 @@ theorem sum_ext_udraw_le (L : SplitLog) (t : KeccakState) (ht : t ∉ uDom L)
         rw [aDisc]; gcongr; exact_mod_cast length_vDom_le L)
     · exact avg_fresh_const L _ c
 
-/-! ## The group on the tables -/
+/-! ## The group on the pair -/
 
 /-- **The group from a state with a new squeeze input**: on average at most `esc` plus `r` costs
 for `r` more squeezes. -/
@@ -435,7 +435,7 @@ theorem sum_grpF_le (D : List Ev → Prop) (M : ℕ) :
             (h ++ [Ev.sample (challengeOf (T.2 m))]) := by
         refine Finset.sum_congr rfl fun T hT ↦ ?_
         have hU : T.1 (sqIn d) = m := (mem_ext_append.mp hT).2
-        have hP : T.perm (sqIn d) = T.2 m := by rw [Tables.perm, hU]
+        have hP : T.perm (sqIn d) = T.2 m := by rw [PermutationPair.perm, hU]
         simp only [grpF]
         rw [hP]
       rw [heq]
@@ -604,33 +604,35 @@ theorem sum_termF_first_le (D : List Ev → Prop) (M : ℕ) (κ : Rom.Shape) (L 
 
 /-! ## The view -/
 
-/-- The answers of the tables at a batch of half queries. -/
-noncomputable def viewOf (K : Finset HalfQuery) (T : Tables) : SplitLog :=
+/-- The answers of the pair at a batch of half queries. -/
+noncomputable def viewOf (K : Finset HalfQuery) (T : PermutationPair) : SplitLog :=
   K.toList.map fun q ↦ (q, T.ans q)
 
-theorem mem_ext_view {ℓ : SplitLog} (K : Finset HalfQuery) (T0 T : Tables) :
+theorem mem_ext_view {ℓ : SplitLog} (K : Finset HalfQuery) (T0 T : PermutationPair) :
     T ∈ ext (ℓ ++ viewOf K T0) ↔ T ∈ ext ℓ ∧ viewOf K T = viewOf K T0 := by
   rw [ext_append_append, Finset.mem_filter]
   refine and_congr Iff.rfl ?_
   simp only [viewOf, List.forall_mem_map, List.map_inj_left, Prod.mk.injEq, true_and]
 
-theorem ans_eq_of_view {K : Finset HalfQuery} {T T0 : Tables} (h : viewOf K T = viewOf K T0) :
+theorem ans_eq_of_view {K : Finset HalfQuery} {T T0 : PermutationPair}
+    (h : viewOf K T = viewOf K T0) :
     ∀ q ∈ K, T.ans q = T0.ans q := by
   intro q hq
   have := List.map_inj_left.mp h q (Finset.mem_toList.mpr hq)
   exact (Prod.mk.inj this).2
 
-theorem vEdge_ans_congr (q : HalfQuery) {T T' : Tables} (h : T.2 = T'.2) :
+theorem vEdge_ans_congr (q : HalfQuery) {T T' : PermutationPair} (h : T.2 = T'.2) :
     vEdge (q, T.ans q) = vEdge (q, T'.ans q) := by
-  rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩ <;> simp only [vEdge, Tables.ans, h]
+  rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩ <;> simp only [vEdge, PermutationPair.ans, h]
 
-theorem vDom_viewOf_congr (K : Finset HalfQuery) {T T' : Tables} (h : T.2 = T'.2) :
+theorem vDom_viewOf_congr (K : Finset HalfQuery) {T T' : PermutationPair} (h : T.2 = T'.2) :
     vDom (viewOf K T) = vDom (viewOf K T') := by
   simp only [vDom, vEdges, viewOf, List.filterMap_map]
   congr 1
   exact List.filterMap_congr fun q _ ↦ vEdge_ans_congr q h
 
-theorem length_viewOf (K : Finset HalfQuery) (T : Tables) : (viewOf K T).length = K.card := by
+theorem length_viewOf (K : Finset HalfQuery) (T : PermutationPair) :
+    (viewOf K T).length = K.card := by
   simp only [viewOf, List.length_map, Finset.length_toList]
 
 /-- A fresh answer of `U` at `x` lies in a list with probability at most its length over
@@ -650,7 +652,7 @@ theorem sum_extU_le (ℓ : SplitLog) (x : KeccakState) (hx : x ∉ uDom ℓ) (l 
       ((extP (vEdges ℓ)).card : ℝ≥0∞) * ∑ U ∈ extP (uEdges ℓ), ind (U x ∈ l) := by
     rw [ext, Finset.sum_product, Finset.mul_sum]
     refine Finset.sum_congr rfl fun U _ ↦ ?_
-    simp only [Tables.ans]
+    simp only [PermutationPair.ans]
     rw [Finset.sum_const, nsmul_eq_mul]
   rw [hsplit, ext, Finset.card_product, Nat.cast_mul] at hT
   have hB0 : ((extP (vEdges ℓ)).card : ℝ≥0∞) ≠ 0 := by
@@ -668,7 +670,7 @@ theorem sum_ext_alias_le (ℓ : SplitLog) (x : KeccakState) (hx : x ∉ uDom ℓ
       ((ℓ.length + K.card : ℕ) : ℝ≥0∞) / (2 ^ 1600 - ℓ.length) * (ext ℓ).card := by
   let S : Equiv.Perm KeccakState → List KeccakState := fun V ↦
     vDom (ℓ ++ viewOf K (Equiv.refl _, V))
-  have hS : ∀ T : Tables, vDom (ℓ ++ viewOf K T) = S T.2 := fun T ↦ by
+  have hS : ∀ T : PermutationPair, vDom (ℓ ++ viewOf K T) = S T.2 := fun T ↦ by
     simp only [S, vDom_append_log]
     rw [vDom_viewOf_congr K (T := T) (T' := (Equiv.refl _, T.2)) rfl]
   have hSlen : ∀ V, (S V).length ≤ ℓ.length + K.card := fun V ↦ by
@@ -698,7 +700,8 @@ theorem ind_one_le (t : ℝ≥0∞) : ind (1 ≤ t) ≤ t := by
   · rw [ind_of_not h]; exact zero_le
 
 /-- The sparsity of the test bounds the ideal value of a well-formed record. -/
-theorem rho_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T0 : Tables)
+theorem rho_le {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ)
+    (T0 : PermutationPair)
     (κ : Rom.Shape) (hκ : ShapeOk P κ) : rho (G.D T0) κ ≤ δ := by
   cases κ with
   | none => exact zero_le
@@ -756,7 +759,7 @@ theorem recKeys_of_ne (G : GroupTest P w δ) {κ : Rom.Shape} (h : κ ≠ .none)
 /-- **An alias step**: a new forward `U` query at `x` whose answer lies in the known domain of `V`
 after the view of its record's keys, the record read off the log before the query. -/
 def AliasStep (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
-    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+    (e : HalfQuery × KeccakState) (T : PermutationPair) : Prop :=
   ∃ x, e.1 = .fwd .u x ∧ IsNew ℓ (.fwd .u x) ∧ T.1 x ∈ vDom (ℓ ++ viewOf (recKeys G (rec ℓ x)) T)
 
 /-- **An alias step** is raised on at most `aDisc (n + w)` of the completions of a log of at most
@@ -795,7 +798,7 @@ the first forward `U` query at some `x`, at position `i`, whose record `rec (ℓ
 out of the known domain of `V` in the view of its keys, and whose group, from the state `V (U x)`,
 hits. -/
 def TrialC (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
-    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+    (e : HalfQuery × KeccakState) (T : PermutationPair) : Prop :=
   ∃ m, e.1 = .fwd .v m ∧ IsNew ℓ (.fwd .v m) ∧ ∃ i x, ℓ[i]? = some (.fwd .u x, m) ∧
     IsNew (ℓ.take i) (.fwd .u x) ∧
     m ∉ vDom (viewOf (recKeys G (rec (ℓ.take i) x)) T) ∧ HitT G T (rec (ℓ.take i) x) x
@@ -811,22 +814,22 @@ def FwdCompletes (ℓ : SplitLog) (q : HalfQuery) : Prop :=
   ∃ m, q = .fwd .v m ∧ m ∉ vDom ℓ ∧ m ∈ fwdUOuts ℓ
 
 theorem fwdCompletes_of_trialC {G : GroupTest P w δ} {rec : SplitLog → KeccakState → Rom.Shape}
-    {ℓ : SplitLog} {e : HalfQuery × KeccakState} {T : Tables} (h : TrialC G rec ℓ e T) :
+    {ℓ : SplitLog} {e : HalfQuery × KeccakState} {T : PermutationPair} (h : TrialC G rec ℓ e T) :
     FwdCompletes ℓ e.1 := by
   obtain ⟨m, hm, hnew, i, x, hi, -⟩ := h
   refine ⟨m, hm, hnew, ?_⟩
   simp only [fwdUOuts, List.mem_filterMap]
   exact ⟨_, List.mem_of_getElem? hi, rfl⟩
 
-/-- Two first forward `U` queries with one answer in a log that tables complete are the same
+/-- Two first forward `U` queries with one answer in a log that a pair completes are the same
 query. -/
-theorem first_fwdU_unique {ℓ : SplitLog} {T : Tables} (hT : T ∈ ext ℓ) {i i' : ℕ}
+theorem first_fwdU_unique {ℓ : SplitLog} {T : PermutationPair} (hT : T ∈ ext ℓ) {i i' : ℕ}
     {x x' m : KeccakState} (hi : ℓ[i]? = some (.fwd .u x, m)) (hn : IsNew (ℓ.take i) (.fwd .u x))
     (hi' : ℓ[i']? = some (.fwd .u x', m)) (hn' : IsNew (ℓ.take i') (.fwd .u x')) :
     i = i' ∧ x = x' := by
   have h1 := (mem_ext.mp hT) _ (List.mem_of_getElem? hi)
   have h2 := (mem_ext.mp hT) _ (List.mem_of_getElem? hi')
-  simp only [Tables.ans] at h1 h2
+  simp only [PermutationPair.ans] at h1 h2
   have hx : x = x' := T.1.injective (h1.trans h2.symm)
   subst hx
   refine ⟨?_, rfl⟩
@@ -890,8 +893,8 @@ theorem sum_ext_trialC_le (G : GroupTest P w δ) (rec : SplitLog → KeccakState
       rw [ind_of hv, one_mul]
       have hux : T.1 x = m := by
         have := (mem_ext.mp hT) _ (List.mem_of_getElem? hi)
-        simpa [Tables.ans] using this
-      have : T.perm x = T.2 m := by rw [Tables.perm, hux]
+        simpa [PermutationPair.ans] using this
+      have : T.perm x = T.2 m := by rw [PermutationPair.perm, hux]
       rw [← this]
       exact hhit
     · rw [ind_of_not ht]
@@ -902,7 +905,7 @@ theorem sum_ext_trialC_le (G : GroupTest P w δ) (rec : SplitLog → KeccakState
     exact zero_le
   obtain ⟨hr, hb⟩ := shapeOk_hist hκ hne
   have hK' : K = G.keys (shapeHistory κ) := recKeys_of_ne G hne
-  have hagree : ∀ T T0 : Tables, viewOf K T = viewOf K T0 →
+  have hagree : ∀ T T0 : PermutationPair, viewOf K T = viewOf K T0 →
       Agree (G.D T) (G.D T0) (shapeHistory κ) := fun T T0 hv h' hp hnb ↦
     G.reads _ hr hb T T0 (by rw [← hK']; exact ans_eq_of_view hv) h' hp hnb
   have hmaps : ∀ T ∈ ext ℓ, viewOf K T ∈ (ext ℓ).image (viewOf K) := fun T hT ↦
@@ -1042,7 +1045,7 @@ theorem trialPotential_step (κ : ℝ≥0∞) (ℓ : SplitLog) (q : HalfQuery) (
 /-- **The steps of a trial**: an alias at a forward `U` query, or a trial at a forward completion,
 for the test `G` and records read off the log before the query by `rec`. -/
 def TrialSteps (G : GroupTest P w δ) (rec : SplitLog → KeccakState → Rom.Shape) (ℓ : SplitLog)
-    (e : HalfQuery × KeccakState) (T : Tables) : Prop :=
+    (e : HalfQuery × KeccakState) (T : PermutationPair) : Prop :=
   AliasStep G rec ℓ e T ∨ TrialC G rec ℓ e T
 
 /-- **One step of a trial**: an alias on at most `aDisc (n + w)` of the completions of a log of at

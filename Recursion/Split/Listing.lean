@@ -13,7 +13,7 @@ import Common.Transfer
 /-!
 # The listing is Keccak-256 over `V ∘ U`
 
-The whole-edge transcript of a log consistent with the tables (`projectLog`) is consistent with the
+The whole-edge transcript of a log consistent with the pair (`projectLog`) is consistent with the
 transcript's permutation `V ∘ U` (`projectLog_consistent`). Each of its Keccak-256 evaluations is
 therefore the Keccak-256 of its message over `V ∘ U` (`eval_sound`): leanVM's replay on lanes is
 `common`'s replay on bytes (`Rpm.transcriptPaths_eq`), whose paths are the sponge's
@@ -40,7 +40,7 @@ def EdgesOf (P : KeccakState → KeccakState) (TT : PermutationTranscript) : Pro
     | (.forward x, y) => P x = y
     | (.inverse y, x) => P x = y
 
-theorem edgeSem_consistent {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem edgeSem_consistent {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     {ed : Common.PermutationQuery KeccakState × KeccakState} (h : edgeSem T ℓ e = some ed) :
     EdgesOf T.perm [ed] := by
   classical
@@ -50,10 +50,10 @@ theorem edgeSem_consistent {T : Tables} {ℓ : SplitLog} {e : HalfQuery × Kecca
   obtain ⟨q, a⟩ := e
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩ <;> simp only [edgeSem] at h <;> split at h <;>
     try simp at h
-  all_goals (obtain rfl := h; (try split_ifs) <;> simp [Tables.perm])
+  all_goals (obtain rfl := h; (try split_ifs) <;> simp [PermutationPair.perm])
 
 /-- **The whole-edge transcript of a consistent log is consistent with `V ∘ U`.** -/
-theorem projectLog_consistent {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) :
+theorem projectLog_consistent {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) :
     EdgesOf T.perm (projectLog ℓ) := by
   induction ℓ using List.reverseRecOn with
   | nil => simp [EdgesOf, projectLog, ProjState.init]
@@ -107,7 +107,7 @@ theorem eval_sound {P : KeccakState → KeccakState} {TT : PermutationTranscript
 /-! ## The referee's hash is the listed hash -/
 
 /-- **The referee's hash at the true IV is the listed hash.** -/
-theorem dictOf_eq_listedTable {T : Tables} {ℓA : SplitLog} (hc : Consistent T ℓA)
+theorem dictOf_eq_listedTable {T : PermutationPair} {ℓA : SplitLog} (hc : Consistent T ℓA)
     (prog : LeanIsaProgram) :
     dictOf (ivInput prog) (fun _ x ↦ x) (Id.run (keccak256With (fun s ↦ pure (T.perm s))
       (ivInput prog))) ℓA =
@@ -261,7 +261,8 @@ theorem leftOf_edgeEntries (rd : Reading) (j : ℕ) (R R' : TranscriptReplay) :
 
 /-- **The hash entries of the derived log**: the inputs the reading records for the messages of
 the paths its forward completions add, with their digests. -/
-theorem mem_leftOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
+theorem mem_leftOf_derivedLog {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (rd : Reading)
     {x : Bytes} {u : Digest} :
     (x, u) ∈ leftOf (derivedLog rd ℓ) ↔ ∃ (j : ℕ) (_ : j < ℓ.length) (s : KeccakState)
       (bs : Bytes), newPath (replayAt ℓ j) (replayAt ℓ (j + 1)) = some (s, bs) ∧
@@ -342,7 +343,7 @@ theorem mem_evals_of_path {ℓ : SplitLog} {s : KeccakState} {bs m : Bytes}
 
 /-- **Every hash entry of the derived log is Keccak-256 over `V ∘ U`** of the message read at its
 input. -/
-theorem hEntry_sound {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {rd : Reading}
+theorem hEntry_sound {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {rd : Reading}
     {x : Bytes} {u : Digest} (h : (x, u) ∈ leftOf (derivedLog rd ℓ)) :
     ∃ (j : ℕ) (m : Bytes), j < ℓ.length ∧ rd.read j m = some x ∧
       Id.run (keccak256With (fun s ↦ pure (T.perm s)) m) = u := by
@@ -413,7 +414,8 @@ theorem read_hashReading {s₀ iv : Bytes} {enc named : Bytes → Bytes} {h₀ :
 
 /-- **An absorbed message's path.** Off the flags, if a log holds both halves of every call of the
 absorption of `s₀` over `V ∘ U`, one of its steps finds the sponge path of `s₀`'s padding. -/
-theorem absorb_newPath {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
+theorem absorb_newPath {T : PermutationPair} {ℓ : SplitLog} {named : Bytes → Bytes}
+    (hc : Consistent T ℓ)
     (hf : ¬ Flags named ℓ) (s₀ : Bytes)
     (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
       (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
@@ -441,7 +443,7 @@ theorem absorb_newPath {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (
 /-- **The IV's hash entry.** Off the flags, if a log holds both halves of every call of the
 absorption of `s₀` over `V ∘ U`, its derived log under the reading of a hashing has a hash entry
 at `iv`. -/
-theorem iv_hEntry {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
+theorem iv_hEntry {T : PermutationPair} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : Consistent T ℓ)
     (hf : ¬ Flags named ℓ) {s₀ iv : Bytes} {enc : Bytes → Bytes} (h₀ : named s₀ = iv) (cut : ℕ)
     (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
       (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
@@ -453,7 +455,7 @@ theorem iv_hEntry {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes} (hc : 
 /-- **An absorbed message is evaluated.** Off the flags, if a log holds both halves of every call
 of the absorption of `s₀` over `V ∘ U`, the Keccak-256 evaluations of its whole-edge transcript
 hold `s₀` with its digest over `V ∘ U`. -/
-theorem mem_evals_of_calls {T : Tables} {ℓ : SplitLog} {named : Bytes → Bytes}
+theorem mem_evals_of_calls {T : PermutationPair} {ℓ : SplitLog} {named : Bytes → Bytes}
     (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ) (s₀ : Bytes)
     (hcalls : ∀ x ∈ absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀,
       (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
@@ -467,14 +469,14 @@ theorem mem_evals_of_calls {T : Tables} {ℓ : SplitLog} {named : Bytes → Byte
 
 /-! ## The derived log's hash is the listed hash -/
 
-theorem consistent_refereeLog (T : Tables) (r : OracleComp PSpec Unit) :
+theorem consistent_refereeLog (T : PermutationPair) (r : OracleComp PSpec Unit) :
     Consistent T (refereeLog T r) := by
   intro e he
   simp only [refereeLog, List.mem_flatMap, callHalves, List.mem_cons, List.not_mem_nil,
     or_false] at he
-  obtain ⟨x, -, rfl | rfl⟩ := he <;> simp [Tables.ans, Tables.perm]
+  obtain ⟨x, -, rfl | rfl⟩ := he <;> simp [PermutationPair.ans, PermutationPair.perm]
 
-theorem consistent_mainLog {T : Tables} {ℓA : SplitLog} (h : Consistent T ℓA)
+theorem consistent_mainLog {T : PermutationPair} {ℓA : SplitLog} (h : Consistent T ℓA)
     (r : OracleComp PSpec Unit) : Consistent T (mainLog T r ℓA) := by
   intro e he
   rcases List.mem_append.mp he with he | he
@@ -482,7 +484,7 @@ theorem consistent_mainLog {T : Tables} {ℓA : SplitLog} (h : Consistent T ℓA
   · exact consistent_refereeLog T r e he
 
 /-- Both halves of every referee call are in the main log. -/
-theorem halves_mem_mainLog (T : Tables) (r : OracleComp PSpec Unit) (ℓA : SplitLog)
+theorem halves_mem_mainLog (T : PermutationPair) (r : OracleComp PSpec Unit) (ℓA : SplitLog)
     {x : KeccakState} (hx : x ∈ refereeCalls T r) :
     (.fwd .u x, T.1 x) ∈ mainLog T r ℓA ∧ (.fwd .v (T.1 x), T.perm x) ∈ mainLog T r ℓA := by
   constructor <;> refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨x, hx, ?_⟩) <;>
@@ -510,7 +512,7 @@ theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
 flags: `iv` by the digest of `s₀`, every other input `x` by the evaluation of its encoding `enc x`
 in the adversary's whole-edge transcript, when the referee's calls absorb `s₀` and no encoding
 of another input is `s₀`. -/
-theorem lookH_derivedLog_main {T : Tables} {ℓA : SplitLog} (hcA : Consistent T ℓA)
+theorem lookH_derivedLog_main {T : PermutationPair} {ℓA : SplitLog} (hcA : Consistent T ℓA)
     {r : OracleComp PSpec Unit} {s₀ iv : Bytes} {enc named : Bytes → Bytes} (h₀ : named s₀ = iv)
     (henc : ∀ x, x ≠ iv → named (enc x) = x) (hs₀ : ∀ x, x ≠ iv → enc x ≠ s₀)
     (hf : ¬ Flags named (mainLog T r ℓA))

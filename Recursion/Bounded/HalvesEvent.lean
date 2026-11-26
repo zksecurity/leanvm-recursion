@@ -67,7 +67,7 @@ theorem pairAnswer_call (q : PermutationQuery KeccakState) :
       exact fun a b h ↦ T.1.injective (T.2.injective h)
     have hy : keccakF1600 (T.1.symm (T.2.symm y)) = y := by
       rw [← hp]
-      simp [Tables.perm]
+      simp [PermutationPair.perm]
     show T.1.symm (T.2.symm y) = Function.invFun keccakF1600 y
     exact hinj (hy.trans (Function.invFun_eq (f := keccakF1600) ⟨_, hy⟩).symm)
 
@@ -121,7 +121,7 @@ theorem badGroup_deployed {prog : LeanIsaProgram} {input : PublicInput₂}
 /-- **At Keccak's halves, records that win the proof game win it over the pair.** -/
 theorem winsProofAt_of_winsProof (G : SaltedGuest) (salt : Salt) (r : ProofRecords)
     (h : WinsProof G salt r) : WinsProofAt G keccakHalves salt r := by
-  have hseg : Seg.tableSegments keccakHalves = deployedSegments := Seg.keccakHalves_segments
+  have hseg : Seg.pairSegments keccakHalves = deployedSegments := Seg.keccakHalves_segments
   have hp : keccakHalves.perm = keccakF1600 := Seg.keccakHalves_perm
   generalize keccakHalves = T at hseg hp ⊢
   obtain ⟨hcol, p, hpm, hacc, hev⟩ := h

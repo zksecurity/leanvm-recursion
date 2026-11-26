@@ -380,13 +380,13 @@ theorem doomAt₂_sparse : SegmentDoomSparse₂ := by
 theorem leanVmDoomDecides₂ : LeanVmDoomDecides₂ :=
   fun prog _ _ hr ↦ SecondDigest.leanVmWith₂_iff (listsStacks_stackCands prog) hr
 
-/-- **Along the group from `h`, the doom for two digests at the two halves reads the tables only
+/-- **Along the group from `h`, the doom for two digests at the two halves reads the pair only
 at the half queries of `h`.** -/
-theorem splitDoom₂_reads {h : List Ev} (T T' : Tables)
+theorem splitDoom₂_reads {h : List Ev} (T T' : PermutationPair)
     (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) {h' : List Ev} (hp : h <+: h')
     (hn : NoBnd h h') : (splitDoom₂ prog input T h' ↔ splitDoom₂ prog input T' h') := by
   unfold splitDoom₂
-  rw [doomAt₂_readsKeys prog input (tableSegments T) (tableSegments T') h h' hp hn fun k hk ↦ by
+  rw [doomAt₂_readsKeys prog input (pairSegments T) (pairSegments T') h h' hp hn fun k hk ↦ by
     rw [← ans_segmentQuery, ← ans_segmentQuery]
     exact hT _ (Finset.mem_image_of_mem _ hk)]
 
@@ -399,11 +399,11 @@ def leanVmSplitTest₂ :
     keys := splitKeys prog
     card_keys := fun h _ _ ↦ splitKeys_card_le prog h
     reads := fun _ _ _ T T' hT _ hp hn ↦ splitDoom₂_reads prog input T T' hT hp hn
-    sparse := fun T _ _ hr hb ha hD ↦ doomAt₂_sparse (tableSegments T) prog input hr hb ha hD }
+    sparse := fun T _ _ hr hb ha hD ↦ doomAt₂_sparse (pairSegments T) prog input hr hb ha hD }
 
-/-- **At tables whose halves are Keccak's segments, the doom for two digests at the two halves is
+/-- **At a pair whose halves are Keccak's segments, the doom for two digests at the two halves is
 the certificate's** on reachable histories. -/
-theorem splitDoom₂_iff {T : Tables} (hT : tableSegments T = deployedSegments) {h : List Ev}
+theorem splitDoom₂_iff {T : PermutationPair} (hT : pairSegments T = deployedSegments) {h : List Ev}
     (hr : (SecondDigest.programOf₂ prog input).Reachable h) :
     splitDoom₂ prog input T h ↔ (SecondDigest.leanVmCert₂ prog input).D h := by
   unfold splitDoom₂

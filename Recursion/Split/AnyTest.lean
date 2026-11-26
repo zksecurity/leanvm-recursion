@@ -128,10 +128,11 @@ end Stmts
 variable (S : Stmts) {w : ℕ} {δ : ℝ≥0∞}
 
 /-- Doom of every statement of the family: past a statement's root, the statement's test. -/
-def anyTestD (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) (h : List Ev) : Prop :=
+def anyTestD (G : (i : S.In) → GroupTest (S.program i) w δ) (T : PermutationPair)
+    (h : List Ev) : Prop :=
   ∃ i h', h = S.rootOf i ++ h' ∧ (G i).D T h'
 
-theorem anyTestD_iff (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) (i : S.In)
+theorem anyTestD_iff (G : (i : S.In) → GroupTest (S.program i) w δ) (T : PermutationPair) (i : S.In)
     (h : List Ev) : anyTestD S G T (S.rootOf i ++ h) ↔ (G i).D T h := by
   constructor
   · rintro ⟨i', h', he, hD⟩
@@ -182,7 +183,7 @@ noncomputable def anyTest (G : (i : S.In) → GroupTest (S.program i) w δ) : Gr
         (List.prefix_append _ _) ?_
       rw [List.append_assoc] at hnb
       exact S.noBnd_rootOf_append.mp hnb
-    · have hno : ∀ T₀ : Tables, ¬ anyTestD S G T₀ h' := by
+    · have hno : ∀ T₀ : PermutationPair, ¬ anyTestD S G T₀ h' := by
         rintro T₀ ⟨i, t, rfl, -⟩
         by_cases hl : (S.rootOf i).length ≤ h.length
         · exact hx ⟨i, List.prefix_of_prefix_length_le (List.prefix_append _ _) hh' hl⟩
@@ -200,7 +201,7 @@ noncomputable def anyTest (G : (i : S.In) → GroupTest (S.program i) w δ) : Gr
 
 /-- **The doom of every statement holds only past the roots of statements of the family**, whose
 seedings hash `S.iv` and carry its answer in their first four lanes. -/
-theorem anyTestD_root (G : (i : S.In) → GroupTest (S.program i) w δ) (T : Tables) :
+theorem anyTestD_root (G : (i : S.In) → GroupTest (S.program i) w δ) (T : PermutationPair) :
     ∀ x h', anyTestD S G T h' → S.seeds.root x <+: h' →
       (S.seeds.seed x).hs = [fun _ ↦ S.iv] ∧
         ∀ ds, laneDigest ((S.seeds.seed x).fin ds) = ds.getD 0 default := by

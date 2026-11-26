@@ -29,8 +29,8 @@ on all of them from the public input on. The keys of a history (`Seg.segmentKeys
 * `LeanVmDoomDecides₂`: at Keccak's segments the computed doom is the doom of `leanVmCert₂` on
   every reachable history.
 
-`Seg.splitDoom₂ prog input T` is the doom at the segment functions of a pair of tables of the
-split experiment (`Seg.tableSegments`). `Seg.seededAt₂ σ prog input` is the seeded verifier with a
+`Seg.splitDoom₂ prog input T` is the doom at the segment functions of a pair of permutations of the
+split experiment (`Seg.pairSegments`). `Seg.seededAt₂ σ prog input` is the seeded verifier with a
 second public digest with its doom at `σ`.
 -/
 
@@ -45,9 +45,10 @@ open scoped ENNReal
 namespace Seg
 
 /-- **The doom for two digests at the two halves**: the doom at the segment functions of the
-tables. -/
-def splitDoom₂ (prog : LeanIsaProgram) (input : PublicInput₂) (T : Tables) (h : List Ev) : Prop :=
-  doomAt₂ (tableSegments T) prog input h = true
+pair. -/
+def splitDoom₂ (prog : LeanIsaProgram) (input : PublicInput₂) (T : PermutationPair)
+    (h : List Ev) : Prop :=
+  doomAt₂ (pairSegments T) prog input h = true
 
 /-- **The verifier with a second public digest with its doom at two segment functions**: the seeded
 verifier `seededSecondDigest prog input` with the doom `doomAt₂ σ`. -/

@@ -157,7 +157,8 @@ theorem mul_pFlag_le (n : ℕ) : (n : ℝ≥0∞) * pFlag n ≤ eOrd n := by
     _ = 2 * m ^ 2 * D + N * D * ((3 * m ^ 2 + 2 * m) * P + (8 * m ^ 2 + m) * R) := by ring
 
 /-- A flag of a log is a bad step of it. -/
-theorem stepEv_of_flags (named : Bytes → Bytes) (T : Tables) {L : SplitLog} (h : Flags named L) :
+theorem stepEv_of_flags (named : Bytes → Bytes) (T : PermutationPair) {L : SplitLog}
+    (h : Flags named L) :
     StepEv (fun ℓ e _ ↦ BadStep named ℓ e) T 0 L := by
   obtain ⟨j, hj, hb⟩ := h
   exact ⟨j, L[j], Nat.zero_le _, List.getElem?_eq_getElem hj, hb⟩

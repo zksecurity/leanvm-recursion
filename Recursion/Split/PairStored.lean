@@ -15,8 +15,8 @@ import Recursion.Salted.Advice
 recorded, the seeded adversary and the reads of the event: the seed's calls again, the keyed hash
 of the listed inputs, each proof's listed verification (`readStage`), and then the keys of the
 listed histories, read off the record (`keysOf`). Its outcome is the salt, the adversary's output
-and the record. The event of an outcome (`PairWins`) is a salted proof escape at some tables that
-answer the record; at the tables the computation runs against it is the salted proof escape there
+and the record. The event of an outcome (`PairWins`) is a salted proof escape at some pair that
+answers the record; at the pair the computation runs against it is the salted proof escape there
 (`pairWins_iff`), because the record holds every half query the escape reads
 (`saltedProofEscape_congr`).
 -/
@@ -84,17 +84,17 @@ noncomputable def pairGame (B : SaltedSplitAdversary) :
   let w ← (simulateQ logSplit (askAll (keysOf G y.1.1 y.1.2 y.2))).run y.2
   pure (salt, y.1.1, w.2)
 
-/-- **The event of an outcome**: a salted proof escape at some tables that answer the record. -/
+/-- **The event of an outcome**: a salted proof escape at some pair that answers the record. -/
 def PairWins (z : Salt × SaltedOutput × SplitLog) : Prop :=
   ∃ T ∈ ext z.2.2, SaltedProofEscape G z.1 T z.2.1
 
-/-! ## Against the tables -/
+/-! ## Against the pair -/
 
 /-- The digest of a keyed input over `V ∘ U`. -/
-def keyedDigest (T : Tables) (seed : Digest) (x : Bytes) : Digest :=
+def keyedDigest (T : PermutationPair) (seed : Digest) (x : Bytes) : Digest :=
   Id.run (keccak256With (fun s ↦ pure (T.perm s)) (keyedInput seed x))
 
-theorem run_mapM_splitKeccak256 (T : Tables) (seed : Digest) :
+theorem run_mapM_splitKeccak256 (T : PermutationPair) (seed : Digest) :
     ∀ (L : List Bytes) (ℓ : SplitLog),
       (simulateQ (loggedSplit T) (L.mapM fun x ↦ splitKeccak256 (keyedInput seed x))).run ℓ =
         pure (L.map (keyedDigest T seed), ℓ ++ listingLog T seed L)
@@ -105,15 +105,15 @@ theorem run_mapM_splitKeccak256 (T : Tables) (seed : Digest) :
       run_mapM_splitKeccak256 T seed L, simulateQ_pure, StateT.run_pure]
     simp [listingLog, keyedDigest, List.append_assoc]
 
-/-- The hash of the listed verifications against the tables. -/
-noncomputable def verifyHash (T : Tables) (salt : Salt) (out : SaltedOutput) :
+/-- The hash of the listed verifications against the pair. -/
+noncomputable def verifyHash (T : PermutationPair) (salt : Salt) (out : SaltedOutput) :
     Bytes → Option Digest :=
   listedTable G.program (hashOfDigests G (splitSeed G T salt) out.1
     (out.1.map (keyedDigest T (splitSeed G T salt)))) out.1
 
-/-- **The reads after the adversary against the tables**: the seed and the digests, with the
+/-- **The reads after the adversary against the pair**: the seed and the digests, with the
 seed's calls, the listing calls and the verifications' calls appended to the log. -/
-theorem run_readStage (T : Tables) (salt : Salt) (out : SaltedOutput) (ℓ : SplitLog) :
+theorem run_readStage (T : PermutationPair) (salt : Salt) (out : SaltedOutput) (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (readStage G salt out)).run ℓ =
       pure ((splitSeed G T salt, out.1.map (keyedDigest T (splitSeed G T salt))),
         ℓ ++ seedLog G T salt ++ listingLog T (splitSeed G T salt) out.1 ++
@@ -122,7 +122,7 @@ theorem run_readStage (T : Tables) (salt : Salt) (out : SaltedOutput) (ℓ : Spl
     run_mapM_splitKeccak256, refereeR, run_simulateQ_halfP, simulateQ_pure, StateT.run_pure]
   rfl
 
-theorem run_askAll (T : Tables) :
+theorem run_askAll (T : PermutationPair) :
     ∀ (qs : List HalfQuery) (ℓ : SplitLog),
       (simulateQ (loggedSplit T) (askAll qs)).run ℓ = pure ((), ℓ ++ qs.map fun q ↦ (q, T.ans q))
   | [], ℓ => by simp [askAll]
@@ -132,22 +132,22 @@ theorem run_askAll (T : Tables) :
     rw [List.foldr_cons, run_simulateQ_query_bind, run_loggedSplit_half, pure_bind, this]
     simp
 
-/-- **The record of the game against the tables**: the seeded adversary's log, the reads after it,
+/-- **The record of the game against the pair**: the seeded adversary's log, the reads after it,
 and the keys of the listed histories with their answers. -/
-noncomputable def pairLog (T : Tables) (salt : Salt) (out : SaltedOutput) (ℓA : SplitLog) :
+noncomputable def pairLog (T : PermutationPair) (salt : Salt) (out : SaltedOutput) (ℓA : SplitLog) :
     SplitLog :=
   let ℓ₁ := ℓA ++ seedLog G T salt ++ listingLog T (splitSeed G T salt) out.1 ++
     refereeLog T (verifications G (splitSeed G T salt) out (verifyHash G T salt out))
   ℓ₁ ++ (keysOf G out (splitSeed G T salt, out.1.map (keyedDigest T (splitSeed G T salt))) ℓ₁).map
     fun q ↦ (q, T.ans q)
 
-/-- **The game against the tables**: a uniform salt, the seeded adversary's run, and the record. -/
-theorem simulateQ_pairGame (T : Tables) (B : SaltedSplitAdversary) :
-    simulateQ (modelAnswers tablesAns T) (pairGame G B) =
+/-- **The game against the pair**: a uniform salt, the seeded adversary's run, and the record. -/
+theorem simulateQ_pairGame (T : PermutationPair) (B : SaltedSplitAdversary) :
+    simulateQ (modelAnswers halvesAns T) (pairGame G B) =
       ($ᵗ Salt) >>= fun salt ↦ (simulateQ (loggedSplit T) (seededSplit G B salt)).run [] >>=
         fun y ↦ pure (salt, y.1, pairLog G T salt y.1 y.2) := by
   unfold pairGame
-  rw [simulateQ_bind, QueryImpl.simulateQ_liftComp_left_eq_of_apply (modelAnswers tablesAns T)
+  rw [simulateQ_bind, QueryImpl.simulateQ_liftComp_left_eq_of_apply (modelAnswers halvesAns T)
     (fun n ↦ (unifSpec.query n : ProbComp (Fin (n + 1)))) (fun _ ↦ rfl), simulateQ_coins]
   refine bind_congr fun salt ↦ ?_
   rw [simulateQ_bind, simulateQ_logSplit]
@@ -167,7 +167,7 @@ theorem lookup_zip_map {β : Type} (g : Bytes → β) :
       exact lookup_zip_map g L x ((List.mem_cons.mp h).resolve_left hx)
 
 /-- **The digests answer as the keyed hash** at the listed inputs and the IV input. -/
-theorem hashOfDigests_eq (T : Tables) (seed : Digest) (L : List Bytes) :
+theorem hashOfDigests_eq (T : PermutationPair) (seed : Digest) (L : List Bytes) :
     ∀ x ∈ ivInput G.program :: L,
       hashOfDigests G seed L (L.map (keyedDigest T seed)) x = splitKeyedHash G T seed x := by
   intro x hx
@@ -178,13 +178,13 @@ theorem hashOfDigests_eq (T : Tables) (seed : Digest) (L : List Bytes) :
     rw [lookup_zip_map _ L x ((List.mem_cons.mp hx).resolve_left hne)]
     rfl
 
-theorem verifyHash_eq (T : Tables) (salt : Salt) (out : SaltedOutput) :
+theorem verifyHash_eq (T : PermutationPair) (salt : Salt) (out : SaltedOutput) :
     verifyHash G T salt out =
       listedTable G.program (splitKeyedHash G T (splitSeed G T salt)) out.1 :=
   listedTable_congr (hashOfDigests_eq G T _ out.1)
 
 /-- **The permutation a consistent record answers**, where it holds both halves of a call. -/
-theorem permOf_eq {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {s : KeccakState}
+theorem permOf_eq {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {s : KeccakState}
     (hu : (.fwd .u s, T.1 s) ∈ ℓ) (hv : (.fwd .v (T.1 s), T.perm s) ∈ ℓ) :
     permOf ℓ s = some (T.perm s) := by
   have hT : T ∈ ext ℓ := mem_ext.mpr fun e he ↦ (hc e he).symm
@@ -204,13 +204,14 @@ theorem permOf_eq {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {s : Kec
       rfl
   simp only [permOf, h₁, Option.bind_eq_bind, Option.bind_some, h₂]
 
-theorem halves_mem_flatMap (T : Tables) {cs : List KeccakState} {x : KeccakState} (hx : x ∈ cs) :
+theorem halves_mem_flatMap (T : PermutationPair) {cs : List KeccakState} {x : KeccakState}
+    (hx : x ∈ cs) :
     (.fwd .u x, T.1 x) ∈ cs.flatMap (callHalves T) ∧
       (.fwd .v (T.1 x), T.perm x) ∈ cs.flatMap (callHalves T) :=
   ⟨List.mem_flatMap.mpr ⟨x, hx, by simp [callHalves]⟩,
     List.mem_flatMap.mpr ⟨x, hx, by simp [callHalves]⟩⟩
 
-theorem refereeCalls_verifications (T : Tables) (seed : Digest) (out : SaltedOutput)
+theorem refereeCalls_verifications (T : PermutationPair) (seed : Digest) (out : SaltedOutput)
     (H : Bytes → Option Digest) :
     refereeCalls T (verifications G seed out H) = out.2.flatMap fun z ↦
       verifyCalls H T.perm (verifierComp (seedOf₂ G.program (saltedInput seed z.1))
@@ -219,7 +220,7 @@ theorem refereeCalls_verifications (T : Tables) (seed : Digest) (out : SaltedOut
   exact List.flatMap_congr fun z _ ↦ pcalls_refereeRun _ _ _
 
 /-- **The record holds every half query the escape reads.** -/
-theorem reads_mem_pairLog (T : Tables) (salt : Salt) (out : SaltedOutput) (ℓA : SplitLog)
+theorem reads_mem_pairLog (T : PermutationPair) (salt : Salt) (out : SaltedOutput) (ℓA : SplitLog)
     (hcA : Consistent T ℓA) :
     Consistent T (pairLog G T salt out ℓA) ∧
       ∀ q ∈ escapeReads G T salt out, (q, T.ans q) ∈ pairLog G T salt out ℓA := by
@@ -290,11 +291,11 @@ theorem reads_mem_pairLog (T : Tables) (salt : Salt) (out : SaltedOutput) (ℓA 
       rw [hkeys]
       exact hq
 
-/-- **The event of the game against the tables is the salted proof escape there.** -/
-theorem pairWins_iff (T : Tables) (B : SaltedSplitAdversary) {Q : ℕ}
+/-- **The event of the game against the pair is the salted proof escape there.** -/
+theorem pairWins_iff (T : PermutationPair) (B : SaltedSplitAdversary) {Q : ℕ}
     (hB : ∀ salt seed, QueryCostThenAtMost (B salt seed) halfCost outputCost Q)
     {z : Salt × SaltedOutput × SplitLog}
-    (hz : z ∈ support (simulateQ (modelAnswers tablesAns T) (pairGame G B))) :
+    (hz : z ∈ support (simulateQ (modelAnswers halvesAns T) (pairGame G B))) :
     PairWins G z ↔ SaltedProofEscape G z.1 T z.2.1 := by
   rw [simulateQ_pairGame, mem_support_bind_iff] at hz
   obtain ⟨salt, -, hz⟩ := hz
@@ -448,7 +449,7 @@ theorem queryCost_pairGame (B : SaltedSplitAdversary) {Q : ℕ}
 /-- **On the completions of the preset edges, the seeded simulation of the preset edges has the
 seeded adversary's output law.** -/
 theorem prEvent_seededSplit_presetSim (B : SaltedSplitAdversary) (salt : Salt) {ℓ₀ : SplitLog}
-    {T : Tables} (hT : T ∈ ext ℓ₀) (p : SaltedOutput → Prop) (ℓ ℓ' : SplitLog) :
+    {T : PermutationPair} (hT : T ∈ ext ℓ₀) (p : SaltedOutput → Prop) (ℓ ℓ' : SplitLog) :
     Pr{let z ← (simulateQ (loggedSplit T) (seededSplit G B salt)).run ℓ}[p z.1] =
       Pr{let z ← (simulateQ (loggedSplit T)
         (seededSplit G (fun salt seed ↦ presetSim ℓ₀ (B salt seed)) salt)).run ℓ'}[p z.1] := by
@@ -466,8 +467,8 @@ theorem prEvent_salt_mem_le (D : List Digest) :
   rw [div_eq_mul_inv, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
   gcongr
 
-/-- **The seeded adversary's run on a uniform salt** against the tables. -/
-noncomputable def saltedRun (B : SaltedSplitAdversary) (T : Tables) :
+/-- **The seeded adversary's run on a uniform salt** against the pair. -/
+noncomputable def saltedRun (B : SaltedSplitAdversary) (T : PermutationPair) :
     ProbComp (Salt × SaltedOutput × SplitLog) :=
   ($ᵗ Salt) >>= fun salt ↦ (fun z ↦ (salt, z)) <$>
     (simulateQ (loggedSplit T) (seededSplit G B salt)).run []
@@ -562,13 +563,13 @@ theorem presetProofBound_mono (k n : ℕ) {p p' : ℕ} (h : p ≤ p') :
     | exact aDisc_mono (by omega)
     | exact eCouple_mono _ (by omega)
 
-/-- **The game against the tables is the seeded adversary's run on a uniform salt.** -/
-theorem prEvent_pairWins (T : Tables) (B : SaltedSplitAdversary) {Q : ℕ}
+/-- **The game against the pair is the seeded adversary's run on a uniform salt.** -/
+theorem prEvent_pairWins (T : PermutationPair) (B : SaltedSplitAdversary) {Q : ℕ}
     (hB : ∀ salt seed, QueryCostThenAtMost (B salt seed) halfCost outputCost Q) :
-    Pr{let z ← simulateQ (modelAnswers tablesAns T) (pairGame G B)}[PairWins G z] =
+    Pr{let z ← simulateQ (modelAnswers halvesAns T) (pairGame G B)}[PairWins G z] =
       Pr{let z ← saltedRun G B T}[SaltedProofEscape G z.1 T z.2.1] := by
-  have h₁ : Pr{let z ← simulateQ (modelAnswers tablesAns T) (pairGame G B)}[PairWins G z] =
-      Pr{let z ← simulateQ (modelAnswers tablesAns T) (pairGame G B)}[
+  have h₁ : Pr{let z ← simulateQ (modelAnswers halvesAns T) (pairGame G B)}[PairWins G z] =
+      Pr{let z ← simulateQ (modelAnswers halvesAns T) (pairGame G B)}[
         SaltedProofEscape G z.1 T z.2.1] :=
     le_antisymm (prEvent_mono_of_support _ _ _ fun z hz h ↦ (pairWins_iff G T B hB hz).mp h)
       (prEvent_mono_of_support _ _ _ fun z hz h ↦ (pairWins_iff G T B hB hz).mpr h)
@@ -580,13 +581,13 @@ noncomputable instance (q : HalfQuery) : Fintype ((HalfQuery →ₒ KeccakState)
   inferInstanceAs (Fintype KeccakState)
 
 /-- **The salted proof game against stored data about the halves**: for `S` bits computed from
-the whole pair of tables and an adversary on them whose half queries and the cost of its output
-are together at most `Q`, the escape averaged over uniform tables is at most twice the bound from
+the whole pair of permutations and an adversary on it whose half queries and the cost of its output
+are together at most `Q`, the escape averaged over a uniform pair is at most twice the bound from
 `P = 6 (S + 512) (4k + (2^23 + 2) Q)` preset entries, and `2 · 2^-256`. -/
-theorem average_saltedStored_le {S : ℕ} (f : Tables → BitVec S)
+theorem average_saltedStored_le {S : ℕ} (f : PermutationPair → BitVec S)
     (A : BitVec S → SaltedSplitAdversary) {Q : ℕ}
     (hA : ∀ a salt seed, QueryCostThenAtMost (A a salt seed) halfCost outputCost Q) :
-    (Fintype.card Tables : ℝ≥0∞)⁻¹ *
+    (Fintype.card PermutationPair : ℝ≥0∞)⁻¹ *
         ∑ T, Pr{let z ← saltedRun G (A (f T)) T}[SaltedProofEscape G z.1 T z.2.1] ≤
       2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)
           (6 * (S + 512) * (4 * saltBlocks G + (2 ^ 23 + 2) * Q)) +
@@ -595,11 +596,11 @@ theorem average_saltedStored_le {S : ℕ} (f : Tables → BitVec S)
   set P := 6 * (S + 512) * q
   have hD : ∀ a, Common.QueryCostAtMost (pairGame G (A a)) (modelCost (spec := HalfQuery →ₒ
       KeccakState)) q := fun a ↦ halfCost_eq ▸ queryCost_pairGame G (A a) (hA a)
-  have hBF : ∀ a, ∀ L : Finset HalfEdge, (containingIn tablesHolds L).Nonempty → L.card ≤ P →
-      ∑ T ∈ containingIn tablesHolds L,
-          Pr{let z ← simulateQ (modelAnswers tablesAns T) (pairGame G (A a))}[PairWins G z] ≤
+  have hBF : ∀ a, ∀ L : Finset HalfEdge, (containingIn pairHolds L).Nonempty → L.card ≤ P →
+      ∑ T ∈ containingIn pairHolds L,
+          Pr{let z ← simulateQ (modelAnswers halvesAns T) (pairGame G (A a))}[PairWins G z] ≤
         presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G) P *
-          (containingIn tablesHolds L).card := by
+          (containingIn pairHolds L).card := by
     intro a L _ hLP
     rw [← ext_presetLogOf]
     simp only [prEvent_pairWins G _ _ (hA a)]
@@ -614,13 +615,13 @@ theorem average_saltedStored_le {S : ℕ} (f : Tables → BitVec S)
     push_cast
     ring_nf
     exact le_rfl
-  have h := average_advice_le_cdg (Ω := Tables) (E := HalfEdge) (holds := tablesHolds)
-    (spec := HalfQuery →ₒ KeccakState) (ans := tablesAns) (edge := halfEdge) (α := Salt ×
-      SaltedOutput × SplitLog) (S := S) (q := q) (P := P) tablesHolds_halfEdge f
+  have h := average_advice_le_cdg (Ω := PermutationPair) (E := HalfEdge) (holds := pairHolds)
+    (spec := HalfQuery →ₒ KeccakState) (ans := halvesAns) (edge := halfEdge) (α := Salt ×
+      SaltedOutput × SplitLog) (S := S) (q := q) (P := P) pairHolds_halfEdge f
     (fun a ↦ pairGame G (A a)) hD (PairWins G)
     (presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G) P) hBF hγ hP
   have hs : ∑ T, Pr{let z ← saltedRun G (A (f T)) T}[SaltedProofEscape G z.1 T z.2.1] =
-      ∑ T, Pr{let z ← simulateQ (modelAnswers tablesAns T) (pairGame G (A (f T)))}[PairWins G z] :=
+      ∑ T, Pr{let z ← simulateQ (modelAnswers halvesAns T) (pairGame G (A (f T)))}[PairWins G z] :=
     Finset.sum_congr rfl fun T _ ↦ (prEvent_pairWins G T _ (hA _)).symm
   rw [hs]
   rw [ofReal_two_inv_pow] at h
@@ -632,7 +633,7 @@ theorem saltedSplitStoredBound : SaltedSplitStoredBound := by
   have h := average_saltedStored_le G f A hA
   refine le_of_eq_of_le ?_ h
   unfold storedSplitExperiment
-  rw [prEvent_uniformTables_bind, ENNReal.div_eq_inv_mul]
+  rw [prEvent_uniformPair_bind, ENNReal.div_eq_inv_mul]
   refine congrArg _ (Finset.sum_congr rfl fun T _ ↦ ?_)
   unfold saltedRun
   refine prEvent_bind_congr_fintype _ _ _ _ _ fun salt ↦ ?_

@@ -1,27 +1,27 @@
 /-
   Recursion.Split.PairModel
 
-  A pair of tables as an object that answers half queries: its edges, the preset log of a set of
-  edges, and a computation that logs its own half queries.
+  A pair of permutations as an object that answers half queries: its edges, the preset log of a set
+  of edges, and a computation that logs its own half queries.
 -/
 
 import Recursion.Advice.Transfer
 import Recursion.Split.Preset
 
 /-!
-# A pair of tables as an object
+# A pair of permutations as an object
 
-A pair of tables `T = (U, V)` answers half queries (`Tables.ans`); its edges are triples of a half,
-an input and its output (`HalfEdge`, `tablesHolds`), and the answer `a` of a half query `q` is the
-edge `halfEdge q a`, which holds of `T` exactly when `T` answers `q` by `a`
-(`tablesHolds_halfEdge`). So the transfer of `Recursion/Advice/Transfer.lean` applies to pairs of
-tables, the cost of a half query one (`halfCost_eq`).
+A pair of permutations `T = (U, V)` answers half queries (`PermutationPair.ans`); its edges are
+triples of a half, an input and its output (`HalfEdge`, `pairHolds`), and the answer `a` of a half
+query `q` is the edge `halfEdge q a`, which holds of `T` exactly when `T` answers `q` by `a`
+(`pairHolds_halfEdge`). So the transfer of `Recursion/Advice/Transfer.lean` applies to pairs of
+permutations, the cost of a half query one (`halfCost_eq`).
 
 **The preset log of a set of edges** (`presetLogOf L`): each `U` edge as an inverse `U` query and
 each `V` edge as a forward `V` query. Its completions are the pairs that contain the edges
 (`ext_presetLogOf`), and it has no forward `U` query (`openU_presetLogOf`).
 
-**A computation that logs its half queries** (`logSplit`): run against the tables, it is the
+**A computation that logs its half queries** (`logSplit`): run against the pair, it is the
 logged run (`simulateQ_logSplit`).
 -/
 
@@ -34,17 +34,18 @@ open scoped ENNReal
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## Edges of a pair of tables -/
+/-! ## Edges of a pair of permutations -/
 
-/-- An edge of a pair of tables: the half (`false` for `U`, `true` for `V`), an input and its
+/-- An edge of a pair of permutations: the half (`false` for `U`, `true` for `V`), an input and its
 output. -/
 abbrev HalfEdge : Type := Bool × KeccakState × KeccakState
 
-/-- **An edge holds of the tables** when its half maps its input to its output. -/
-def tablesHolds (T : Tables) (e : HalfEdge) : Prop := (if e.1 then T.2 else T.1) e.2.1 = e.2.2
+/-- **An edge holds of the pair** when its half maps its input to its output. -/
+def pairHolds (T : PermutationPair) (e : HalfEdge) : Prop :=
+    (if e.1 then T.2 else T.1) e.2.1 = e.2.2
 
-instance (T : Tables) (e : HalfEdge) : Decidable (tablesHolds T e) := by
-  unfold tablesHolds; infer_instance
+instance (T : PermutationPair) (e : HalfEdge) : Decidable (pairHolds T e) := by
+  unfold pairHolds; infer_instance
 
 /-- The edge of the answer `a` of a half query. -/
 def halfEdge : HalfQuery → KeccakState → HalfEdge
@@ -53,8 +54,8 @@ def halfEdge : HalfQuery → KeccakState → HalfEdge
   | .fwd .v m, a => (true, m, a)
   | .inv .v y, a => (true, a, y)
 
-theorem tablesHolds_halfEdge (T : Tables) (q : HalfQuery) (a : KeccakState) :
-    tablesHolds T (halfEdge q a) ↔ T.ans q = a := by
+theorem pairHolds_halfEdge (T : PermutationPair) (q : HalfQuery) (a : KeccakState) :
+    pairHolds T (halfEdge q a) ↔ T.ans q = a := by
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
   · rfl
   · rfl
@@ -63,8 +64,8 @@ theorem tablesHolds_halfEdge (T : Tables) (q : HalfQuery) (a : KeccakState) :
   · show T.2 a = y ↔ T.2.symm y = a
     exact ⟨fun h ↦ by rw [← h, Equiv.symm_apply_apply], fun h ↦ by rw [← h, Equiv.apply_symm_apply]⟩
 
-/-- The tables' answers, as an object's answers to half queries. -/
-def tablesAns (T : Tables) (q : HalfQuery) : (HalfQuery →ₒ KeccakState) q := T.ans q
+/-- The pair's answers, as an object's answers to half queries. -/
+def halvesAns (T : PermutationPair) (q : HalfQuery) : (HalfQuery →ₒ KeccakState) q := T.ans q
 
 theorem halfCost_eq : halfCost = modelCost (spec := (HalfQuery →ₒ KeccakState)) := by
   funext t
@@ -81,15 +82,15 @@ def edgeEntry : HalfEdge → HalfQuery × KeccakState
 /-- **The preset log of a set of edges.** -/
 noncomputable def presetLogOf (L : Finset HalfEdge) : SplitLog := L.toList.map edgeEntry
 
-theorem ans_edgeEntry (T : Tables) (e : HalfEdge) :
-    T.ans (edgeEntry e).1 = (edgeEntry e).2 ↔ tablesHolds T e := by
+theorem ans_edgeEntry (T : PermutationPair) (e : HalfEdge) :
+    T.ans (edgeEntry e).1 = (edgeEntry e).2 ↔ pairHolds T e := by
   obtain ⟨_ | _, x, y⟩ := e
   · show T.1.symm y = x ↔ T.1 x = y
     exact ⟨fun h ↦ by rw [← h, Equiv.apply_symm_apply], fun h ↦ by rw [← h, Equiv.symm_apply_apply]⟩
   · rfl
 
 theorem ext_presetLogOf (L : Finset HalfEdge) :
-    ext (presetLogOf L) = containingIn tablesHolds L := by
+    ext (presetLogOf L) = containingIn pairHolds L := by
   ext T
   rw [mem_ext, mem_containingIn]
   simp only [presetLogOf, List.mem_map, Finset.mem_toList, forall_exists_index, and_imp,
@@ -114,16 +115,16 @@ def logSplit : QueryImpl SplitOracles (StateT SplitLog (OracleComp SplitOracles)
   | .inr q => StateT.mk fun ℓ ↦ (fun a : KeccakState ↦ (a, ℓ ++ [(q, a)])) <$>
       (liftM (SplitOracles.query (.inr q)) : OracleComp SplitOracles KeccakState)
 
-theorem logSplit_run (T : Tables) (t : SplitOracles.Domain) (ℓ : SplitLog) :
-    simulateQ (modelAnswers tablesAns T) ((logSplit t).run ℓ) = (loggedSplit T t).run ℓ := by
+theorem logSplit_run (T : PermutationPair) (t : SplitOracles.Domain) (ℓ : SplitLog) :
+    simulateQ (modelAnswers halvesAns T) ((logSplit t).run ℓ) = (loggedSplit T t).run ℓ := by
   rcases t with n | q
   · simp [logSplit, loggedSplit, modelAnswers]
-  · simp [logSplit, loggedSplit, modelAnswers, tablesAns]
+  · simp [logSplit, loggedSplit, modelAnswers, halvesAns]
 
-/-- **Against the tables, a computation logging its half queries is the logged run.** -/
-theorem simulateQ_logSplit (T : Tables) {β : Type} :
+/-- **Against the pair, a computation logging its half queries is the logged run.** -/
+theorem simulateQ_logSplit (T : PermutationPair) {β : Type} :
     ∀ (X : OracleComp SplitOracles β) (ℓ : SplitLog),
-      simulateQ (modelAnswers tablesAns T) ((simulateQ logSplit X).run ℓ) =
+      simulateQ (modelAnswers halvesAns T) ((simulateQ logSplit X).run ℓ) =
         (simulateQ (loggedSplit T) X).run ℓ := by
   intro X
   induction X using OracleComp.inductionOn with

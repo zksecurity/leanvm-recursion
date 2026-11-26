@@ -1,8 +1,8 @@
 /-
   Recursion.Split.ProbEngine
 
-  The split experiment as an average over tables, the union bound over the steps of a run against
-  the tables, and the referee as a computation of half queries.
+  The split experiment as an average over pairs, the union bound over the steps of a run against
+  the pair, and the referee as a computation of half queries.
 -/
 
 module
@@ -16,11 +16,11 @@ public import VCVio.OracleComp.EvalDist.Sum
 # Runs against completions
 
 **The experiment as an average** (`prEvent_splitExperiment`, `prEvent_splitExperiment_le`): the
-split experiment draws the tables uniformly, so the probability of an event is the sum over all
-tables of its probability on the run against them, divided by their number; the tables are the
+split experiment draws the pair uniformly, so the probability of an event is the sum over all pairs
+of its probability on the run against the pair, divided by their number; all pairs are the
 completions of the empty log (`ext_nil`).
 
-**The step engine** (`sum_ext_prEvent_le`). A run from the log `ℓ` against the tables records
+**The step engine** (`sum_ext_prEvent_le`). A run from the log `ℓ` against the pair records
 each half query with its answer. Summed over the completions of `ℓ`, the probability that some
 step `j ≥ |ℓ|` of the final log is bad (`StepEv`), or that a terminal event holds, is at most
 `Q κ + Φ ℓ` per completion, for a computation whose half queries and a charge `f a` on its result
@@ -29,12 +29,12 @@ step `j ≥ |ℓ|` of the final log is bad (`StepEv`), or that a terminal event 
 completions of the final log `ℓ'`, and a step's cost and the potential after it are at most
 `Φ ℓ' + κ`. A constant cost `κ` and `Φ = 0` charge every step; a cost at
 some steps only, paid from a potential that the other steps raise, charges those steps alone. The induction splits the completions by
-each answer (`sum_ext_eq_sum`): conditioned on the log so far, the tables are uniform on the
+each answer (`sum_ext_eq_sum`): conditioned on the log so far, the pair is uniform on the
 completions of the log, so no lazy sampler is needed. A coin is averaged out, a half query either
 is the bad step now or passes to the completions extended by its answer.
 
 **The referee** (`halfCalls`, `refereeR`): each call of `V ∘ U` becomes a forward `U` query and a
-forward `V` query at its answer. Against the tables, from the log `ℓ`, the referee's computation
+forward `V` query at its answer. Against the pair, from the log `ℓ`, the referee's computation
 returns deterministically with the log `ℓ ++ refereeLog …` (`run_simulateQ_halfP`,
 `prEvent_run_refereeR`), and a referee of at most `t` calls makes at most `2 t` half queries
 (`queryCost_simulateQ_halfP`).
@@ -51,17 +51,17 @@ open scoped ENNReal
 /- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## One step against the tables -/
+/-! ## One step against the pair -/
 
-theorem run_loggedSplit_coin (T : Tables) (n : ℕ) (ℓ : SplitLog) :
+theorem run_loggedSplit_coin (T : PermutationPair) (n : ℕ) (ℓ : SplitLog) :
     (loggedSplit T (.inl n)).run ℓ =
       (fun u ↦ (u, ℓ)) <$> (unifSpec.query n : ProbComp (Fin (n + 1))) := by
   simp [loggedSplit, map_eq_bind_pure_comp]
 
-theorem run_loggedSplit_half (T : Tables) (q : HalfQuery) (ℓ : SplitLog) :
+theorem run_loggedSplit_half (T : PermutationPair) (q : HalfQuery) (ℓ : SplitLog) :
     (loggedSplit T (.inr q)).run ℓ = pure (T.ans q, ℓ ++ [(q, T.ans q)]) := rfl
 
-theorem run_simulateQ_query_bind (T : Tables) {α : Type} (t : SplitOracles.Domain)
+theorem run_simulateQ_query_bind (T : PermutationPair) {α : Type} (t : SplitOracles.Domain)
     (k : SplitOracles.Range t → OracleComp SplitOracles α) (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (liftM (SplitOracles.query t) >>= k)).run ℓ =
       (loggedSplit T t).run ℓ >>= fun us ↦ (simulateQ (loggedSplit T) (k us.1)).run us.2 := by
@@ -69,7 +69,7 @@ theorem run_simulateQ_query_bind (T : Tables) {α : Type} (t : SplitOracles.Doma
     id_map, StateT.run_bind]
 
 /-- A run only appends to the log. -/
-theorem prefix_of_mem_support (T : Tables) {α : Type} (B : OracleComp SplitOracles α) :
+theorem prefix_of_mem_support (T : PermutationPair) {α : Type} (B : OracleComp SplitOracles α) :
     ∀ (ℓ : SplitLog) {z : α × SplitLog},
       z ∈ support ((simulateQ (loggedSplit T) B).run ℓ) → ∃ r, z.2 = ℓ ++ r := by
   induction B using OracleComp.inductionOn with
@@ -93,8 +93,9 @@ theorem prefix_of_mem_support (T : Tables) {α : Type} (B : OracleComp SplitOrac
 
 /-! ## The step engine -/
 
-/-- **A bad step** at position `j ≥ start` of the log `ℓ`, against the tables `T`. -/
-def StepEv (Step : SplitLog → HalfQuery × KeccakState → Tables → Prop) (T : Tables) (start : ℕ)
+/-- **A bad step** at position `j ≥ start` of the log `ℓ`, against the pair `T`. -/
+def StepEv (Step : SplitLog → HalfQuery × KeccakState → PermutationPair → Prop)
+    (T : PermutationPair) (start : ℕ)
     (ℓ : SplitLog) : Prop :=
   ∃ j e, start ≤ j ∧ ℓ[j]? = some e ∧ Step (ℓ.take j) e T
 
@@ -121,8 +122,9 @@ potential before it and `κ`. Then for a computation whose half queries and `f` 
 together at most `Q` on every run, the probability that a step is bad or the terminal event holds
 is at most `Q κ + Φ ℓ` per completion of the start `ℓ`. -/
 theorem sum_ext_prEvent_le {α : Type} (L : ℕ)
-    (Step : SplitLog → HalfQuery × KeccakState → Tables → Prop) (c : SplitLog → HalfQuery → ℝ≥0∞)
-    (Φ : SplitLog → ℝ≥0∞) (κ : ℝ≥0∞) (f : α → ℕ) (Term : Tables → α → SplitLog → Prop)
+    (Step : SplitLog → HalfQuery × KeccakState → PermutationPair → Prop)
+    (c : SplitLog → HalfQuery → ℝ≥0∞)
+    (Φ : SplitLog → ℝ≥0∞) (κ : ℝ≥0∞) (f : α → ℕ) (Term : PermutationPair → α → SplitLog → Prop)
     (hStep : ∀ (ℓ : SplitLog) (q : HalfQuery), ℓ.length < L →
       ∑ T ∈ ext ℓ, ind (Step ℓ (q, T.ans q) T) ≤ c ℓ q * (ext ℓ).card)
     (hΦ : ∀ (ℓ : SplitLog) (q : HalfQuery) (y : KeccakState), ℓ.length < L →
@@ -157,7 +159,7 @@ theorem sum_ext_prEvent_le {α : Type} (L : ℕ)
     rcases t with n | q
     · -- a coin: averaged out
       have hQ : Q - halfCost (.inl n) = Q := by simp only [halfCost, Nat.sub_zero]
-      have hrun : ∀ T : Tables, (simulateQ (loggedSplit T)
+      have hrun : ∀ T : PermutationPair, (simulateQ (loggedSplit T)
           (liftM (SplitOracles.query (.inl n)) >>= k)).run ℓ =
             (unifSpec.query n : ProbComp (Fin (n + 1))) >>= fun u ↦
               (simulateQ (loggedSplit T) (k u)).run ℓ := by
@@ -186,7 +188,7 @@ theorem sum_ext_prEvent_le {α : Type} (L : ℕ)
       have h1 : 1 ≤ Q := hB.1
       have hlen : ∀ y : KeccakState, (ℓ ++ [(q, y)]).length = ℓ.length + 1 := fun y ↦ by
         rw [List.length_append, List.length_singleton]
-      have hev : ∀ T : Tables, Pr{let z ← (simulateQ (loggedSplit T)
+      have hev : ∀ T : PermutationPair, Pr{let z ← (simulateQ (loggedSplit T)
             (liftM (SplitOracles.query (.inr q)) >>= k)).run ℓ}[
               StepEv Step T ℓ.length z.2 ∨ Term T z.1 z.2] ≤
           ind (Step ℓ (q, T.ans q) T) +
@@ -246,14 +248,14 @@ theorem sum_ext_prEvent_le {α : Type} (L : ℕ)
         _ = (Q * κ + Φ ℓ) * (ext ℓ).card := by
             rw [card_ext_eq_sum ℓ q, Finset.mul_sum]
 
-/-! ## The experiment as an average over tables -/
+/-! ## The experiment as an average over pairs -/
 
-/-- **A computation after uniform tables is the average over the tables.** -/
-theorem prEvent_uniformTables_bind {β : Type} (k : Tables → ProbComp β) (P : β → Prop) :
-    Pr{let r ← uniformTables >>= k}[P r] =
-      (∑ T : Tables, Pr{let r ← k T}[P r]) / Fintype.card Tables := by
+/-- **A computation after a uniform pair is the average over the pair.** -/
+theorem prEvent_uniformPair_bind {β : Type} (k : PermutationPair → ProbComp β) (P : β → Prop) :
+    Pr{let r ← uniformPair >>= k}[P r] =
+      (∑ T : PermutationPair, Pr{let r ← k T}[P r]) / Fintype.card PermutationPair := by
   set c : ℝ≥0∞ := (Fintype.card (Equiv.Perm KeccakState) : ℝ≥0∞)
-  unfold uniformTables
+  unfold uniformPair
   simp only [bind_assoc, pure_bind]
   rw [prEvent_bind_eq_sum_fintype]
   simp only [prEvent_bind_eq_sum_fintype, SampleableType.prEvent_uniformSample_eq_singleton]
@@ -266,21 +268,21 @@ theorem prEvent_uniformTables_bind {β : Type} (k : Tables → ProbComp β) (P :
   refine Finset.sum_congr rfl fun V _ ↦ ?_
   rw [← mul_assoc, mul_comm c⁻¹ c⁻¹]
 
-/-- **The split experiment is an average over the tables.** -/
+/-- **The split experiment is an average over the pair.** -/
 theorem prEvent_splitExperiment {β : Type} (A : OracleComp SplitOracles β)
-    (P : Tables × β × SplitLog → Prop) :
+    (P : PermutationPair × β × SplitLog → Prop) :
     Pr{let r ← splitExperiment A}[P r] =
-      (∑ T : Tables, Pr{let z ← (simulateQ (loggedSplit T) A).run []}[P (T, z.1, z.2)]) /
-        Fintype.card Tables := by
+      (∑ T : PermutationPair, Pr{let z ← (simulateQ (loggedSplit T) A).run []}[P (T, z.1, z.2)]) /
+        Fintype.card PermutationPair := by
   unfold splitExperiment
-  rw [prEvent_uniformTables_bind]
+  rw [prEvent_uniformPair_bind]
   congr 1
   refine Finset.sum_congr rfl fun T _ ↦ ?_
   rw [bind_pure_comp, prEvent_map]
 
 /-- A bound on the sum over the completions of the empty log bounds the experiment. -/
 theorem prEvent_splitExperiment_le {β : Type} (A : OracleComp SplitOracles β)
-    (P : Tables × β × SplitLog → Prop) (b : ℝ≥0∞)
+    (P : PermutationPair × β × SplitLog → Prop) (b : ℝ≥0∞)
     (h : ∑ T ∈ ext [], Pr{let z ← (simulateQ (loggedSplit T) A).run []}[P (T, z.1, z.2)] ≤
       b * (ext []).card) :
     Pr{let r ← splitExperiment A}[P r] ≤ b := by
@@ -293,7 +295,7 @@ theorem prEvent_splitExperiment_le {β : Type} (A : OracleComp SplitOracles β)
 /-- **The referee as a computation of half queries.** -/
 def refereeR (r : OracleComp PSpec Unit) : OracleComp SplitOracles Unit := simulateQ halfCalls r
 
-theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
+theorem run_simulateQ_recordP_from (T : PermutationPair) {β : Type} (oa : OracleComp PSpec β) :
     ∀ xs : List KeccakState, ((simulateQ (recordP T) oa).run xs).run =
       (((simulateQ (recordP T) oa).run []).run.1, xs ++ ((simulateQ (recordP T) oa).run []).run.2) := by
   induction oa using OracleComp.inductionOn with
@@ -306,16 +308,17 @@ theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSp
     rw [ih _ (xs ++ [s]), ih _ ([] ++ [s])]
     simp only [List.nil_append, List.append_assoc]
 
-theorem run_loggedSplit_halfP (T : Tables) (s : KeccakState) (ℓ : SplitLog) :
+theorem run_loggedSplit_halfP (T : PermutationPair) (s : KeccakState) (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (halfCalls s)).run ℓ = pure (T.perm s, ℓ ++ callHalves T s) := by
   simp only [halfCalls, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
     OracleQuery.cont_query, id_map, StateT.run_bind]
   rw [run_loggedSplit_half, pure_bind, run_loggedSplit_half]
-  simp only [Tables.ans, callHalves, Tables.perm, List.append_assoc, List.singleton_append]
+  simp only [PermutationPair.ans, callHalves, PermutationPair.perm, List.append_assoc,
+    List.singleton_append]
 
-/-- **The referee against the tables** returns deterministically, with its calls' half queries
+/-- **The referee against the pair** returns deterministically, with its calls' half queries
 appended to the log. -/
-theorem run_simulateQ_halfP (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
+theorem run_simulateQ_halfP (T : PermutationPair) {β : Type} (oa : OracleComp PSpec β) :
     ∀ ℓ : SplitLog, (simulateQ (loggedSplit T) (simulateQ halfCalls oa)).run ℓ =
       pure (((simulateQ (recordP T) oa).run []).run.1,
         ℓ ++ ((simulateQ (recordP T) oa).run []).run.2.flatMap (callHalves T)) := by
@@ -331,8 +334,8 @@ theorem run_simulateQ_halfP (T : Tables) {β : Type} (oa : OracleComp PSpec β) 
     rw [run_simulateQ_recordP_from T (k (T.perm s)) ([] ++ [s])]
     simp only [List.nil_append, List.singleton_append, List.flatMap_cons, List.append_assoc]
 
-/-- An event of the referee's final log, against the tables. -/
-theorem prEvent_run_refereeR (T : Tables) (r : OracleComp PSpec Unit) (ℓ : SplitLog)
+/-- An event of the referee's final log, against the pair. -/
+theorem prEvent_run_refereeR (T : PermutationPair) (r : OracleComp PSpec Unit) (ℓ : SplitLog)
     (P : SplitLog → Prop) :
     Pr{let z ← (simulateQ (loggedSplit T) (refereeR r)).run ℓ}[P z.2] =
       ind (P (ℓ ++ refereeLog T r)) := by
@@ -359,7 +362,8 @@ theorem queryCost_simulateQ_halfP {β : Type} (oa : OracleComp PSpec β) :
 /-! ## The main log -/
 
 /-- A step of a log followed by more half queries: in the log, or at a later step. -/
-theorem stepEv_append_imp {Step : SplitLog → HalfQuery × KeccakState → Tables → Prop} {T : Tables}
+theorem stepEv_append_imp {Step : SplitLog → HalfQuery × KeccakState → PermutationPair → Prop}
+    {T : PermutationPair}
     {start : ℕ} {ℓA R : SplitLog} (h : StepEv Step T start (ℓA ++ R)) :
     StepEv Step T start ℓA ∨ StepEv Step T ℓA.length (ℓA ++ R) := by
   obtain ⟨j, e, hj, he, hb⟩ := h
@@ -379,8 +383,8 @@ theorem sum_ext_mainLog_le {β : Type} (A : OracleComp SplitOracles β) (Q : ℕ
     (hA : QueryCostThenAtMost A halfCost (fun z ↦ 2 * m z) Q)
     (ref : β → SplitLog → OracleComp PSpec Unit)
     (hR : ∀ z ℓA, IsTotalQueryBound (ref z ℓA) (m z)) (ℓ₀ : SplitLog)
-    (StepA : SplitLog → HalfQuery × KeccakState → Tables → Prop)
-    (StepR : SplitLog → SplitLog → HalfQuery × KeccakState → Tables → Prop)
+    (StepA : SplitLog → HalfQuery × KeccakState → PermutationPair → Prop)
+    (StepR : SplitLog → SplitLog → HalfQuery × KeccakState → PermutationPair → Prop)
     (c : SplitLog → HalfQuery → ℝ≥0∞) (Φ : SplitLog → ℝ≥0∞) (κ : ℝ≥0∞)
     (hStepA : ∀ (ℓ : SplitLog) (q : HalfQuery), ℓ.length < ℓ₀.length + Q →
       ∑ T ∈ ext ℓ, ind (StepA ℓ (q, T.ans q) T) ≤ c ℓ q * (ext ℓ).card)

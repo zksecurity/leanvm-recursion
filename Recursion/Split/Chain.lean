@@ -101,7 +101,7 @@ theorem mem_uDom_take_of_lt {ℓ : SplitLog} {i k : ℕ} (hik : i < k) (hi : i <
     refine ⟨(x', m), ⟨ℓ[i], ?_, hue⟩, rfl⟩
     exact List.mem_iff_getElem.mpr ⟨i, by simp; omega, by simp⟩
 
-theorem mem_uRan_take_of_lt {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {i k : ℕ}
+theorem mem_uRan_take_of_lt {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {i k : ℕ}
     (hik : i < k) (hi : i < ℓ.length) {x : KeccakState} (hx : (uEdge ℓ[i]).map Prod.fst = some x) :
     T.1 x ∈ uRan (ℓ.take k) := by
   rw [mem_uRan_iff (hc.take k), Equiv.symm_apply_apply]
@@ -125,7 +125,7 @@ theorem mem_fwdVOuts_take_of_lt {ℓ : SplitLog} {i k : ℕ} (hik : i < k) (hi :
   rw [he]
 
 /-- The query of a forward edge's completion, with its answer. -/
-theorem FwdEdge.entry {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
+theorem FwdEdge.entry {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
     (h : FwdEdge T ℓ x) : ∃ (k : ℕ) (hk : k < ℓ.length), ℓ[k] = (.fwd .v (T.1 x), T.perm x) ∧
       FwdStep T (ℓ.take k) ℓ[k] := by
   obtain ⟨k, hk, h1, h2⟩ := h
@@ -135,14 +135,14 @@ theorem FwdEdge.entry {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x :
   rw [hek] at h2 ha
   simp only at h2 ha
   subst h2
-  simp [ha, Tables.ans, Tables.perm]
+  simp [ha, PermutationPair.ans, PermutationPair.perm]
 
 /-! ## The chain lemma -/
 
 /-- **First discovery of a chain's input.** Off the flags, an input the log knows was first
 learned by a new forward `U` query, if it has zero capacity or the capacity of a forward edge's
 output. -/
-theorem first_fwdU_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ)
+theorem first_fwdU_of_chain {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
     (hf : ¬ Flags named ℓ) {x : KeccakState} (hu : x ∈ uDom ℓ)
     (hcap : cap8 x = zero8 ∨ ∃ x', FwdEdge T ℓ x' ∧ cap8 x = cap8 (T.perm x')) :
     ∃ (i : ℕ) (hi : i < ℓ.length), ℓ[i] = (.fwd .u x, T.1 x) ∧ x ∉ uDom (ℓ.take i) := by
@@ -153,10 +153,10 @@ theorem first_fwdU_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ
     rcases hei : ℓ[i] with ⟨q, a⟩
     rw [hei] at hix hai
     rcases q with ⟨_ | _, x'⟩ | ⟨_ | _, m⟩ <;> simp [uEdge] at hix
-    · subst hix; simp only [Tables.ans] at hai; rw [hai]
+    · subst hix; simp only [PermutationPair.ans] at hai; rw [hai]
     · -- an inverse first learning is flagged
       exfalso
-      simp only [Tables.ans] at hai
+      simp only [PermutationPair.ans] at hai
       subst a
       have hm : m = T.1 x := by rw [← hix]; simp
       subst hm
@@ -196,7 +196,8 @@ theorem first_fwdU_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ
 
 /-- **First discovery along a chain.** Off the flags, an edge whose halves the log knows completes
 forward if its input has zero capacity or the capacity of a forward edge's output. -/
-theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem fwdEdge_of_chain {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     {x : KeccakState} (hu : x ∈ uDom ℓ) (hv : T.1 x ∈ vDom ℓ)
     (hcap : cap8 x = zero8 ∨ ∃ x', FwdEdge T ℓ x' ∧ cap8 x = cap8 (T.perm x')) :
     FwdEdge T ℓ x := by
@@ -216,14 +217,14 @@ theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (
     rcases hej : ℓ[j] with ⟨q, a⟩
     rw [hej] at hjm haj
     rcases q with ⟨_ | _, m⟩ | ⟨_ | _, y⟩ <;> simp [vEdge] at hjm
-    · subst hjm; simp only [Tables.ans] at haj; rw [haj]; rfl
+    · subst hjm; simp only [PermutationPair.ans] at haj; rw [haj]; rfl
     · exfalso
-      simp only [Tables.ans] at haj
+      simp only [PermutationPair.ans] at haj
       subst hjm
       have hy : y = T.perm x := by
         have := congrArg T.2 haj
         simp only [Equiv.apply_symm_apply] at this
-        simp [Tables.perm, this]
+        simp [PermutationPair.perm, this]
       subst hy
       have heq : ℓ[j] = (.inv .v (T.perm x), T.1 x) := hej
       have hbad := not_badStep hf hj
@@ -232,7 +233,7 @@ theorem fwdEdge_of_chain {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (
       refine ⟨?_, Or.inl ?_⟩
       · show T.perm x ∉ vRan (ℓ.take j)
         rw [mem_vRan_iff (hc.take j)]
-        simpa [Tables.perm] using hnj
+        simpa [PermutationPair.perm] using hnj
       · exact mem_uRan_take_of_lt hc hij hi (by rw [hfwdU]; rfl)
   refine ⟨j, hj, ⟨T.1 x, by rw [hfwdV], hnj, ?_, ?_⟩, by rw [hfwdV]⟩
   · rw [Equiv.symm_apply_apply]; exact mem_uDom_take_of_lt hij hi (by rw [hfwdU]; rfl)

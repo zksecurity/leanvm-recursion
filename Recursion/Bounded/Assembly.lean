@@ -223,7 +223,7 @@ theorem halvesGame_le {G : SaltedGuest} {c : ℕ} (hc : 1 ≤ c)
         WinsProofAt G keccakHalves salt r]) R le_rfl
   refine h1.trans ((hKeccak time' R.bits hR).trans ?_)
   gcongr
-  exact tablesAverage_le G hc time' R.bits
+  exact pairAverage_le G hc time' R.bits
 
 /-- **The half queries are within twice the work**: at `Q = 2 (time' - c · seedEvaluations G) / c`
 for the reduction's time `time'`, `Q + 4k ≤ 2 · work`, the seed's evaluations being at least

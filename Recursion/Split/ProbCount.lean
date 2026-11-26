@@ -13,7 +13,7 @@ public import Recursion.Split.Interface
 # Completions of a split log
 
 Two uniform permutations, conditioned on the answers of a split log, are uniform on the
-**completions** of the log (`ext`): the pairs of tables that give every recorded answer. Every
+**completions** of the log (`ext`): the pairs of permutations that give every recorded answer. Every
 probability of the probabilistic part is a sum over completions, normalized by their number.
 
 * **One permutation.** The permutations extending a list of edges (`extP`). Extending by one more
@@ -120,26 +120,26 @@ end Perm
 
 /-! ## Completions of a split log -/
 
-/-- **The completions of a split log**: the tables giving every recorded answer. -/
-noncomputable def ext (ℓ : SplitLog) : Finset Tables := extP (uEdges ℓ) ×ˢ extP (vEdges ℓ)
+/-- **The completions of a split log**: the pair giving every recorded answer. -/
+noncomputable def ext (ℓ : SplitLog) : Finset PermutationPair := extP (uEdges ℓ) ×ˢ extP (vEdges ℓ)
 
-theorem ans_eq_iff (T : Tables) (e : HalfQuery × KeccakState) :
+theorem ans_eq_iff (T : PermutationPair) (e : HalfQuery × KeccakState) :
     T.ans e.1 = e.2 ↔ (∀ p, uEdge e = some p → T.1 p.1 = p.2) ∧
       (∀ p, vEdge e = some p → T.2 p.1 = p.2) := by
   obtain ⟨q, a⟩ := e
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
-  · simp only [Tables.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
+  · simp only [PermutationPair.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
       false_imp_iff, implies_true, and_true]
-  · simp only [Tables.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
+  · simp only [PermutationPair.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
       false_imp_iff, implies_true, true_and]
-  · simp only [Tables.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
+  · simp only [PermutationPair.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
       false_imp_iff, implies_true, and_true]
     rw [Equiv.symm_apply_eq, eq_comm]
-  · simp only [Tables.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
+  · simp only [PermutationPair.ans, uEdge, vEdge, Option.some.injEq, forall_eq', reduceCtorEq,
       false_imp_iff, implies_true, true_and]
     rw [Equiv.symm_apply_eq, eq_comm]
 
-theorem mem_ext {ℓ : SplitLog} {T : Tables} : T ∈ ext ℓ ↔ ∀ e ∈ ℓ, T.ans e.1 = e.2 := by
+theorem mem_ext {ℓ : SplitLog} {T : PermutationPair} : T ∈ ext ℓ ↔ ∀ e ∈ ℓ, T.ans e.1 = e.2 := by
   simp only [ext, Finset.mem_product, mem_extP, uEdges, vEdges, List.mem_filterMap,
     forall_exists_index, and_imp, ans_eq_iff]
   constructor
@@ -157,7 +157,7 @@ theorem ext_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
   simp only [Finset.mem_filter, mem_ext, List.mem_append, List.mem_singleton, or_imp,
     forall_and, forall_eq]
 
-theorem mem_ext_append {ℓ : SplitLog} {e : HalfQuery × KeccakState} {T : Tables} :
+theorem mem_ext_append {ℓ : SplitLog} {e : HalfQuery × KeccakState} {T : PermutationPair} :
     T ∈ ext (ℓ ++ [e]) ↔ T ∈ ext ℓ ∧ T.ans e.1 = e.2 := by
   rw [ext_append, Finset.mem_filter]
 
@@ -167,7 +167,7 @@ theorem ext_append_append (ℓ ℓ' : SplitLog) :
   simp only [Finset.mem_filter, mem_ext, List.mem_append, or_imp, forall_and]
 
 /-- **A half query splits the completions by its answer.** -/
-theorem sum_ext_eq_sum (ℓ : SplitLog) (q : HalfQuery) (G : Tables → ℝ≥0∞) :
+theorem sum_ext_eq_sum (ℓ : SplitLog) (q : HalfQuery) (G : PermutationPair → ℝ≥0∞) :
     ∑ T ∈ ext ℓ, G T = ∑ y, ∑ T ∈ ext (ℓ ++ [(q, y)]), G T := by
   simp only [ext_append]
   exact (Finset.sum_fiberwise (ext ℓ) (fun T ↦ T.ans q) G).symm
@@ -219,7 +219,7 @@ theorem card_freshAns_ge (ℓ : SplitLog) (q : HalfQuery) :
   omega
 
 /-- **A new half query is answered with a fresh answer.** -/
-theorem ans_notMem_knownAns {ℓ : SplitLog} {q : HalfQuery} (hq : IsNew ℓ q) {T : Tables}
+theorem ans_notMem_knownAns {ℓ : SplitLog} {q : HalfQuery} (hq : IsNew ℓ q) {T : PermutationPair}
     (hT : T ∈ ext ℓ) : T.ans q ∉ knownAns ℓ q := by
   rw [ext, Finset.mem_product] at hT
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
@@ -254,7 +254,8 @@ theorem card_ext_append_eq {ℓ : SplitLog} (q : HalfQuery) {y y' : KeccakState}
 /-- **A sum over completions, at a new query, is an average over fresh answers**: if the sum over
 the completions extended by each fresh answer `y` is at most `φ y` per completion, the sum over the
 completions is at most the average of `φ` over the fresh answers per completion. -/
-theorem sum_ext_le_of_fresh {ℓ : SplitLog} {q : HalfQuery} (hq : IsNew ℓ q) (G : Tables → ℝ≥0∞)
+theorem sum_ext_le_of_fresh {ℓ : SplitLog} {q : HalfQuery} (hq : IsNew ℓ q)
+    (G : PermutationPair → ℝ≥0∞)
     (φ : KeccakState → ℝ≥0∞)
     (hφ : ∀ y ∈ freshAns ℓ q,
       ∑ T ∈ ext (ℓ ++ [(q, y)]), G T ≤ φ y * (ext (ℓ ++ [(q, y)])).card) :

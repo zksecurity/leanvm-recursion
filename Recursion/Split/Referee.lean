@@ -2,7 +2,7 @@
   Recursion.Split.Referee
 
   The referee: the calls of the IV's string, then a seeded verifier answered by a hash and the
-  permutation; its query bound, and its calls on the tables.
+  permutation; its query bound, and its calls on the pair.
 -/
 
 import Recursion.Split.Derived
@@ -21,7 +21,7 @@ it makes at most `s₀.length / 136 + 1 + k · verifierQueries` permutation quer
 at most one per query of a verifier. leanVM's verifier
 makes at most `leanVmQueryBound = verifierQueries` (`isTotalQueryBound_verifierComp`).
 
-On the tables its calls (`refereeCalls`) are the block inputs of `s₀` (`absorbCalls`) followed by
+On the pair its calls (`refereeCalls`) are the block inputs of `s₀` (`absorbCalls`) followed by
 the permutation queries the verifiers make under the hash and the permutation (`refereeCalls_eq`,
 recursion's `queriesUnder`). Under the duplex discipline (`DuplexVm`, for leanVM's verifier
 `duplexVm_verifierComp`, from `duplexVm_verifier`) every one of the latter keeps lanes `16 … 24`
@@ -135,7 +135,7 @@ theorem isTotalQueryBound_verifierComp (prog : LeanIsaProgram) (input : PublicIn
   rw [leanVmQueryBound_eq] at this
   exact this
 
-/-! ## The referee's calls on the tables -/
+/-! ## The referee's calls on the pair -/
 
 /-- The calls a computation over the permutation makes when `f` answers them. -/
 def pcalls (f : KeccakState → KeccakState) {α : Type} : OracleComp PSpec α → List KeccakState
@@ -175,8 +175,8 @@ theorem pcalls_query (f : KeccakState → KeccakState) (s : KeccakState) :
 theorem peval_query (f : KeccakState → KeccakState) (s : KeccakState) :
     peval f (query (spec := PSpec) s : OracleComp PSpec KeccakState) = f s := rfl
 
-/-- The recording run of a computation over the permutation, on the tables. -/
-theorem run_simulateQ_recordP (T : Tables) {α : Type} :
+/-- The recording run of a computation over the permutation, on the pair. -/
+theorem run_simulateQ_recordP (T : PermutationPair) {α : Type} :
     ∀ (oa : OracleComp PSpec α) (xs : List KeccakState),
       ((simulateQ (recordP T) oa).run xs).run = (peval T.perm oa, xs ++ pcalls T.perm oa)
   | PFunctor.FreeM.pure a, xs => by simp [simulateQ_pure, pcalls, peval]
@@ -186,7 +186,7 @@ theorem run_simulateQ_recordP (T : Tables) {α : Type} :
     rw [run_simulateQ_recordP T (k (T.perm s)) (xs ++ [s])]
     simp [pcalls, peval]
 
-theorem refereeCalls_def (T : Tables) (r : OracleComp PSpec Unit) :
+theorem refereeCalls_def (T : PermutationPair) (r : OracleComp PSpec Unit) :
     refereeCalls T r = pcalls T.perm r := by
   simp [refereeCalls, run_simulateQ_recordP]
 
@@ -258,16 +258,16 @@ theorem pcalls_foldr (f : KeccakState → KeccakState) {α : Type} (g : α → O
   | a :: l => by
     rw [List.foldr_cons, pcalls_bind, pcalls_foldr f g l, List.flatMap_cons]
 
-/-- **A verification's calls on the tables** are the verifier's calls under the hash. -/
+/-- **A verification's calls on the pair** are the verifier's calls under the hash. -/
 theorem pcalls_refereeRun (f : KeccakState → KeccakState) (H : Bytes → Option Digest)
     (v : Seed × VerifierProgram Bool × Proof) :
     pcalls f (refereeRun H v) = verifyCalls H f (verifierComp v.1 v.2.1 v.2.2) := by
   rw [refereeRun_eq, pcalls_bind, pcalls_refImpl, pcalls_pure, List.append_nil]
 
-/-- **The referee's calls on the tables**: the block inputs of `s₀`, then, for each verification,
+/-- **The referee's calls on the pair**: the block inputs of `s₀`, then, for each verification,
 the permutation queries of the verifier under the hash, at the digest of `s₀` over the
 permutation. -/
-theorem refereeCalls_eq (T : Tables) (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
+theorem refereeCalls_eq (T : PermutationPair) (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
     (Vs : Digest → List (Seed × VerifierProgram Bool × Proof)) :
     refereeCalls T (refereeP s₀ H Vs) =
       absorbCalls T.perm (s₀.length / rate) (Vector.replicate 25 0) s₀ ++

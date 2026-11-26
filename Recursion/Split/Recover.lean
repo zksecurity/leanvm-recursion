@@ -15,7 +15,7 @@ import LeanVM.Protocol.EndToEnd.Sound.Runs
 
 Fix a family of statements (`Stmts`) with group tests, a seeded verifier of one of them, a
 referee that runs the verifier, and a family of readings of the main log. Let the adversary's log
-be consistent with the tables and the main log have no flag. A group of the listed history that
+be consistent with the pair and the main log have no flag. A group of the listed history that
 leaves the statement's doom is a group of leanVM's random-oracle reading of the derived log: the
 derived log has no failure (`noFail_derivedLog`), answers the hash as the list explains (an
 assumption of `recover`, `lookH_derivedLog_main` for the reading of a hashing) and runs the listed
@@ -23,7 +23,7 @@ verifier (`xverifyM_derived`). leanVM's escape inequality (`final_escape`) gives
 at least one; a group without squeezes escapes with probability one, which the test's sparsity
 excludes for `δ < 1`. The record is the decoder's reading of an input at its completion
 (`mem_kinds_derivedLog`), and that reading is the one at the input's first forward `U` query
-(`stepF_issue`). Its group hits on the tables within `groupStates` states (`termF_of_term`). At the
+(`stepF_issue`). Its group hits on the pair within `groupStates` states (`termF_of_term`). At the
 `U` query the answer lies in the known domain of `V` after the view of the record's keys (an alias,
 `AliasStep`), or not, and then the forward completion is a trial (`TrialC`). Hence `recover`.
 -/
@@ -44,7 +44,8 @@ variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
 /-- **The records of the derived log**: the decoder's readings of the inputs of forward
 completions, at their completion. -/
-theorem mem_kinds_derivedLog {T : Tables} {L : SplitLog} (hc : Consistent T L) (rd : Reading)
+theorem mem_kinds_derivedLog {T : PermutationPair} {L : SplitLog} (hc : Consistent T L)
+    (rd : Reading)
     {κ : Compile.Rom.Shape × KeccakState} :
     ∀ (n : ℕ) (hn : n ≤ L.length),
       κ ∈ (decode σ P (derivedLog rd (L.take n))).kinds →
@@ -130,7 +131,7 @@ theorem pcalls_length_le (f : KeccakState → KeccakState) {α : Type} :
     simp only [pcalls, List.length_cons]
     omega
 
-theorem getElem?_flatMap_callHalves (T : Tables) :
+theorem getElem?_flatMap_callHalves (T : PermutationPair) :
     ∀ (l : List KeccakState) (c : ℕ) (hc : c < l.length),
       (l.flatMap (callHalves T))[2 * c]? = some (.fwd .u l[c], T.1 l[c]) ∧
         (l.flatMap (callHalves T))[2 * c + 1]? = some (.fwd .v (T.1 l[c]), T.perm l[c])
@@ -147,7 +148,7 @@ theorem getElem?_flatMap_callHalves (T : Tables) :
       show 2 * (c + 1) + 1 - (0 + 1 + 1) = 2 * c + 1 by omega]
     exact ih
 
-theorem length_flatMap_callHalves (T : Tables) (l : List KeccakState) :
+theorem length_flatMap_callHalves (T : PermutationPair) (l : List KeccakState) :
     (l.flatMap (callHalves T)).length = 2 * l.length := by
   induction l with
   | nil => rfl
@@ -169,7 +170,7 @@ the list explains. The steps' records are `recA` in the adversary's log and `rec
 referee's, which at a new forward `U` query whose input is not a block input of `s₀` are the
 decoder's with the cut at the query and at the adversary's log. -/
 theorem recover (S : Stmts) {w : ℕ} {δ : ℝ≥0∞} (G : (i : S.In) → GroupTest (S.program i) w δ)
-    (hδ : δ < 1) {T : Tables} {ℓA : SplitLog} (hcA : Consistent T ℓA) (V : SeededVerifier)
+    (hδ : δ < 1) {T : PermutationPair} {ℓA : SplitLog} (hcA : Consistent T ℓA) (V : SeededVerifier)
     (i : S.In) (hVs : V.seed = S.seeds.seed (S.stmt i)) (hVp : V.program = S.program i)
     {hash : Bytes → Option Digest} {L : List Bytes} {π : Proof}
     (hacc : Accepted V hash (splitPerm T) π) {h h_e : List Ev}

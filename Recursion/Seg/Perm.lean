@@ -27,7 +27,7 @@ open LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Verifier Recursion.Split
 @[expose] public section
 
 /-- **The segment functions of Keccak's halves are Keccak's segments.** -/
-theorem keccakHalves_segments : tableSegments keccakHalves = deployedSegments := by
+theorem keccakHalves_segments : pairSegments keccakHalves = deployedSegments := by
   funext m s
   fin_cases m <;> rfl
 

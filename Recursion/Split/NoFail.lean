@@ -61,7 +61,7 @@ theorem cap8_of_capOf_zero {a : KeccakState} (h : capOf a = 0) : cap8 a = zero8 
     cap8_of_capOf (by rw [h]; funext i; simp [capOf, Keccak.lane, Array.getD])
   rw [this]; rfl
 
-theorem rightOf_derivedLog_indep {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ)
+theorem rightOf_derivedLog_indep {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
     (rd rd' : Reading) : rightOf (derivedLog rd ℓ) = rightOf (derivedLog rd' ℓ) := by
   induction ℓ using List.reverseRecOn with
   | nil => rfl
@@ -72,7 +72,7 @@ theorem rightOf_derivedLog_indep {T : Tables} {ℓ : SplitLog} (hc : Consistent 
 
 /-- **The issue of a forward edge**: its first `U` learning is a forward query before its
 completion. -/
-theorem fwdEdge_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
+theorem fwdEdge_issue {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {x : KeccakState}
     (h : FwdEdge T ℓ x) : ∃ (i k : ℕ) (hik : i < k) (hk : k < ℓ.length),
       ℓ[i] = (.fwd .u x, T.1 x) ∧ x ∉ uDom (ℓ.take i) ∧
       ℓ[k] = (.fwd .v (T.1 x), T.perm x) ∧ T.1 x ∉ vDom (ℓ.take k) := by
@@ -89,7 +89,7 @@ theorem fwdEdge_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {x :
   rw [List.take_take, min_eq_left hik.le] at hni
   have ha := hc _ (List.getElem_mem (lt_trans hik hk))
   rw [he] at ha
-  simp only [Tables.ans] at ha
+  simp only [PermutationPair.ans] at ha
   refine ⟨i, k, hik, hk, by rw [he, ha], hni, hek, h1⟩
 
 theorem ptrs_sub_allPtrs {ℓ : SplitLog} {i n : ℕ} (hin : i < n) (hn : n ≤ ℓ.length)
@@ -117,7 +117,7 @@ theorem allPtrs_mono {ℓ : SplitLog} {n n' : ℕ} (h : n ≤ n') (hn' : n' ≤ 
 /-! ## Pointers at the issue -/
 
 /-- The query whose step adds a new path: a new forward `V` query answered by the path's end. -/
-theorem newPath_query {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
+theorem newPath_query {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) {j : ℕ}
     (hj : j < ℓ.length) {q : KeccakState × Bytes}
     (hn : newPath (replayAt ℓ j) (replayAt ℓ (j + 1)) = some q) :
     ∃ m, ℓ[j] = (.fwd .v m, q.1) ∧ m ∉ vDom (ℓ.take j) := by
@@ -129,10 +129,11 @@ theorem newPath_query {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {j :
   rw [Prod.ext_iff]
   refine ⟨hm, ?_⟩
   rw [ha, hm]
-  simp [Tables.ans, Tables.perm, hmx]
+  simp [PermutationPair.ans, PermutationPair.perm, hmx]
 
 /-- **The path a block continues is the one at its issue.** -/
-theorem findPath_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem findPath_issue {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     {i k : ℕ} (hik : i < k) (hk : k < ℓ.length) {x : KeccakState}
     (hiu : (uEdge (ℓ[i]'(by omega))).map Prod.fst = some x) {p₀ : KeccakState × Bytes}
     (hfind : findPath (replayAt ℓ k) x = some p₀) : findPath (replayAt ℓ i) x = some p₀ := by
@@ -147,7 +148,8 @@ theorem findPath_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf
       hcap
 
 /-- **The chunks of the input a message names are pointers at the issue of its last block.** -/
-theorem chunkPtrs_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem chunkPtrs_issue {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     {i k : ℕ} (hik : i < k) (hk : k < ℓ.length) {x : KeccakState}
     (hiu : (uEdge (ℓ[i]'(by omega))).map Prod.fst = some x)
     (hed : edgeSem T (ℓ.take k) ℓ[k] = some (.forward x, T.perm x)) {s' : KeccakState}
@@ -182,7 +184,8 @@ theorem find?_append_of_mem_left {α : Type} (p : α → Bool) (A C : List α)
 
 /-- **The permutation before an input is the one at its issue**: off the flags no forward edge
 completed after the issue of `t` has an output with the capacity of `t`. -/
-theorem predIn_issue {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags named ℓ)
+theorem predIn_issue {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (hf : ¬ Flags named ℓ)
     {i n : ℕ} (hin : i < n) (hn : n ≤ ℓ.length) {t : KeccakState}
     (hiu : (uEdge (ℓ[i]'(by omega))).map Prod.fst = some t) {L : Log}
     (hA : rightOf (derivedLog Reading.empty (ℓ.take i)) <+: rightOf L)
@@ -223,7 +226,7 @@ theorem mem_fwdVOuts_of_mem {ℓ : SplitLog} {m y : KeccakState} (h : (.fwd .v m
   exact ⟨_, h, rfl⟩
 
 /-- The facts at a forward completion: its query, its issue, and the flag that does not fire. -/
-structure AtCompletion (named : Bytes → Bytes) (T : Tables) (L : SplitLog) (k : ℕ)
+structure AtCompletion (named : Bytes → Bytes) (T : PermutationPair) (L : SplitLog) (k : ℕ)
     (x : KeccakState) : Prop where
   hk : k < L.length
   query : L[k] = (.fwd .v (T.1 x), T.perm x)
@@ -232,7 +235,8 @@ structure AtCompletion (named : Bytes → Bytes) (T : Tables) (L : SplitLog) (k 
   noflag : ¬ (cap8 (T.perm x) ∈ capSet (L.take k) (.fwd .v (T.1 x)) ∨
     laneDigest (T.perm x) ∈ digSet named (L.take k) (.fwd .v (T.1 x)))
 
-theorem atCompletion {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags named L)
+theorem atCompletion {T : PermutationPair} {L : SplitLog} (hc : Consistent T L)
+    (hf : ¬ Flags named L)
     {k : ℕ} (hk : k < L.length) {x : KeccakState}
     (hed : edgeSem T (L.take k) L[k] = some (.forward x, T.perm x)) :
     AtCompletion named T L k x := by
@@ -242,7 +246,8 @@ theorem atCompletion {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ 
   subst hmx
   have ha := hc _ (List.getElem_mem hk)
   have hq : L[k] = (.fwd .v (T.1 x), T.perm x) := by
-    rw [Prod.ext_iff]; refine ⟨hm, ?_⟩; rw [ha, hm]; simp [Tables.ans, Tables.perm]
+    rw [Prod.ext_iff]; refine ⟨hm, ?_⟩; rw [ha, hm]
+    simp [PermutationPair.ans, PermutationPair.perm]
   rw [Equiv.symm_apply_apply] at hU
   obtain ⟨i, a, hi, -⟩ := hU
   obtain ⟨hlt, he⟩ := List.getElem?_eq_some_iff.mp hi
@@ -250,13 +255,13 @@ theorem atCompletion {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ 
   rw [List.getElem_take] at he
   have hai := hc _ (List.getElem_mem (show i < L.length by omega))
   rw [he] at hai
-  simp only [Tables.ans] at hai
+  simp only [PermutationPair.ans] at hai
   refine ⟨hk, hq, hnew, ⟨i, by omega, by rw [he, hai]⟩, fun h ↦ ?_⟩
   have hb := not_badStep hf hk
   rw [hq] at hb
   exact hb ⟨hnew, Or.inr h⟩
 
-theorem issue_of_fwdEdge_take {T : Tables} {L : SplitLog} (hc : Consistent T L) {k : ℕ}
+theorem issue_of_fwdEdge_take {T : PermutationPair} {L : SplitLog} (hc : Consistent T L) {k : ℕ}
     (hk : k ≤ L.length) {t : KeccakState} (h : FwdEdge T (L.take k) t) :
     ∃ (i : ℕ) (hik : i < k), L[i]'(by omega) = (.fwd .u t, T.1 t) := by
   obtain ⟨i, k', hik', hk', hei, -, -, -⟩ := fwdEdge_issue (hc.take k) h
@@ -265,7 +270,8 @@ theorem issue_of_fwdEdge_take {T : Tables} {L : SplitLog} (hc : Consistent T L) 
   exact ⟨i, by omega, hei⟩
 
 /-- **No failing permutation entry.** -/
-theorem not_badF {T : Tables} {L : SplitLog} (hc : Consistent T L) {k : ℕ} {x : KeccakState}
+theorem not_badF {T : PermutationPair} {L : SplitLog} (hc : Consistent T L) {k : ℕ}
+    {x : KeccakState}
     (hA : AtCompletion named T L k x) (rd : Reading) :
     ¬ BadF (derivedLog rd (L.take k)) x (T.perm x) := by
   intro hbad
@@ -301,7 +307,7 @@ theorem rightOf_prefix {ℓ ℓ' : Log} (h : ℓ <+: ℓ') : rightOf ℓ <+: rig
 
 /-- A hash entry of the derived log before a completion: its path's message and the issue of its
 last block, whose pointers hold the chunks of the input it is recorded at. -/
-theorem hEntry_chunks {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
+theorem hEntry_chunks {T : PermutationPair} {L : SplitLog} {rd : Reading} (hc : Consistent T L)
     (hf : ¬ Flags rd.named L) {k : ℕ} (hk : k ≤ L.length) {x : Bytes} {u : Digest}
     (h : (x, u) ∈ leftOf (derivedLog rd (L.take k))) :
     (∃ y ∈ fwdVOuts (L.take k), u = laneDigest y) ∧
@@ -328,7 +334,7 @@ theorem hEntry_chunks {T : Tables} {L : SplitLog} {rd : Reading} (hc : Consisten
     exact allPtrs_mono (by omega : j ≤ k) hk _ (ptrs_sub_allPtrs hi'' (by omega) hei'' _ this)
 
 /-- **No failing hash entry.** -/
-theorem not_badH {X : Type} (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables} {L : SplitLog}
+theorem not_badH {X : Type} (σ : Seeds X) (hoffs : σ.offs = []) {T : PermutationPair} {L : SplitLog}
     {rd : Reading} (hc : Consistent T L) (hf : ¬ Flags rd.named L) {k : ℕ}
     {x : KeccakState} (hA : AtCompletion rd.named T L k x)
     (hed : edgeSem T (L.take k) (L[k]'hA.hk) = some (.forward x, T.perm x))
@@ -415,7 +421,7 @@ theorem not_badH {X : Type} (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables} {
 
 /-- **Off the flags the derived log has no failure** of leanVM's random-oracle theorem, for seeds
 whose hash steps carry no earlier answers. -/
-theorem noFail_derivedLog {X : Type} (σ : Seeds X) (hoffs : σ.offs = []) {T : Tables}
+theorem noFail_derivedLog {X : Type} (σ : Seeds X) (hoffs : σ.offs = []) {T : PermutationPair}
     {L : SplitLog} (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) :
     ¬ Fail σ (derivedLog rd L) := by
   suffices h : ∀ n ≤ L.length, ¬ Fail σ (derivedLog rd (L.take n)) by

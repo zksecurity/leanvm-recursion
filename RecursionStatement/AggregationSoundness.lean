@@ -104,7 +104,7 @@ steps and a half query at `(callPrice + 1) / 2`: the most any oracle program of 
 wins the game against `T`, over a uniformly random salt, with its output counted only if its run
 and the evaluations of checking the output, at `callPrice` steps each, take at most `time` steps
 together (`OracleProgram.pairOutputFor`). It is `PairGame.advantageFor` at the salted guest. -/
-noncomputable def PairGame.advantage (game : PairGame) (callPrice : ℕ) (T : Tables)
+noncomputable def PairGame.advantage (game : PairGame) (callPrice : ℕ) (T : PermutationPair)
     (time bits : ℕ) : ℝ≥0∞ :=
   game.advantageFor saltedGuest callPrice T time bits
 

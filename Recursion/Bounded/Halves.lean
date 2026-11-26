@@ -25,7 +25,7 @@ output's check is within `time`, outputs the records with each statement's diges
 half queries (`splitOutputComp`), nothing otherwise. Its half queries and the cost of its output
 are together at most `2 (time - c · seedEvaluations G) / c` (`halvesAdversary_then`).
 
-**`tablesAverage_le`**: for a call price `c ≥ 1`, a time and a number of bits, the average over a
+**`pairAverage_le`**: for a call price `c ≥ 1`, a time and a number of bits, the average over a
 uniformly random pair of the advantage in the proof-challenge game over the pair is at most the
 bound against `bits + 1` stored bits at that many half queries (`SaltedSplitStoredBound`). The
 stored bits are those of the best program at the pair; where it wins at a salt, the adversary's
@@ -61,14 +61,14 @@ def pairWeight : PairQuery → ℕ
   | .call _ => 2
   | .half _ => 1
 
-theorem simulateQ_askHalf (T : Tables) (q : HalfQuery) :
-    simulateQ (modelAnswers tablesAns T) (askHalf q) = pure (T.ans q) := by
+theorem simulateQ_askHalf (T : PermutationPair) (q : HalfQuery) :
+    simulateQ (modelAnswers halvesAns T) (askHalf q) = pure (T.ans q) := by
   rw [← bind_pure (askHalf q), simulateQ_model_query_bind]
-  simp [tablesAns]
+  simp [halvesAns]
 
 /-- **Against the pair, a query asked as half queries is answered as the pair answers it.** -/
-theorem simulateQ_splitAsk (T : Tables) (q : PairQuery) :
-    simulateQ (modelAnswers tablesAns T) (splitAsk q) = pure (pairAnswer T q) := by
+theorem simulateQ_splitAsk (T : PermutationPair) (q : PairQuery) :
+    simulateQ (modelAnswers halvesAns T) (splitAsk q) = pure (pairAnswer T q) := by
   rcases q with (x | y) | q
   · simp only [splitAsk, simulateQ_bind, simulateQ_askHalf, pure_bind]
     rfl
@@ -92,11 +92,12 @@ theorem pairWeight_le {c : ℕ} (q : PairQuery) : c * pairWeight q ≤ 2 * (pair
 
 /-! ## Forgetting the log -/
 
-/-- **The logged run's output is the run's**: against the tables, forgetting the log of a logged
-run leaves the run with the tables' answers. -/
-theorem fst_run_loggedSplit (T : Tables) {β : Type} :
+/-- **The logged run's output is the run's**: against the pair, forgetting the log of a logged
+run leaves the run with the pair's answers. -/
+theorem fst_run_loggedSplit (T : PermutationPair) {β : Type} :
     ∀ (X : OracleComp SplitOracles β) (ℓ : SplitLog),
-      Prod.fst <$> (simulateQ (loggedSplit T) X).run ℓ = simulateQ (modelAnswers tablesAns T) X := by
+      Prod.fst <$> (simulateQ (loggedSplit T) X).run ℓ =
+        simulateQ (modelAnswers halvesAns T) X := by
   intro X
   induction X using OracleComp.inductionOn with
   | pure a => intro ℓ; simp
@@ -110,10 +111,10 @@ theorem fst_run_loggedSplit (T : Tables) {β : Type} :
         StateT.lift, bind_assoc, pure_bind]
       exact bind_congr fun a ↦ ih a _
     · rw [run_loggedSplit_half, pure_bind, ih]
-      simp [modelAnswers, tablesAns]
+      simp [modelAnswers, halvesAns]
 
-theorem simulateQ_splitKeccak256 (T : Tables) (data : Bytes) :
-    simulateQ (modelAnswers tablesAns T) (splitKeccak256 data) =
+theorem simulateQ_splitKeccak256 (T : PermutationPair) (data : Bytes) :
+    simulateQ (modelAnswers halvesAns T) (splitKeccak256 data) =
       pure (Id.run (keccak256With (fun s ↦ pure (T.perm s)) data)) := by
   rw [← fst_run_loggedSplit T _ [], run_splitKeccak256]
   simp
@@ -134,19 +135,22 @@ def splitStatementDigest (seed : Digest) (s : NodeStatement) (n : ℕ) :
   simulateQ splitHash (statementDigestCall seed s n)
 
 /-- A statement's digest with its count under `seed` over `V ∘ U`. -/
-noncomputable def statementDigestOver (T : Tables) (seed : Digest) (s : NodeStatement) (n : ℕ) :
+noncomputable def statementDigestOver (T : PermutationPair) (seed : Digest) (s : NodeStatement)
+    (n : ℕ) :
     Digest :=
   Id.run (keccak256With (fun x ↦ pure (T.perm x))
     (statementPreimageFrom seed
       (keyedDigest T seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss))
       (keyedDigest T seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)) s n))
 
-theorem statementDigestWith_sponge (T : Tables) (seed : Digest) (s : NodeStatement) (n : ℕ) :
+theorem statementDigestWith_sponge (T : PermutationPair) (seed : Digest) (s : NodeStatement)
+    (n : ℕ) :
     statementDigestWith (spongeAnswers T.perm) seed s n = some (statementDigestOver T seed s n) :=
   rfl
 
-theorem simulateQ_splitStatementDigest (T : Tables) (seed : Digest) (s : NodeStatement) (n : ℕ) :
-    simulateQ (modelAnswers tablesAns T) (splitStatementDigest seed s n) =
+theorem simulateQ_splitStatementDigest (T : PermutationPair) (seed : Digest) (s : NodeStatement)
+    (n : ℕ) :
+    simulateQ (modelAnswers halvesAns T) (splitStatementDigest seed s n) =
       pure (statementDigestOver T seed s n) := by
   simp only [splitStatementDigest, statementDigestCall, keyedHashCall, callKeccak256,
     simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
@@ -180,11 +184,11 @@ def splitOutputComp (seed : Digest) (r : ProofRecords) : OracleComp SplitOracles
   (fun ps ↦ (r.list, ps)) <$> r.proofs.mapM fun p ↦
     (fun d ↦ (PublicInput.ofDigest d, p.2.2)) <$> splitStatementDigest seed p.1 p.2.1
 
-theorem simulateQ_splitOutputComp (T : Tables) (seed : Digest) (r : ProofRecords) :
-    simulateQ (modelAnswers tablesAns T) (splitOutputComp seed r) =
+theorem simulateQ_splitOutputComp (T : PermutationPair) (seed : Digest) (r : ProofRecords) :
+    simulateQ (modelAnswers halvesAns T) (splitOutputComp seed r) =
       pure (splitRecords T seed r) := by
   have key : ∀ ps : List (NodeStatement × ℕ × Proof),
-      simulateQ (modelAnswers tablesAns T) (ps.mapM fun p ↦
+      simulateQ (modelAnswers halvesAns T) (ps.mapM fun p ↦
         (fun d ↦ (PublicInput.ofDigest d, p.2.2)) <$> splitStatementDigest seed p.1 p.2.1) =
       pure (ps.filterMap fun p ↦ (statementDigestWith (spongeAnswers T.perm) seed p.1 p.2.1).map
         fun d ↦ (PublicInput.ofDigest d, p.2.2)) := by
@@ -354,7 +358,7 @@ theorem halvesAdversary_then {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) (stored 
 
 /-! ## The best program at a pair -/
 
-theorem proofAdvantageFor_attained (c : ℕ) (T : Tables) (time bits : ℕ)
+theorem proofAdvantageFor_attained (c : ℕ) (T : PermutationPair) (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
     ∃ P : OracleProgram, P.bits ≤ bits ∧ (proofGameFor G).advantageFor G c T time bits =
       Pr[salt | ∃ r ∈ P.pairOutputFor G (proofGameFor G) c T salt time, WinsProofAt G T salt r] :=
@@ -362,20 +366,20 @@ theorem proofAdvantageFor_attained (c : ℕ) (T : Tables) (time bits : ℕ)
 
 open Classical in
 /-- **The best program at a pair**: one that attains the advantage. -/
-noncomputable def bestHalvesProgram (c time bits : ℕ) (T : Tables) : OracleProgram :=
+noncomputable def bestHalvesProgram (c time bits : ℕ) (T : PermutationPair) : OracleProgram :=
   if h : ∃ P : OracleProgram, P.bits ≤ bits then
     Classical.choose (proofAdvantageFor_attained G c T time bits h)
   else #[]
 
-theorem simulateQ_listingCalls (T : Tables) (seed : Digest) (L : List Bytes) :
-    simulateQ (modelAnswers tablesAns T) (listingCalls seed L) = pure () := by
+theorem simulateQ_listingCalls (T : PermutationPair) (seed : Digest) (L : List Bytes) :
+    simulateQ (modelAnswers halvesAns T) (listingCalls seed L) = pure () := by
   rw [← fst_run_loggedSplit T _ [], run_listingCalls]
   simp
 
 /-- **The seeded adversary's output against the pair is the adversary's on the seed.** -/
-theorem fst_run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt) :
+theorem fst_run_seededSplit (T : PermutationPair) (B : SaltedSplitAdversary) (salt : Salt) :
     Prod.fst <$> (simulateQ (loggedSplit T) (seededSplit G B salt)).run [] =
-      simulateQ (modelAnswers tablesAns T) (B salt (splitSeed G T salt)) := by
+      simulateQ (modelAnswers halvesAns T) (B salt (splitSeed G T salt)) := by
   rw [fst_run_loggedSplit]
   simp only [seededSplit, splitSeedCalls, simulateQ_bind, simulateQ_splitKeccak256, pure_bind,
     simulateQ_listingCalls, simulateQ_pure]
@@ -384,9 +388,9 @@ theorem fst_run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt
 /-- **Where the stored program's checked output wins, the adversary's output against the pair is a
 salted proof escape**, and so the event holds on every run. -/
 theorem halvesAdversary_wins {c : ℕ} (time bits : ℕ) {P : OracleProgram} (hP : P.bits ≤ bits)
-    (T : Tables) (salt : Salt) {r : ProofRecords}
+    (T : PermutationPair) (salt : Salt) {r : ProofRecords}
     (hr : r ∈ P.pairOutputFor G (proofGameFor G) c T salt time) :
-    simulateQ (modelAnswers tablesAns T)
+    simulateQ (modelAnswers halvesAns T)
         (halvesAdversary G c time bits (programBits bits P) salt (splitSeed G T salt)) =
       pure (splitRecords T (splitSeed G T salt) r) := by
   have hr' : P.pairOutputFor G (proofGameFor G) c T salt time = some r := hr
@@ -408,7 +412,7 @@ theorem halvesAdversary_wins {c : ℕ} (time bits : ℕ) {P : OracleProgram} (hP
     first _ hrest
   have hseedle : c * seedEvaluations G ≤ c * proofEvaluationsFor G r' :=
     Nat.mul_le_mul_left _ (seedEvaluations_le_proof G r')
-  have hsim := simulateQ_continueCompWith (modelAnswers tablesAns T) (simulateQ_splitAsk T) hcont
+  have hsim := simulateQ_continueCompWith (modelAnswers halvesAns T) (simulateQ_splitAsk T) hcont
     (time - c * seedEvaluations G) time (time + 1) (by simp only; omega) (by simp only; omega)
     (by simp only; omega)
   have hfirst' : runMachineProgram P time (encodeValue (salt, splitSeed G T salt)) = some first :=
@@ -442,7 +446,7 @@ theorem prEvent_uniformSalt_bind {β : Type} (k : Salt → ProbComp β) (E : β 
 
 /-- **The advantage at a pair is at most the escape of the adversary of its best program.** -/
 theorem proofAdvantage_le_saltedRun {c : ℕ} (time bits : ℕ)
-    (hne : ∃ P : OracleProgram, P.bits ≤ bits) (T : Tables) :
+    (hne : ∃ P : OracleProgram, P.bits ≤ bits) (T : PermutationPair) :
     (proofGameFor G).advantageFor G c T time bits ≤
       Pr{let z ← saltedRun G (halvesAdversary G c time bits
           (programBits bits (bestHalvesProgram G c time bits T))) T}[
@@ -466,7 +470,7 @@ theorem proofAdvantage_le_saltedRun {c : ℕ} (time bits : ℕ)
 
 /-- **The average advantage over a uniformly random pair is at most the bound against stored
 data**, at `bits + 1` stored bits and `2 (time - c · seedEvaluations G) / c` half queries. -/
-theorem tablesAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
+theorem pairAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
     let Q := 2 * (time - c * seedEvaluations G) / c
     𝔼[T | (proofGameFor G).advantageFor G c T time bits] ≤
       2 * presetProofBound (saltBlocks G) (Q + 4 * saltBlocks G)
@@ -477,12 +481,12 @@ theorem tablesAverage_le {c : ℕ} (hc : 1 ≤ c) (time bits : ℕ) :
   · refine le_trans ?_ (average_saltedStored_le G
       (fun T ↦ programBits bits (bestHalvesProgram G c time bits T))
       (halvesAdversary G c time bits) (Q := Q) (halvesAdversary_then G hc time bits))
-    unfold tablesAverage
+    unfold pairAverage
     rw [ENNReal.div_eq_inv_mul]
     gcongr with T
     exact proofAdvantage_le_saltedRun G time bits hne T
   · have h0 : ∀ T, (proofGameFor G).advantageFor G c T time bits = 0 := fun T ↦
       le_antisymm (iSup₂_le fun P hP ↦ absurd ⟨P, hP⟩ hne) bot_le
-    simp only [tablesAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
+    simp only [pairAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
 
 end Recursion.Bounded

@@ -41,7 +41,7 @@ This file fixes what they share, for any verifier and hashing that leanVM's deco
   adversary's log in the **main log** (`mainLog`).
 * **The trials' hits** (`HitT`): at a forward `U` query at `x`, a record read off the log before
   the query, as leanVM's decoder gives `x` on the derived log (`recAt`), and the group it starts,
-  followed on the tables with at most `g` states (`termF`), leaving the test's doom.
+  followed on the pair with at most `g` states (`termF`), leaving the test's doom.
 -/
 
 namespace Recursion.Split
@@ -379,27 +379,27 @@ def refereeP (s₀ : Bytes) (H : Digest → Bytes → Option Digest)
   let d ← keccak256With (m := OracleComp PSpec) (fun s ↦ query (spec := PSpec) s) s₀
   (Vs d).foldr (fun v r ↦ refereeRun (H d) v >>= fun _ ↦ r) (pure ())
 
-/-- The permutation answered by the tables, every input recorded. -/
-def recordP (T : Tables) : QueryImpl PSpec (StateM (List KeccakState)) := fun s ↦
+/-- The permutation answered by the pair, every input recorded. -/
+def recordP (T : PermutationPair) : QueryImpl PSpec (StateM (List KeccakState)) := fun s ↦
   StateT.mk fun xs ↦ pure (T.perm s, xs ++ [s])
 
-/-- **The calls** of a computation of the permutation on the tables, in order. -/
-def refereeCalls (T : Tables) (r : OracleComp PSpec Unit) : List KeccakState :=
+/-- **The calls** of a computation of the permutation on the pair, in order. -/
+def refereeCalls (T : PermutationPair) (r : OracleComp PSpec Unit) : List KeccakState :=
   ((simulateQ (recordP T) r).run []).run.2
 
 /-- The half queries of a call of `V ∘ U` at `x`: forward `U`, then forward `V` at its answer. -/
-def callHalves (T : Tables) (x : KeccakState) : SplitLog :=
+def callHalves (T : PermutationPair) (x : KeccakState) : SplitLog :=
   [(.fwd .u x, T.1 x), (.fwd .v (T.1 x), T.perm x)]
 
 /-- **The referee's log**: its calls, each a forward `U` query then a forward `V` query. -/
-def refereeLog (T : Tables) (r : OracleComp PSpec Unit) : SplitLog :=
+def refereeLog (T : PermutationPair) (r : OracleComp PSpec Unit) : SplitLog :=
   (refereeCalls T r).flatMap (callHalves T)
 
 /-- **The main log**: the adversary's half queries, then the referee's. -/
-def mainLog (T : Tables) (r : OracleComp PSpec Unit) (ℓA : SplitLog) : SplitLog :=
+def mainLog (T : PermutationPair) (r : OracleComp PSpec Unit) (ℓA : SplitLog) : SplitLog :=
   ℓA ++ refereeLog T r
 
-/-! ## Groups on the tables -/
+/-! ## Groups on the pair -/
 
 section Groups
 
@@ -462,8 +462,8 @@ abbrev groupStates : ℕ := verifierQueries + 1
 variable {P}
 
 /-- **A hit**: the group of the record, its first state `V (U x)`, leaves the test's doom on the
-tables within `groupStates` states. -/
-def HitT {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T : Tables) (κ : Compile.Rom.Shape)
+pair within `groupStates` states. -/
+def HitT {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest P w δ) (T : PermutationPair) (κ : Compile.Rom.Shape)
     (x : KeccakState) : Prop :=
   1 ≤ termF (G.D T) T.perm groupStates (κ, T.perm x)
 

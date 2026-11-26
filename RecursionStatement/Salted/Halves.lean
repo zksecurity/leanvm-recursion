@@ -16,8 +16,8 @@ public import RecursionStatement.Seg.Test
 
 Keccak-f[1600] is the composition `V ∘ U` of its two twelve-round segments `U` and `V`
 (`keccakHalves`). The proof-challenge game is played over a pair of permutations `T = (U, V)` of
-the Keccak state (`Tables`): Keccak-256 is the sponge over `V ∘ U`, and the challenges are bad for
-the doom at the two halves (`SaltedProofEscape`).
+the Keccak state (`PermutationPair`): Keccak-256 is the sponge over `V ∘ U`, and the challenges are
+bad for the doom at the two halves (`SaltedProofEscape`).
 
 **A query to the pair** (`PairQuery`) is a call of `V ∘ U`, forward or backward, read off the
 constructors `0` and `1` as a program asks the permutation, or a half query, forward or backward
@@ -38,7 +38,7 @@ with its checked output, over a uniformly random salt.
 **The hypothesis on Keccak-f's halves** (`KeccakHalvesAsHardAsRandomFor G callPrice game`): for
 every time and every number of bits up to `2^64`, the advantage at `keccakHalves` is at most twice
 the average advantage over the pairs of permutations of the Keccak state (`𝔼[T | …]`,
-`tablesAverage`), and `2^-200`.
+`pairAverage`), and `2^-200`.
 
 **The proof-challenge game** (`proofGameFor G`) is a game over a pair. Its output is proof
 records, checked with `proofEvaluationsFor` evaluations. **The records win** for a salt
@@ -79,7 +79,7 @@ instance : MachineDecoding PairQuery where
 
 /-- **The pair's answer** to a query: `V (U x)` to a forward call at `x`, `U⁻¹ (V⁻¹ y)` to a
 backward call at `y`, and the half's answer to a half query. -/
-def pairAnswer (T : Tables) : PairQuery → KeccakState
+def pairAnswer (T : PermutationPair) : PairQuery → KeccakState
   | .call (.forward x) => T.perm x
   | .call (.inverse y) => T.1.symm (T.2.symm y)
   | .half q => T.ans q
@@ -101,7 +101,7 @@ structure PairGame where
   /-- How an output is read off the result of the player's run on the machine. -/
   [decoding : MachineDecoding Output]
   /-- The output wins against the pair `T` for the salt. -/
-  Wins : Tables → Salt → Output → Prop
+  Wins : PermutationPair → Salt → Output → Prop
   /-- The evaluations of `V ∘ U` that checking the output takes. -/
   evaluations : Output → ℕ
 
@@ -113,7 +113,7 @@ with its queries answered by the pair (`pairAnswer`) at their prices (`pairPrice
 as an output of the game, if the run's steps and the evaluations of checking the output
 (`game.evaluations`), at `callPrice` steps each, are together at most `time`. -/
 noncomputable def OracleProgram.pairOutputFor (P : OracleProgram) (G : SaltedGuest)
-    (game : PairGame) (callPrice : ℕ) (T : Tables) (salt : Salt) (time : ℕ) :
+    (game : PairGame) (callPrice : ℕ) (T : PermutationPair) (salt : Salt) (time : ℕ) :
     Option game.Output := do
   let input := encodeValue (salt, seedUnder G T.perm salt)
   let (result, steps) ← P.runWith (pairAnswer T) (pairPrice callPrice) time input
@@ -125,19 +125,19 @@ noncomputable def OracleProgram.pairOutputFor (P : OracleProgram) (G : SaltedGue
 most any oracle program of at most `bits` bits wins the game against `T`, over a uniformly random
 salt, with its checked output (`pairOutputFor`). -/
 noncomputable def PairGame.advantageFor (game : PairGame) (G : SaltedGuest) (callPrice : ℕ)
-    (T : Tables) (time bits : ℕ) : ℝ≥0∞ :=
+    (T : PermutationPair) (time bits : ℕ) : ℝ≥0∞ :=
   ⨆ P : OracleProgram, ⨆ _ : P.bits ≤ bits,
     Pr[salt | ∃ output ∈ P.pairOutputFor G game callPrice T salt time, game.Wins T salt output]
 
 /-- **The average over a uniformly random pair** of permutations of the Keccak state of a quantity
 of a pair. -/
-noncomputable def tablesAverage (X : Tables → ℝ≥0∞) : ℝ≥0∞ :=
-  (∑ T : Tables, X T) / Fintype.card Tables
+noncomputable def pairAverage (X : PermutationPair → ℝ≥0∞) : ℝ≥0∞ :=
+  (∑ T : PermutationPair, X T) / Fintype.card PermutationPair
 
 /-- `𝔼[T | X]`: the average of `X` over a uniformly random pair `T` of permutations of the Keccak
 state. It shares its form with the average over a permutation (`permutationAverage`); the type of
 the bound variable, a pair or a permutation, decides which one is meant. -/
-notation3 "𝔼[" (...) " | " r:(scoped X => tablesAverage X) "]" => r
+notation3 "𝔼[" (...) " | " r:(scoped X => pairAverage X) "]" => r
 
 /-- **Keccak-f's halves are at most twice as easy as an average pair** of permutations in a game
 over a pair of the guest `G`, up to `2^-200`, for programs of the same running time and length of
@@ -161,7 +161,7 @@ def proofEvaluationsFor (records : ProofRecords) : ℕ :=
 /-- **Proof records as a salted output** under `seed` over `V ∘ U`: the list, and each proof with
 the public input of its statement's digest with its node count under `seed`, Keccak-256 the sponge
 over `V ∘ U`. -/
-def splitRecords (T : Tables) (seed : Digest) (records : ProofRecords) : SaltedOutput :=
+def splitRecords (T : PermutationPair) (seed : Digest) (records : ProofRecords) : SaltedOutput :=
   (records.list, records.proofs.filterMap fun r ↦
     (statementDigestWith (spongeAnswers T.perm) seed r.1 r.2.1).map fun d ↦
       (PublicInput.ofDigest d, r.2.2))
@@ -172,7 +172,7 @@ collision under the keyed hash, and the verifier accepts a proof for its stateme
 the hash the list explains, where a group without an opening has challenges bad for the doom at
 the two halves, or an unsupported member or residual passes the query group of a completely listed
 level. -/
-def WinsProofAt (T : Tables) (salt : Salt) (records : ProofRecords) : Prop :=
+def WinsProofAt (T : PermutationPair) (salt : Salt) (records : ProofRecords) : Prop :=
   SaltedProofEscape G salt T (splitRecords T (splitSeed G T salt) records)
 
 /-- **The proof-challenge game** of the guest `G`, a game over a pair. A player outputs proof

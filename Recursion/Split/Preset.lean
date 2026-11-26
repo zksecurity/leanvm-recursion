@@ -14,7 +14,7 @@ public import Recursion.Split.ProbFlags
 /-!
 # Preset edges
 
-A log `ℓ₀` of preset edges fixes some answers of the tables (`presetAns`): a half query the log
+A log `ℓ₀` of preset edges fixes some answers of the pair (`presetAns`): a half query the log
 answers, and only such a query, is not new after it (`presetAns_eq_none_iff`), and every completion
 of the log answers it so (`ans_of_presetAns`).
 
@@ -83,21 +83,21 @@ theorem presetAns_eq_none_iff (ℓ₀ : SplitLog) (q : HalfQuery) :
 
 /-- **Every completion of the preset edges answers as they do.** -/
 theorem ans_of_presetAns {ℓ₀ : SplitLog} {q : HalfQuery} {a : KeccakState}
-    (h : presetAns ℓ₀ q = some a) {T : Tables} (hT : T ∈ ext ℓ₀) : T.ans q = a := by
+    (h : presetAns ℓ₀ q = some a) {T : PermutationPair} (hT : T ∈ ext ℓ₀) : T.ans q = a := by
   rw [ext, Finset.mem_product, mem_extP, mem_extP] at hT
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
   · exact hT.1 _ (mem_of_forwardLookup h)
   · exact hT.2 _ (mem_of_forwardLookup h)
   · have : T.1 a = y := hT.1 _ (mem_of_inverseLookup h)
-    simp only [Tables.ans]
+    simp only [PermutationPair.ans]
     rw [← this, Equiv.symm_apply_apply]
   · have : T.2 a = y := hT.2 _ (mem_of_inverseLookup h)
-    simp only [Tables.ans]
+    simp only [PermutationPair.ans]
     rw [← this, Equiv.symm_apply_apply]
 
 /-! ## The simulation of the preset edges -/
 
-/-- **The preset edges' answers, else the tables**: a coin is a coin; a half query the preset
+/-- **The preset edges' answers, else the pair**: a coin is a coin; a half query the preset
 edges answer is answered from them, every other one asked. -/
 def presetAnswers (ℓ₀ : SplitLog) : QueryImpl SplitOracles (OracleComp SplitOracles)
   | .inl n => liftM (SplitOracles.query (.inl n))
@@ -127,7 +127,7 @@ theorem prEvent_bind_congr_fintype {α β γ : Type} [Fintype α] (mx : ProbComp
 
 /-- **On every completion of the preset edges the simulation has `B`'s output law**, from any
 logs. -/
-theorem prEvent_presetSim (ℓ₀ : SplitLog) {β : Type} {T : Tables} (hT : T ∈ ext ℓ₀)
+theorem prEvent_presetSim (ℓ₀ : SplitLog) {β : Type} {T : PermutationPair} (hT : T ∈ ext ℓ₀)
     (p : β → Prop) : ∀ (B : OracleComp SplitOracles β) (ℓ ℓ' : SplitLog),
       Pr{let z ← (simulateQ (loggedSplit T) (presetSim ℓ₀ B)).run ℓ}[p z.1] =
         Pr{let z ← (simulateQ (loggedSplit T) B).run ℓ'}[p z.1] := by
@@ -156,7 +156,7 @@ theorem prEvent_presetSim (ℓ₀ : SplitLog) {β : Type} {T : Tables} (hT : T �
 
 /-- **The simulation asks no half query that the preset edges answer**: its runs append to the
 log only half queries new after them. -/
-theorem new_of_mem_support_presetSim (ℓ₀ : SplitLog) (T : Tables) {β : Type} :
+theorem new_of_mem_support_presetSim (ℓ₀ : SplitLog) (T : PermutationPair) {β : Type} :
     ∀ (B : OracleComp SplitOracles β) (ℓ : SplitLog) {z : β × SplitLog},
       z ∈ support ((simulateQ (loggedSplit T) (presetSim ℓ₀ B)).run ℓ) →
         ∃ r, z.2 = ℓ ++ r ∧ ∀ e ∈ r, IsNew ℓ₀ e.1 := by

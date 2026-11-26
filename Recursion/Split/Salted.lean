@@ -23,7 +23,7 @@ about the halves (`Recursion/Split/PresetSalted.lean`, `Recursion/Split/PairStor
 
 * **the statements** are those of the verifier with a second public digest (`saltedStmts`:
   `leanVmSeeds₂`, `anyProgram₂`), whose seedings hash the guest's IV input, and the test family is
-  the proof game's test at the tables (`saltedTest`, `Seg.proofTest₂`);
+  the proof game's test at the pair (`saltedTest`, `Seg.proofTest₂`);
 * **the hashing** answers the IV input by the digest of the salt's string, the seed, and every other
   input `x` by the digest of its keyed input under the seed (`saltedReading`): a message names the
   IV input if it is the salt's string and the payload if it is a keyed input under any key
@@ -172,7 +172,7 @@ theorem mem_saltedListed {seed : Digest} {ℓ : SplitLog} {x : Bytes} :
   · intro h; exact ⟨_, h, rfl⟩
 
 /-- **The referee's hash under the seed is the keyed listed hash.** -/
-theorem saltedDict_eq {T : Tables} {ℓA : SplitLog} (hc : Consistent T ℓA) (salt : Salt) :
+theorem saltedDict_eq {T : PermutationPair} {ℓA : SplitLog} (hc : Consistent T ℓA) (salt : Salt) :
     dictOf (ivInput G.program) keyedInput (splitSeed G T salt) ℓA =
       listedTable G.program (splitKeyedHash G T (splitSeed G T salt))
         (saltedListed (splitSeed G T salt) ℓA) := by
@@ -234,20 +234,20 @@ theorem pcalls_keccak256With (f : KeccakState → KeccakState) (data : Bytes) :
   rw [pcalls_bind, peval_bind, h1, pcalls_pure, List.append_nil, peval_pure, h2]
   exact ⟨rfl, rfl⟩
 
-/-- The half queries of Keccak-256 of `data` against the tables. -/
-def keccakLog (T : Tables) (data : Bytes) : SplitLog :=
+/-- The half queries of Keccak-256 of `data` against the pair. -/
+def keccakLog (T : PermutationPair) (data : Bytes) : SplitLog :=
   (absorbCalls T.perm (data.length / rate) (Vector.replicate 25 0) data).flatMap (callHalves T)
 
 /-- The seed's calls as half queries. -/
-def seedLog (T : Tables) (salt : Salt) : SplitLog := keccakLog T (saltString G salt)
+def seedLog (T : PermutationPair) (salt : Salt) : SplitLog := keccakLog T (saltString G salt)
 
-theorem length_seedLog (T : Tables) (salt : Salt) :
+theorem length_seedLog (T : PermutationPair) (salt : Salt) :
     (seedLog G T salt).length = 2 * saltBlocks G := by
   rw [seedLog, keccakLog, length_flatMap_callHalves, absorbCalls_length, saltBlocks_eq]
 
-/-- **Keccak-256 as half queries against the tables**: the digest over `V ∘ U`, with the half
+/-- **Keccak-256 as half queries against the pair**: the digest over `V ∘ U`, with the half
 queries of its calls appended to the log. -/
-theorem run_splitKeccak256 (T : Tables) (data : Bytes) (ℓ : SplitLog) :
+theorem run_splitKeccak256 (T : PermutationPair) (data : Bytes) (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (splitKeccak256 data)).run ℓ =
       pure (Id.run (keccak256With (fun s ↦ pure (T.perm s)) data), ℓ ++ keccakLog T data) := by
   rw [splitKeccak256, run_simulateQ_halfP, run_simulateQ_recordP]
@@ -260,9 +260,9 @@ theorem queryCost_splitKeccak256 (data : Bytes) :
     Common.QueryCostAtMost (splitKeccak256 data) halfCost (2 * (data.length / rate + 1)) :=
   queryCost_simulateQ_halfP _ _ (isTotalQueryBound_keccak256With _)
 
-/-- **The seed's calls against the tables**: the seed over `V ∘ U`, with their half queries
+/-- **The seed's calls against the pair**: the seed over `V ∘ U`, with their half queries
 appended to the log. -/
-theorem run_splitSeedCalls (T : Tables) (salt : Salt) (ℓ : SplitLog) :
+theorem run_splitSeedCalls (T : PermutationPair) (salt : Salt) (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (splitSeedCalls G salt)).run ℓ =
       pure (splitSeed G T salt, ℓ ++ seedLog G T salt) :=
   run_splitKeccak256 T _ ℓ
@@ -274,11 +274,11 @@ theorem queryCost_splitSeedCalls (salt : Salt) :
 
 /-! ## The listing calls -/
 
-/-- The half queries of the listing calls of `L` under `seed` against the tables. -/
-def listingLog (T : Tables) (seed : Digest) (L : List Bytes) : SplitLog :=
+/-- The half queries of the listing calls of `L` under `seed` against the pair. -/
+def listingLog (T : PermutationPair) (seed : Digest) (L : List Bytes) : SplitLog :=
   L.flatMap fun x ↦ keccakLog T (keyedInput seed x)
 
-theorem run_listingCalls (T : Tables) (seed : Digest) :
+theorem run_listingCalls (T : PermutationPair) (seed : Digest) :
     ∀ (L : List Bytes) (ℓ : SplitLog),
       (simulateQ (loggedSplit T) (listingCalls seed L)).run ℓ = pure ((), ℓ ++ listingLog T seed L)
   | [], ℓ => by simp [listingCalls, listingLog]
@@ -304,18 +304,19 @@ theorem queryCost_listingCalls (seed : Digest) :
     rw [length_keyedInput] at h1
     exact h1.bind fun _ ↦ queryCost_listingCalls seed L
 
-theorem consistent_keccakLog (T : Tables) (data : Bytes) : Consistent T (keccakLog T data) := by
+theorem consistent_keccakLog (T : PermutationPair) (data : Bytes) : Consistent T
+    (keccakLog T data) := by
   intro e he
   simp only [keccakLog, List.mem_flatMap, callHalves, List.mem_cons, List.not_mem_nil,
     or_false] at he
-  obtain ⟨x, -, rfl | rfl⟩ := he <;> simp [Tables.ans, Tables.perm]
+  obtain ⟨x, -, rfl | rfl⟩ := he <;> simp [PermutationPair.ans, PermutationPair.perm]
 
-theorem halves_mem_keccakLog (T : Tables) (data : Bytes) {x : KeccakState}
+theorem halves_mem_keccakLog (T : PermutationPair) (data : Bytes) {x : KeccakState}
     (hx : x ∈ absorbCalls T.perm (data.length / rate) (Vector.replicate 25 0) data) :
     (.fwd .u x, T.1 x) ∈ keccakLog T data ∧ (.fwd .v (T.1 x), T.perm x) ∈ keccakLog T data := by
   constructor <;> refine List.mem_flatMap.mpr ⟨x, hx, ?_⟩ <;> simp [callHalves]
 
-theorem consistent_listingLog (T : Tables) (seed : Digest) (L : List Bytes) :
+theorem consistent_listingLog (T : PermutationPair) (seed : Digest) (L : List Bytes) :
     Consistent T (listingLog T seed L) := by
   intro e he
   obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
@@ -346,7 +347,8 @@ theorem queryCost_seededSplit (B : SaltedSplitAdversary) {Q : ℕ}
 
 /-- **The seeded adversary's run**: the seed's calls, then the adversary's run on the seed after
 them, then the listing calls of its list. -/
-theorem run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt) (ℓ : SplitLog) :
+theorem run_seededSplit (T : PermutationPair) (B : SaltedSplitAdversary) (salt : Salt)
+    (ℓ : SplitLog) :
     (simulateQ (loggedSplit T) (seededSplit G B salt)).run ℓ =
       (fun y ↦ (y.1, y.2 ++ listingLog T (splitSeed G T salt) y.1.1)) <$>
         (simulateQ (loggedSplit T) (B salt (splitSeed G T salt))).run
@@ -360,8 +362,8 @@ theorem run_seededSplit (T : Tables) (B : SaltedSplitAdversary) (salt : Salt) (�
   rfl
 
 /-- **The seeded adversary's runs**: its log is the seed's calls, then the adversary's half queries
-on the seed, answered by the tables, then the listing calls of its list. -/
-theorem log_of_mem_support_seeded (T : Tables) (B : SaltedSplitAdversary) {Q : ℕ}
+on the seed, answered by the pair, then the listing calls of its list. -/
+theorem log_of_mem_support_seeded (T : PermutationPair) (B : SaltedSplitAdversary) {Q : ℕ}
     (hB : ∀ salt seed, QueryCostThenAtMost (B salt seed) halfCost outputCost Q) (salt : Salt)
     {z : SaltedOutput × SplitLog}
     (hz : z ∈ support ((simulateQ (loggedSplit T) (seededSplit G B salt)).run [])) :
@@ -373,10 +375,10 @@ theorem log_of_mem_support_seeded (T : Tables) (B : SaltedSplitAdversary) {Q : �
     (hB _ _).queryCostAtMost _ hy
   exact ⟨r, by rw [hr, List.nil_append], hcr⟩
 
-theorem consistent_seedLog (T : Tables) (salt : Salt) : Consistent T (seedLog G T salt) :=
+theorem consistent_seedLog (T : PermutationPair) (salt : Salt) : Consistent T (seedLog G T salt) :=
   consistent_keccakLog T _
 
-theorem halves_mem_seedLog (T : Tables) (salt : Salt) {x : KeccakState}
+theorem halves_mem_seedLog (T : PermutationPair) (salt : Salt) {x : KeccakState}
     (hx : x ∈ absorbCalls T.perm ((saltString G salt).length / rate) (Vector.replicate 25 0)
       (saltString G salt)) :
     (.fwd .u x, T.1 x) ∈ seedLog G T salt ∧ (.fwd .v (T.1 x), T.perm x) ∈ seedLog G T salt :=
@@ -390,7 +392,8 @@ noncomputable def logSeed (salt : Salt) (ℓ : SplitLog) : Digest :=
   (lookupEvaluation (keccakEvaluationsOfTranscript (projectLog ℓ)) (saltString G salt)).getD 0
 
 /-- **After the seed's calls the log holds the seed**, off the flags. -/
-theorem logSeed_eq {T : Tables} {L : SplitLog} {named : Bytes → Bytes} (hc : Consistent T L)
+theorem logSeed_eq {T : PermutationPair} {L : SplitLog} {named : Bytes → Bytes}
+    (hc : Consistent T L)
     (hf : ¬ Flags named L) (salt : Salt)
     (hcalls : ∀ y ∈ absorbCalls T.perm ((saltString G salt).length / rate)
       (Vector.replicate 25 0) (saltString G salt),
@@ -411,7 +414,7 @@ theorem logSeed_eq {T : Tables} {L : SplitLog} {named : Bytes → Bytes} (hc : C
     rfl
 
 /-- **After the seed's calls the log holds the seed**, for a log that starts with them. -/
-theorem logSeed_of_prefix {T : Tables} {L : SplitLog} {named : Bytes → Bytes}
+theorem logSeed_of_prefix {T : PermutationPair} {L : SplitLog} {named : Bytes → Bytes}
     (hc : Consistent T L) (hf : ¬ Flags named L) (salt : Salt) (hpre : seedLog G T salt <+: L) :
     logSeed G salt L = splitSeed G T salt :=
   logSeed_eq G hc hf salt fun _ hy ↦
@@ -424,7 +427,7 @@ noncomputable def saltedRec (salt : Salt) (c : ℕ) (ℓ₀ : SplitLog) :
 
 /-! ## The inclusion -/
 
-/-- The salted test family: the proof game's test at the tables. -/
+/-- The salted test family: the proof game's test at the pair. -/
 noncomputable abbrev saltedTest : (i : PublicInput₂) →
     GroupTest (programOf₂ G.program i) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
   Seg.proofTest₂ G.program
@@ -434,7 +437,7 @@ theorem two_inv_pow_lt_one : (2 : ℝ≥0∞)⁻¹ ^ 128 < 1 :=
 
 /-- **A salted proof escape off the flags is a trial's hit**: at one of the adversary's forward
 completions after the seed's calls, or at one of the referee's. -/
-theorem recover_salted (T : Tables) (salt : Salt) {out : SaltedOutput} {ℓA : SplitLog}
+theorem recover_salted (T : PermutationPair) (salt : Salt) {out : SaltedOutput} {ℓA : SplitLog}
     (hcA : Consistent T ℓA) (hpre : seedLog G T salt <+: ℓA)
     (hlist : ∀ e ∈ listingLog T (splitSeed G T salt) out.1, e ∈ ℓA)
     (hesc : SaltedProofEscape G salt T out)

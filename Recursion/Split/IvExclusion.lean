@@ -152,7 +152,8 @@ theorem decodeAt_prefix {W : Digest → ℕ → ℕ → Word} {h₀ : List Ev} {
 
 /-- **Who set a decoding**: the forward completion of an edge whose output has the capacity, with
 the decoder's reading of its input at that completion. -/
-theorem info_step_setter (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+theorem info_step_setter (σ : Seeds X) (P : VerifierProgram Bool) {T : PermutationPair}
+    {L : SplitLog}
     (hc : Consistent T L) (rd : Reading) {c : Fin 9 → UInt64} {inf : Info} :
     ∀ (m : ℕ) (hm : m ≤ L.length),
       (decode σ P (derivedLog rd (L.take m))).info c = some inf →
@@ -218,7 +219,8 @@ theorem Rooted.mono {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {x0 : KeccakState} {h h
     exact ⟨f, hf', lookH_of_prefix hp hv⟩⟩, hf, hs.trans hh⟩
 
 /-- The completions along a chain of forward edges: each block's `V` answer, new. -/
-theorem chain_completion {T : Tables} {L : SplitLog} (hc : Consistent T L) {x : KeccakState}
+theorem chain_completion {T : PermutationPair} {L : SplitLog} (hc : Consistent T L)
+    {x : KeccakState}
     (h : FwdEdge T L x) : ∃ (k : ℕ) (hk : k < L.length),
       edgeSem T (L.take k) L[k] = some (.forward x, T.perm x) ∧
       L[k] = (.fwd .v (T.1 x), T.perm x) ∧ T.1 x ∉ vDom (L.take k) := by
@@ -228,7 +230,7 @@ theorem chain_completion {T : Tables} {L : SplitLog} (hc : Consistent T L) {x : 
 /-- **Decodings along the IV's chain descend from its first block.** Off the flags, every
 record and every decoding the decoder reads from a block input of a chain from the zero state
 has a history past the root of a statement whose seed input is the first block. -/
-theorem ivCall_desc (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+theorem ivCall_desc (σ : Seeds X) (P : VerifierProgram Bool) {T : PermutationPair} {L : SplitLog}
     (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L)
     (s x : ℕ → KeccakState) (n : ℕ) (hs0 : s 0 = Vector.replicate 25 0)
     (hs : ∀ c < n, s (c + 1) = T.perm (x c)) (hcap : ∀ c ≤ n, cap8 (x c) = cap8 (s c))
@@ -342,7 +344,8 @@ theorem newV_unique {ℓ : SplitLog} {m : KeccakState} {j j' : ℕ} (hj : j < �
 the IV's string `s₀`, at any point of the log, has term at least one for a doom `D` that holds only
 past the roots of statements whose seeding hashes the input `iv` and carries its answer in its
 first four lanes, when the derived log reads `s₀`, and only `s₀`, at `iv`. -/
-theorem ivCall_term_zero (σ : Seeds X) (P : VerifierProgram Bool) {T : Tables} {L : SplitLog}
+theorem ivCall_term_zero (σ : Seeds X) (P : VerifierProgram Bool) {T : PermutationPair}
+    {L : SplitLog}
     (rd : Reading) (hc : Consistent T L) (hf : ¬ Flags rd.named L) {D : List Ev → Prop}
     (s₀ iv : Bytes) (hrdiv : ∀ j m, rd.read j m = some iv → m = s₀)
     (hrds : ∀ j, rd.read j s₀ = some iv)

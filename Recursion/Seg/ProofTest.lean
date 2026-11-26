@@ -1,8 +1,8 @@
 /-
   Recursion.Seg.ProofTest
 
-  The events of the proof game at a pair of tables as a group test of the split experiment: a
-  group's bad challenges for the doom at the tables' halves, or an unsupported member or residual
+  The events of the proof game at a pair of permutations as a group test of the split experiment: a
+  group's bad challenges for the doom at the pair's halves, or an unsupported member or residual
   passing a query group.
 -/
 
@@ -18,9 +18,9 @@ public import Recursion.Extractor.LargerQ
 # The proof game's events at two halves, as a group test
 
 For the verifier with a second public digest of `prog` at the public input `input` and a pair of
-tables `T`, a group from a boundary `h` to its end `h_e` has a **bad end at `T`**
-(`proofEnd₂ prog input T h h_e`) when its challenges are bad on `h` for the doom at the tables'
-halves (`BadChallenges` of `seededAt₂ (tableSegments T)`), or `h` is the start of a level's query
+pair `T`, a group from a boundary `h` to its end `h_e` has a **bad end at `T`**
+(`proofEnd₂ prog input T h h_e`) when its challenges are bad on `h` for the doom at the pair's
+halves (`BadChallenges` of `seededAt₂ (pairSegments T)`), or `h` is the start of a level's query
 group and an unsupported member or residual passes it (`QueryPassEnd`, which reads no doom).
 `proofTestD prog input T x` holds when no group of `x` from its last boundary has a bad end.
 
@@ -28,20 +28,20 @@ group and an unsupported member or residual passes it (`QueryPassEnd`, which rea
   the same sizes and its first word lists fewer columns, so its candidates are among the
   history's (`Density.mem_stackCands_of_listsFewer`, at the admissible shape the announced sizes
   have) and so are its keys.
-* **Reads** (`proofTestD_reads`): along the group from a boundary `h`, the test reads the tables
+* **Reads** (`proofTestD_reads`): along the group from a boundary `h`, the test reads the pair
   only at the half queries of `h` (`splitKeys`): every reading of `h` with fewer columns reads the
   segment functions at its keys (`doomAt₂_readsKeys`), which are among `h`'s.
 * **Sparse** (`proofTestD_sparse`): from a reachable boundary, the group's escape, discounted by
   the proof of work before it, is at most `2^-128`: at the start of a query group by the query
-  event's density (`escRet_passes_le`), elsewhere by the density of bad challenges at the tables'
+  event's density (`escRet_passes_le`), elsewhere by the density of bad challenges at the pair's
   halves (`SecondDigest.badChallengesRareAt₂`).
-* **On a larger list** (`proofEnd₂_of_event`): a bad group at the tables' halves, or an unsupported
+* **On a larger list** (`proofEnd₂_of_event`): a bad group at the pair's halves, or an unsupported
   member or residual passing the query group of a completely listed level, on a list `L` is a group
-  with a bad end at the tables on a larger list `L'` without a collision. A bad group moves to `L'`
+  with a bad end at the pair on a larger list `L'` without a collision. A bad group moves to `L'`
   as it is (`badGroup_larger`); the query event moves to `L'` (`queryPass_larger`,
   `queryPassEnd_of_queryPass`) unless a group has bad challenges witnessed by a reading that keeps
   the opened columns of the stack's word, and such a reading has no candidate and no key
-  (`segmentKeys_keep`), so its doom at the tables' halves is its doom at Keccak's segments, the
+  (`segmentKeys_keep`), so its doom at the pair's halves is its doom at Keccak's segments, the
   certificate's (`badChallengesAt_of_keep`).
 
 `proofTest₂ prog`: the test for every public input of two digests, reading at most `2^37` half
@@ -153,16 +153,16 @@ theorem segmentKeys_prefix {h H : List Ev} (hp : h <+: H) :
 
 variable (input : PublicInput₂)
 
-/-- **A bad end at the tables `T`** of the group from `h` to `h_e`: its challenges are bad on `h`
-for the doom at the tables' halves, or an unsupported member or residual passes the query group
+/-- **A bad end at the pair `T`** of the group from `h` to `h_e`: its challenges are bad on `h`
+for the doom at the pair's halves, or an unsupported member or residual passes the query group
 from `h`. -/
-def proofEnd₂ (T : Tables) (h h_e : List Ev) : Prop :=
-  BadChallenges (seededAt₂ (tableSegments T) prog input) h h_e ∨
+def proofEnd₂ (T : PermutationPair) (h h_e : List Ev) : Prop :=
+  BadChallenges (seededAt₂ (pairSegments T) prog input) h h_e ∨
     QueryPassEnd (seededSecondDigest prog input) h h_e
 
-/-- **The proof game's test at the tables `T`**: no group of `x` from a boundary with no boundary
+/-- **The proof game's test at the pair `T`**: no group of `x` from a boundary with no boundary
 after it in `x` has a bad end at `T`. -/
-def proofTestD (T : Tables) (x : List Ev) : Prop :=
+def proofTestD (T : PermutationPair) (x : List Ev) : Prop :=
   ¬ ∃ h₁ h₂, h₂ <+: x ∧ Boundary h₁ ∧ GroupEnd (programOf₂ prog input) h₁ h₂ ∧ NoBnd h₁ x ∧
     proofEnd₂ prog input T h₁ h₂
 
@@ -170,7 +170,7 @@ variable {prog input}
 
 /-- **Along the group from a boundary `h`, the test is the absence of a bad end of that
 group.** -/
-theorem proofTestD_iff {T : Tables} {h x : List Ev} (hb : Boundary h) (hp : h <+: x)
+theorem proofTestD_iff {T : PermutationPair} {h x : List Ev} (hb : Boundary h) (hp : h <+: x)
     (hn : NoBnd h x) :
     proofTestD prog input T x ↔
       ¬ ∃ h₂, h₂ <+: x ∧ GroupEnd (programOf₂ prog input) h h₂ ∧ proofEnd₂ prog input T h h₂ := by
@@ -188,7 +188,7 @@ theorem proofTestD_iff {T : Tables} {h x : List Ev} (hb : Boundary h) (hp : h <+
   exact ⟨h₂, h1, hg, he⟩
 
 /-- **The test holds at a boundary.** -/
-theorem proofTestD_boundary {T : Tables} {h : List Ev} (hb : Boundary h) :
+theorem proofTestD_boundary {T : PermutationPair} {h : List Ev} (hb : Boundary h) :
     proofTestD prog input T h := by
   rw [proofTestD_iff hb (List.prefix_refl h) (noBnd_refl h)]
   rintro ⟨h₂, hp, hg, he⟩
@@ -199,12 +199,12 @@ theorem proofTestD_boundary {T : Tables} {h : List Ev} (hb : Boundary h) :
 
 /-! ## Reads -/
 
-/-- **A bad group's challenges read the tables only at the half queries of its boundary.** -/
-theorem badChallenges₂_congr {h h₂ : List Ev} (T T' : Tables)
+/-- **A bad group's challenges read the pair only at the half queries of its boundary.** -/
+theorem badChallenges₂_congr {h h₂ : List Ev} (T T' : PermutationPair)
     (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) (hn : NoBnd h h₂) :
-    BadChallenges (seededAt₂ (tableSegments T) prog input) h h₂ ↔
-      BadChallenges (seededAt₂ (tableSegments T') prog input) h h₂ := by
-  have hseg : ∀ k ∈ segmentKeys prog h, tableSegments T k.1 k.2 = tableSegments T' k.1 k.2 :=
+    BadChallenges (seededAt₂ (pairSegments T) prog input) h h₂ ↔
+      BadChallenges (seededAt₂ (pairSegments T') prog input) h h₂ := by
+  have hseg : ∀ k ∈ segmentKeys prog h, pairSegments T k.1 k.2 = pairSegments T' k.1 k.2 :=
     fun k hk ↦ by
       rw [← ans_segmentQuery, ← ans_segmentQuery]
       exact hT _ (Finset.mem_image_of_mem _ hk)
@@ -212,7 +212,7 @@ theorem badChallenges₂_congr {h h₂ : List Ev} (T T' : Tables)
   refine and_congr_right fun hp ↦ and_congr_right fun _ ↦ exists_congr fun h₀ ↦
     and_congr_right fun hf ↦ and_congr_right fun _ ↦ ?_
   have hseg₀ : ∀ k ∈ segmentKeys prog h₀,
-      tableSegments T k.1 k.2 = tableSegments T' k.1 k.2 :=
+      pairSegments T k.1 k.2 = pairSegments T' k.1 k.2 :=
     fun k hk ↦ hseg k (segmentKeys_mono prog hf k hk)
   have hs : Density.SameH h₀ h := (Density.sameH_of_readsFewer hf).symm
   have hn₀ : NoBnd h₀ (h₀ ++ h₂.drop h.length) := by
@@ -224,15 +224,15 @@ theorem badChallenges₂_congr {h h₂ : List Ev} (T T' : Tables)
   rw [doomAt₂_readsKeys prog input _ _ h₀ h₀ (List.prefix_refl _) (noBnd_refl _) hseg₀,
     doomAt₂_readsKeys prog input _ _ h₀ _ (List.prefix_append _ _) hn₀ hseg₀]
 
-/-- **A bad end reads the tables only at the half queries of its boundary.** -/
-theorem proofEnd₂_congr {h h₂ : List Ev} (T T' : Tables)
+/-- **A bad end reads the pair only at the half queries of its boundary.** -/
+theorem proofEnd₂_congr {h h₂ : List Ev} (T T' : PermutationPair)
     (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) (hn : NoBnd h h₂) :
     proofEnd₂ prog input T h h₂ ↔ proofEnd₂ prog input T' h h₂ :=
   or_congr (badChallenges₂_congr T T' hT hn) Iff.rfl
 
-/-- **Along the group from a boundary, the test reads the tables only at the boundary's half
+/-- **Along the group from a boundary, the test reads the pair only at the boundary's half
 queries.** -/
-theorem proofTestD_reads {h : List Ev} (hb : Boundary h) (T T' : Tables)
+theorem proofTestD_reads {h : List Ev} (hb : Boundary h) (T T' : PermutationPair)
     (hT : ∀ q ∈ splitKeys prog h, T.ans q = T'.ans q) {x : List Ev} (hp : h <+: x)
     (hn : NoBnd h x) : proofTestD prog input T x ↔ proofTestD prog input T' x := by
   rw [proofTestD_iff hb hp hn, proofTestD_iff hb hp hn]
@@ -243,7 +243,8 @@ theorem proofTestD_reads {h : List Ev} (hb : Boundary h) (T T' : Tables)
 
 /-- **At the end of a group from a boundary, the test is the absence of a bad end of that
 group.** -/
-theorem proofTestD_end_iff {T : Tables} {h : List Ev} {p : VerifierProgram Bool} (hb : Boundary h)
+theorem proofTestD_end_iff {T : PermutationPair} {h : List Ev} {p : VerifierProgram Bool}
+    (hb : Boundary h)
     (ha : (programOf₂ prog input).after h = some p) {l : List Ev} {q : VerifierProgram Bool}
     (hl : ∀ e ∈ l, ChalEv e) (hq : p.after l = some q) (hm : Move q) :
     proofTestD prog input T (h ++ l) ↔ ¬ proofEnd₂ prog input T h (h ++ l) := by
@@ -275,7 +276,7 @@ attribute [local instance high] instFintypeK
 
 /-- **The test's groups are sparse**: from a reachable boundary, the group's escape, discounted by
 the proof of work before it, is at most `2^-128`. -/
-theorem proofTestD_sparse (T : Tables) {h : List Ev} {p : VerifierProgram Bool}
+theorem proofTestD_sparse (T : PermutationPair) {h : List Ev} {p : VerifierProgram Bool}
     (hr : (programOf₂ prog input).Reachable h) (hb : Boundary h)
     (ha : (programOf₂ prog input).after h = some p) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * esc (proofTestD prog input T) h p ≤
@@ -318,7 +319,7 @@ theorem proofTestD_sparse (T : Tables) {h : List Ev} {p : VerifierProgram Bool}
           escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h [] q.frag := by gcongr
       _ ≤ _ := escRet_passes_le V hq hs
   · have hbs : esc (fun h' ↦ ¬ proofEnd₂ prog input T h h') h p =
-        badShare (seededAt₂ (tableSegments T) prog input) h p := by
+        badShare (seededAt₂ (pairSegments T) prog input) h p := by
       unfold badShare
       congr 1
       funext h'
@@ -329,7 +330,7 @@ theorem proofTestD_sparse (T : Tables) {h : List Ev} {p : VerifierProgram Bool}
         · exact hn hbc
         · exact hQ ⟨q, hq, hs⟩
     rw [hbs]
-    exact badChallengesRareAt₂ (tableSegments T) prog input h p hr hb ha
+    exact badChallengesRareAt₂ (pairSegments T) prog input h p hr hb ha
 
 
 /-! ## Bad groups of readings of the opened columns -/
@@ -480,22 +481,22 @@ theorem badChallengesAt_of_keep {H : List Ev} (t : Trace (seededSecondDigest pro
 
 variable (prog input) in
 /-- **The proof game's events on a larger list without a collision are a group with a bad end at
-the tables**: for lists `L ⊆ L'`, no collision among the inputs of `L'`, an accepted proof through
-`L`, and a bad group at the tables' halves or an unsupported member or residual passing the query
+the pair**: for lists `L ⊆ L'`, no collision among the inputs of `L'`, an accepted proof through
+`L`, and a bad group at the pair's halves or an unsupported member or residual passing the query
 group of a completely listed level on `L`, a group of the history read on `L'` has a bad end at
-the tables. -/
-theorem proofEnd₂_of_event (T : Tables) {hash : Bytes → Option Digest}
+the pair. -/
+theorem proofEnd₂_of_event (T : PermutationPair) {hash : Bytes → Option Digest}
     {perm : KeccakState → Option KeccakState} {L L' : List Bytes} {π : Proof} (hL : L ⊆ L')
     (hcol : ¬ Collision prog hash L')
     (hl : Accepted (seededSecondDigest prog input) (listedTable prog hash L) perm π)
-    (hev : BadGroup (seededAt₂ (tableSegments T) prog input) hash perm L π ∨
+    (hev : BadGroup (seededAt₂ (pairSegments T) prog input) hash perm L π ∨
       QueryPassComplete (seededSecondDigest prog input) hash perm L π) :
     ∃ h₁ h₂, h₂ <+: listedHistory (seededSecondDigest prog input) hash perm L' π ∧
       Boundary h₁ ∧ GroupEnd (programOf₂ prog input) h₁ h₂ ∧ proofEnd₂ prog input T h₁ h₂ := by
   set V := seededSecondDigest prog input
   rcases hev with ⟨-, h₁, h₂, hp, hb, hge, hbad⟩ | ⟨i, hQ, hW⟩
   · obtain ⟨h₁', h₂', hp', -, -, -, hb', hge', -, hbad'⟩ :=
-      badGroup_larger (seededAt₂ (tableSegments T) prog input) hash perm L L' π h₁ h₂ hL hcol hp hb
+      badGroup_larger (seededAt₂ (pairSegments T) prog input) hash perm L L' π h₁ h₂ hL hcol hp hb
         hge hbad
     exact ⟨h₁', h₂', hp', hb', hge', .inl hbad'⟩
   have hl' := Recursion.Rom.accepted_mono (listedTable_mono V.prog hL) (fun _ _ h ↦ h) hl
@@ -503,7 +504,7 @@ theorem proofEnd₂_of_event (T : Tables) {hash : Bytes → Option Digest}
   have hafter' : V.program.after (listedHistory V hash perm L' π) = some (.ret true) :=
     (after_extractedHistory _ _ hl').1
   have hr' := reachable_listedHistory V (perm := perm) hinj' π
-  -- a bad group of a reading of the opened columns is a bad group at the tables
+  -- a bad group of a reading of the opened columns is a bad group at the pair
   have hconv : ∀ t : Trace V (listedHistory V hash perm L' π), ¬ NoBadOpened V t →
       ∃ h₁ h₂, h₂ <+: listedHistory V hash perm L' π ∧ Boundary h₁ ∧
         GroupEnd (programOf₂ prog input) h₁ h₂ ∧ proofEnd₂ prog input T h₁ h₂ := by
@@ -512,7 +513,7 @@ theorem proofEnd₂_of_event (T : Tables) {hash : Bytes → Option Digest}
     obtain ⟨keep, N, hk0, hex⟩ := ht
     obtain ⟨h₁, h₂, hp, hb, hge, hbad⟩ := not_not.mp hex
     exact ⟨h₁, h₂, hp, hb, hge, .inl (badChallengesAt_of_keep t thresholdsSeparate hr' keep hk0 N
-      hp hge hbad (tableSegments T))⟩
+      hp hge hbad (pairSegments T))⟩
   obtain ⟨-, hQ' | ⟨t, ht⟩⟩ := queryPass_larger V hL hcol hl hQ hW
   · by_cases hall : ∀ t : Trace V (listedHistory V hash perm L' π), NoBadOpened V t
     · obtain ⟨h₁, h₂, hp, hb, hge, hq⟩ := queryPassEnd_of_queryPass V hl' hcol hQ' hall

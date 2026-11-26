@@ -15,10 +15,11 @@ public import LeanVM.Protocol.Errors
 # Group escapes with two ideal halves
 
 Keccak-f[1600] is the composition of two twelve-round halves. This file models the two halves as
-independent uniform permutations `U` and `V` of the state (`Tables`), queried forward and inverse
-(`HalfQuery`). The transcript's permutation is `V ∘ U` (`Tables.perm`), and so is every block of
-Keccak-256. The adversary (`SplitAdversary`) flips coins and makes half queries, each recorded with
-its answer (`loggedSplit`), and outputs a public input and a proof (`splitExperiment`).
+independent uniform permutations `U` and `V` of the state (`PermutationPair`), queried forward and
+inverse (`HalfQuery`). The transcript's permutation is `V ∘ U` (`PermutationPair.perm`), and so is
+every block of Keccak-256. The adversary (`SplitAdversary`) flips coins and makes half queries,
+each recorded with its answer (`loggedSplit`), and outputs a public input and a proof
+(`splitExperiment`).
 
 **The listing.** Whole edges of `V ∘ U` are read off the adversary's half queries
 (`projectLog`): an edge `x ↦ V (U x)` is emitted once, when both halves are first known, forward if
@@ -28,15 +29,15 @@ off that whole-edge transcript (`keccakEvaluationsOfTranscript`), and the listed
 `listedHistory` on them.
 
 **The tests.** A group test (`GroupTest`) for a verifier program is a doom predicate on histories
-that may read both tables. At a boundary `h` it reads them through one batch `keys h` of at most `w`
-half queries, fixed by the history: along the group from `h`, doom depends on the tables only
-through the answers at `keys h` (`reads`). Its groups are sparse at every pair of tables: from a
-doomed reachable boundary, the escape probability over uniform challenges (`esc`), discounted by
+that may read both halves. At a boundary `h` it reads them through one batch `keys h` of at most `w`
+half queries, fixed by the history: along the group from `h`, doom depends on the pair only
+through the answers at `keys h` (`reads`). Its groups are sparse at every pair of permutations: from
+a doomed reachable boundary, the escape probability over uniform challenges (`esc`), discounted by
 the proof of work before it, is at most `δ` (`sparse`).
 
 **The event and the bound.** `SplitEscape`: the verifier over `V ∘ U` accepts the proof, and a group
 of the listed history leaves the test's doom. `SplitGroupEscape`: for a program fixed before the
-tables, a test family over the public inputs, and an adversary of at most `Q` half queries, its
+pair, a test family over the public inputs, and an adversary of at most `Q` half queries, its
 probability is at most
 
   `eOrd n + n · aDisc (n + w) + n (δ + eCouple g M) / 2`,
@@ -48,7 +49,7 @@ A challenge is the second half of a forward edge, so a trial is charged at a for
 which takes two half queries: at most `n / 2` trials. `eOrd n` is the probability that the half
 queries meet in the middle, that a capacity repeats, or that a digest is predicted;
 `aDisc (n + w)` that a forward `U` answer lands in the known domain of `V` after the view of its
-record's keys; `eCouple g M` the cost of comparing one group on the tables with independent
+record's keys; `eCouple g M` the cost of comparing one group on the pair with independent
 uniform states.
 -/
 
@@ -80,24 +81,24 @@ inductive HalfQuery where
 /-- The oracles of the split model: coins, and the four half interfaces. -/
 abbrev SplitOracles := unifSpec + (HalfQuery →ₒ KeccakState)
 
-/-- A pair of tables: the halves `U` and `V`. -/
-abbrev Tables : Type := Equiv.Perm KeccakState × Equiv.Perm KeccakState
+/-- A pair of permutations: the halves `U` and `V`. -/
+abbrev PermutationPair : Type := Equiv.Perm KeccakState × Equiv.Perm KeccakState
 
-/-- The answer of the tables at a half query. -/
-def Tables.ans (T : Tables) : HalfQuery → KeccakState
+/-- The answer of the pair at a half query. -/
+def PermutationPair.ans (T : PermutationPair) : HalfQuery → KeccakState
   | .fwd .u x => T.1 x
   | .fwd .v x => T.2 x
   | .inv .u y => T.1.symm y
   | .inv .v y => T.2.symm y
 
 /-- The transcript's permutation, `V ∘ U`. -/
-def Tables.perm (T : Tables) : KeccakState → KeccakState := fun s ↦ T.2 (T.1 s)
+def PermutationPair.perm (T : PermutationPair) : KeccakState → KeccakState := fun s ↦ T.2 (T.1 s)
 
 /-- Half queries with their answers, in order. -/
 abbrev SplitLog : Type := List (HalfQuery × KeccakState)
 
-/-- The tables' answers, each half query recorded with its answer. -/
-def loggedSplit (T : Tables) : QueryImpl SplitOracles (StateT SplitLog ProbComp)
+/-- The pair's answers, each half query recorded with its answer. -/
+def loggedSplit (T : PermutationPair) : QueryImpl SplitOracles (StateT SplitLog ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => StateT.mk fun ℓ ↦ pure (T.ans q, ℓ ++ [(q, T.ans q)])
 
@@ -116,18 +117,18 @@ def halfCost : SplitOracles.Domain → ℕ
 abbrev SplitAdversary : Type := OracleComp SplitOracles (PublicInput × Proof)
 
 /-- Two independent uniform permutations of the state. -/
-noncomputable def uniformTables : ProbComp Tables :=
+noncomputable def uniformPair : ProbComp PermutationPair :=
   letI := SampleableType.ofFintype (Equiv.Perm KeccakState)
   do
     let U ← $ᵗ Equiv.Perm KeccakState
     let V ← $ᵗ Equiv.Perm KeccakState
     pure (U, V)
 
-/-- **The split experiment**: draw the tables, run the adversary against them recording its half
-queries. The tables, the adversary's output and its log. -/
+/-- **The split experiment**: draw the pair, run the adversary against it recording its half
+queries. The pair, the adversary's output and its log. -/
 noncomputable def splitExperiment {β : Type} (A : OracleComp SplitOracles β) :
-    ProbComp (Tables × β × SplitLog) := do
-  let T ← uniformTables
+    ProbComp (PermutationPair × β × SplitLog) := do
+  let T ← uniformPair
   let (z, ℓ) ← (simulateQ (loggedSplit T) A).run []
   pure (T, z, ℓ)
 
@@ -183,24 +184,26 @@ def splitListed (ℓ : SplitLog) : List Bytes :=
 
 /-! ## Group tests -/
 
-/-- **A group test** for the verifier program `P`, reading at most `w` table entries per group and
-escaping with probability at most `δ`: a doom predicate on histories at the tables, which along the
-group from a reachable boundary `h` reads the tables only at the batch `keys h`, and whose groups
-from a doomed reachable boundary leave doom, at every pair of tables, with probability at most `δ`
-after the discount of the proof of work before them. -/
+/-- **A group test** for the verifier program `P`, reading at most `w` answers of the pair per group
+and escaping with probability at most `δ`: a doom predicate on histories at the pair, which along
+the group from a reachable boundary `h` reads the pair only at the batch `keys h`, and whose groups
+from a doomed reachable boundary leave doom, at every pair of permutations, with probability at most
+`δ` after the discount of the proof of work before them. -/
 structure GroupTest (P : VerifierProgram Bool) (w : ℕ) (δ : ℝ≥0∞) where
-  /-- Doom at the tables. -/
-  D : Tables → List Ev → Prop
+  /-- Doom at the pair. -/
+  D : PermutationPair → List Ev → Prop
   /-- The half queries the group from a boundary reads. -/
   keys : List Ev → Finset HalfQuery
   /-- At most `w` of them. -/
   card_keys : ∀ h, P.Reachable h → Boundary h → (keys h).card ≤ w
-  /-- Along the group from a reachable boundary `h`, doom reads the tables only at `keys h`. -/
-  reads : ∀ h, P.Reachable h → Boundary h → ∀ T T' : Tables, (∀ q ∈ keys h, T.ans q = T'.ans q) →
+  /-- Along the group from a reachable boundary `h`, doom reads the pair only at `keys h`. -/
+  reads : ∀ h, P.Reachable h → Boundary h → ∀ T T' : PermutationPair,
+      (∀ q ∈ keys h, T.ans q = T'.ans q) →
     ∀ h', h <+: h' → NoBnd h h' → (D T h' ↔ D T' h')
   /-- From a doomed reachable boundary, the group escapes with probability at most `δ`, after the
-  proof of work's discount, at every pair of tables. -/
-  sparse : ∀ (T : Tables) {h : List Ev} {p : VerifierProgram Bool}, P.Reachable h → Boundary h →
+  proof of work's discount, at every pair of permutations. -/
+  sparse : ∀ (T : PermutationPair) {h : List Ev} {p : VerifierProgram Bool}, P.Reachable h →
+      Boundary h →
     P.after h = some p → D T h → (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (D T) h p ≤ δ
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
@@ -214,15 +217,15 @@ def LeavesDoomWith (D : List Ev → Prop) (hash : Bytes → Option Digest)
     GroupEnd (programOf prog input) h h_e ∧ D h ∧ ¬ D h_e
 
 /-- Keccak-256 over the transcript's permutation, every input answered. -/
-def splitHash (T : Tables) : Bytes → Option Digest :=
+def splitHash (T : PermutationPair) : Bytes → Option Digest :=
   fun x ↦ some (Id.run (keccak256With (fun s ↦ pure (T.perm s)) x))
 
 /-- The transcript's permutation, every state answered. -/
-def splitPerm (T : Tables) : KeccakState → Option KeccakState := fun s ↦ some (T.perm s)
+def splitPerm (T : PermutationPair) : KeccakState → Option KeccakState := fun s ↦ some (T.perm s)
 
 /-- **A split escape**: the verifier over `V ∘ U` accepts the proof, and a group of the listed
-history of the adversary's log leaves the test's doom at the tables. -/
-def SplitEscape {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest (programOf prog input) w δ) (T : Tables)
+history of the adversary's log leaves the test's doom at the pair. -/
+def SplitEscape {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest (programOf prog input) w δ) (T : PermutationPair)
     (ℓ : SplitLog) (π : Proof) : Prop :=
   Accepted (seededLeanVm prog input) (splitHash T) (splitPerm T) π ∧ ∃ h h_e,
     LeavesDoomWith prog input (G.D T) (splitHash T) (splitPerm T) (splitListed ℓ) π h h_e
@@ -243,8 +246,8 @@ entries. -/
 noncomputable def pFlagAt (n m : ℕ) : ℝ≥0∞ :=
   (n + (2 * n + 1) * 2 ^ 1088 + (8 * n + 1) * 2 ^ 1344) / (2 ^ 1600 - m)
 
-/-- The cost of comparing a group of at most `g` states on tables of at most `M` entries with
-independent uniform states. -/
+/-- The cost of comparing a group of at most `g` states on a pair with at most `M` known entries
+with independent uniform states. -/
 noncomputable def eCouple (g M : ℕ) : ℝ≥0∞ := g * (2 * M / (2 ^ 1600 - M) + M / 2 ^ 576)
 
 /-- The cost of averaging over the fresh answers after `a` entries: `a / (2^1600 - a)`. -/

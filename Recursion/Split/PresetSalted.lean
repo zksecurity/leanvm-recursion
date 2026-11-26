@@ -12,7 +12,7 @@ import Recursion.Split.PresetChain
 /-!
 # The salted proof game from preset edges
 
-The tables are uniform among the completions of a log `ℓ₀` of preset edges, of which the adversary
+The pair is uniform among the completions of a log `ℓ₀` of preset edges, of which the adversary
 knows every edge. The adversary is replaced by its simulation of the preset edges
 (`presetSim`), which asks no half query the preset edges answer; the experiment's events are
 those of the log `M` after `ℓ₀`: the seed's calls, the simulation's half queries, the listing calls
@@ -65,7 +65,7 @@ theorem PresetBad.mono {ℓ₀ : SplitLog} {s s' : Prop} (h : s → s')
 /-- **A preset hit along rooted calls.** At a preset hit at a half of a call of a list rooted at a
 set of capacity zero and laid out in `M`, off the flags of `M` before it, the call is a root and a
 preset input of `U`, or an earlier new half query of `M` is a preset step. -/
-theorem presetHit_rooted {named : Bytes → Bytes} {T : Tables} {ℓ₀ M : SplitLog}
+theorem presetHit_rooted {named : Bytes → Bytes} {T : PermutationPair} {ℓ₀ M : SplitLog}
     (hc : Consistent T M) {R : KeccakState → Prop} (hR : ∀ x, R x → cap8 x = zero8) {s : ℕ}
     {cs : List KeccakState} (hr : RootedCalls R T cs) (hl : LaidOut T M s cs)
     (hlen : s + 2 * cs.length ≤ M.length) {i : ℕ} (hi : i < cs.length) {j : ℕ}
@@ -140,7 +140,7 @@ theorem absorbWith_eq_getLast (f : KeccakState → KeccakState) :
     rfl
 
 /-- **The seed is the digest of the seed's last call's answer.** -/
-theorem splitSeed_eq (G : SaltedGuest) (T : Tables) (salt : Salt) :
+theorem splitSeed_eq (G : SaltedGuest) (T : PermutationPair) (salt : Salt) :
     splitSeed G T salt = laneDigest (T.perm ((absorbCalls T.perm
       ((saltString G salt).length / rate) (Vector.replicate 25 0) (saltString G salt)).getLast
         (absorbCalls_ne_nil _ _ _ _))) := by
@@ -160,7 +160,8 @@ theorem rate_le_keyedInput (seed : Digest) (x : Bytes) : rate ≤ (keyedInput se
 
 /-- **The salted challenger's calls are rooted**: the seed's at the salt, the listing calls at the
 seed, the referee's at the salt and the seed. -/
-theorem rootedCalls_salted (G : SaltedGuest) (T : Tables) (salt : Salt) (out : SaltedOutput)
+theorem rootedCalls_salted (G : SaltedGuest) (T : PermutationPair) (salt : Salt)
+    (out : SaltedOutput)
     (L : SplitLog) :
     RootedCalls (InRoot salt) T (absorbCalls T.perm ((saltString G salt).length / rate)
         (Vector.replicate 25 0) (saltString G salt)) ∧
@@ -191,7 +192,8 @@ theorem isNew_of_not_presetHit {ℓ₀ M : SplitLog} {i : ℕ} (h : ¬ PresetHit
 half queries `r`, none of which the preset edges answer, the listing calls and the referee's
 calls, at the first preset hit, off the flags before it, the salt is the digest of a preset input
 of `U`, or an earlier half query new after the preset edges is a preset step. -/
-theorem presetHit_salted {named : Bytes → Bytes} (G : SaltedGuest) {T : Tables} {ℓ₀ : SplitLog}
+theorem presetHit_salted {named : Bytes → Bytes} (G : SaltedGuest) {T : PermutationPair}
+    {ℓ₀ : SplitLog}
     (salt : Salt) (out : SaltedOutput) (r : SplitLog) {L : SplitLog}
     (hL : L = seedLog G T salt ++ r ++ listingLog T (splitSeed G T salt) out.1)
     (hc : Consistent T (mainLog T (saltedReferee G salt out L) L)) (hr : ∀ e ∈ r, IsNew ℓ₀ e.1)
@@ -333,11 +335,12 @@ theorem presetHit_salted {named : Bytes → Bytes} (G : SaltedGuest) {T : Tables
 /-- **A flag or a preset step** after the preset edges `ℓ₀`: a new half query bad on the log after
 `ℓ₀`, or a preset step, the seed's phase the first `K` entries after `ℓ₀`. -/
 def FPStep (ℓ₀ : SplitLog) (named : Bytes → Bytes) (K : ℕ) (ℓ : SplitLog)
-    (e : HalfQuery × KeccakState) (_ : Tables) : Prop :=
+    (e : HalfQuery × KeccakState) (_ : PermutationPair) : Prop :=
   IsNew ℓ e.1 ∧ (BadStep named (ℓ.drop ℓ₀.length) e ∨ PresetBad ℓ₀ (ℓ.length < ℓ₀.length + K) e)
 
 /-- A step at position `j` of a log after the preset edges. -/
-theorem stepEv_after {Step : SplitLog → HalfQuery × KeccakState → Tables → Prop} {T : Tables}
+theorem stepEv_after {Step : SplitLog → HalfQuery × KeccakState → PermutationPair → Prop}
+    {T : PermutationPair}
     (ℓ₀ L : SplitLog) {start j : ℕ} (hj : start ≤ j) {e : HalfQuery × KeccakState}
     (he : L[j]? = some e) (h : Step (ℓ₀ ++ L.take j) e T) :
     StepEv Step T (ℓ₀.length + start) (ℓ₀ ++ L) := by
@@ -346,7 +349,7 @@ theorem stepEv_after {Step : SplitLog → HalfQuery × KeccakState → Tables �
   · rw [List.take_length_add_append]; exact h
 
 /-- **A flag after no preset hit is a step after the preset edges.** -/
-theorem stepEv_flags_after (named : Bytes → Bytes) (T : Tables) (ℓ₀ L : SplitLog) (K : ℕ)
+theorem stepEv_flags_after (named : Bytes → Bytes) (T : PermutationPair) (ℓ₀ L : SplitLog) (K : ℕ)
     (hnew : ∀ i e, L[i]? = some e → IsNew (L.take i) e.1 → IsNew ℓ₀ e.1) (h : Flags named L) :
     StepEv (FPStep ℓ₀ named K) T ℓ₀.length (ℓ₀ ++ L) := by
   obtain ⟨i, hi, hb⟩ := h
@@ -358,7 +361,7 @@ theorem stepEv_flags_after (named : Bytes → Bytes) (T : Tables) (ℓ₀ L : Sp
 /-- **A trial after no preset hit is a trial after the preset edges**, its records read off the
 log after them. -/
 theorem stepEv_trialSteps_after {P : VerifierProgram Bool} {w : ℕ} {δ : ℝ≥0∞}
-    (Gt : GroupTest P w δ) (rec : SplitLog → KeccakState → Compile.Rom.Shape) (T : Tables)
+    (Gt : GroupTest P w δ) (rec : SplitLog → KeccakState → Compile.Rom.Shape) (T : PermutationPair)
     (ℓ₀ L : SplitLog) (start : ℕ)
     (hnew : ∀ i e, L[i]? = some e → IsNew (L.take i) e.1 → IsNew ℓ₀ e.1)
     (h : StepEv (TrialSteps Gt rec) T start L) :
@@ -410,7 +413,7 @@ noncomputable def presetRecR (G : SaltedGuest) (salt : Salt) (k : ℕ) (ℓA : S
 
 /-- **A salted proof escape from preset edges** is a salt in the preset inputs' digests, a flag or a
 preset step after the preset edges, or a trial's hit after them. -/
-theorem presetSalted_inclusion (G : SaltedGuest) {T : Tables} {ℓ₀ : SplitLog} (salt : Salt)
+theorem presetSalted_inclusion (G : SaltedGuest) {T : PermutationPair} {ℓ₀ : SplitLog} (salt : Salt)
     (out : SaltedOutput) (r : SplitLog) {L : SplitLog}
     (hL : L = seedLog G T salt ++ r ++ listingLog T (splitSeed G T salt) out.1)
     (hcr : Consistent T r) (hr : ∀ e ∈ r, IsNew ℓ₀ e.1) (hesc : SaltedProofEscape G salt T out) :
@@ -513,7 +516,7 @@ steps and the trials of the engine. -/
 theorem sum_ext_presetSalted_le (G : SaltedGuest) (B : SaltedSplitAdversary) {Q : ℕ}
     (hB : ∀ salt seed, QueryCostThenAtMost (B salt seed) halfCost outputCost Q) (salt : Salt)
     (ℓ₀ : SplitLog)
-    (hnew : ∀ (T : Tables) (seed : Digest) (ℓ : SplitLog) {y : SaltedOutput × SplitLog},
+    (hnew : ∀ (T : PermutationPair) (seed : Digest) (ℓ : SplitLog) {y : SaltedOutput × SplitLog},
       y ∈ support ((simulateQ (loggedSplit T) (B salt seed)).run ℓ) →
         ∃ r, y.2 = ℓ ++ r ∧ ∀ e ∈ r, IsNew ℓ₀ e.1) :
     ∑ T ∈ ext ℓ₀, Pr{let z ← (simulateQ (loggedSplit T) (seededSplit G B salt)).run ℓ₀}[

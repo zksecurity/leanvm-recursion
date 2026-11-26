@@ -64,7 +64,7 @@ theorem doomAt_sparse : SegmentDoomSparse := by
 
 /-- **The groups of leanVM's doom at the two halves are sparse.** -/
 theorem splitDoomSparse : SplitDoomSparse prog input :=
-  fun T _ _ hr hb ha hD ↦ doomAt_sparse (tableSegments T) prog input hr hb ha hD
+  fun T _ _ hr hb ha hD ↦ doomAt_sparse (pairSegments T) prog input hr hb ha hD
 
 /-- **leanVM's doom at the two halves as a group test** of the split experiment: at most `2^37`
 half queries per group, escapes at most `2^-128`. -/

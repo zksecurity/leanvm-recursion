@@ -1,7 +1,7 @@
 /-
   Recursion.Split.Derived
 
-  The derived log of a split log consistent with the tables: which half query completes which
+  The derived log of a split log consistent with the pair: which half query completes which
   whole edge, and what each query adds to the derived log.
 -/
 
@@ -12,7 +12,7 @@ public import Recursion.Split.Interface
 /-!
 # The derived log, step by step
 
-A split log is consistent with the tables (`Consistent`) if every answer is the tables'. Along a
+A split log is consistent with the pair (`Consistent`) if every answer is the pair's. Along a
 consistent log the projection's state records, for each half edge, whether it was first learned by
 a forward query (`PInv`: `UFwd`, `VFwd`), and the whole edge a half query completes is read off the
 half edges known before it (`edge_eq`, `edgeSem`): a new `U` edge whose `V` half is known completes
@@ -35,19 +35,20 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Consistency -/
 
-/-- **A log consistent with the tables**: every answer is the tables'. -/
-def Consistent (T : Tables) (ℓ : SplitLog) : Prop := ∀ e ∈ ℓ, e.2 = T.ans e.1
+/-- **A log consistent with the pair**: every answer is the pair's. -/
+def Consistent (T : PermutationPair) (ℓ : SplitLog) : Prop := ∀ e ∈ ℓ, e.2 = T.ans e.1
 
-theorem Consistent.of_append_left {T : Tables} {ℓ ℓ' : SplitLog} (h : Consistent T (ℓ ++ ℓ')) :
+theorem Consistent.of_append_left {T : PermutationPair} {ℓ ℓ' : SplitLog}
+    (h : Consistent T (ℓ ++ ℓ')) :
     Consistent T ℓ := fun e he ↦ h e (List.mem_append_left _ he)
 
-theorem Consistent.of_prefix {T : Tables} {ℓ ℓ' : SplitLog} (h : Consistent T ℓ')
+theorem Consistent.of_prefix {T : PermutationPair} {ℓ ℓ' : SplitLog} (h : Consistent T ℓ')
     (hp : ℓ <+: ℓ') : Consistent T ℓ := fun e he ↦ h e (hp.subset he)
 
-theorem Consistent.take {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) (n : ℕ) :
+theorem Consistent.take {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) (n : ℕ) :
     Consistent T (ℓ.take n) := h.of_prefix (List.take_prefix n ℓ)
 
-theorem Consistent.last {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem Consistent.last {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     (h : Consistent T (ℓ ++ [e])) : e.2 = T.ans e.1 := h e (by simp)
 
 /-! ## Half edges, one query at a time -/
@@ -67,8 +68,8 @@ theorem uEdges_single (e : HalfQuery × KeccakState) : uEdges [e] = (uEdge e).to
 theorem vEdges_single (e : HalfQuery × KeccakState) : vEdges [e] = (vEdge e).toList := by
   cases h : vEdge e <;> simp [vEdges, h]
 
-/-- Every `U` edge of a consistent log is the table's. -/
-theorem uEdge_eq {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {x m : KeccakState}
+/-- Every `U` edge of a consistent log is the pair's. -/
+theorem uEdge_eq {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {x m : KeccakState}
     (hm : (x, m) ∈ uEdges ℓ) : m = T.1 x := by
   simp only [uEdges, List.mem_filterMap] at hm
   obtain ⟨⟨q, a⟩, he, hq⟩ := hm
@@ -76,13 +77,13 @@ theorem uEdge_eq {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {x m : Kec
   rcases q with ⟨_ | _, y⟩ | ⟨_ | _, y⟩ <;> simp only [uEdge, Option.some.injEq, Prod.mk.injEq,
     reduceCtorEq] at hq
   · obtain ⟨rfl, rfl⟩ := hq
-    simpa [Tables.ans] using ha
+    simpa [PermutationPair.ans] using ha
   · obtain ⟨rfl, rfl⟩ := hq
-    simp only [Tables.ans] at ha
+    simp only [PermutationPair.ans] at ha
     rw [ha]; simp
 
-/-- Every `V` edge of a consistent log is the table's. -/
-theorem vEdge_eq {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m y : KeccakState}
+/-- Every `V` edge of a consistent log is the pair's. -/
+theorem vEdge_eq {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {m y : KeccakState}
     (hm : (m, y) ∈ vEdges ℓ) : y = T.2 m := by
   simp only [vEdges, List.mem_filterMap] at hm
   obtain ⟨⟨q, a⟩, he, hq⟩ := hm
@@ -90,12 +91,12 @@ theorem vEdge_eq {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m y : Kec
   rcases q with ⟨_ | _, y⟩ | ⟨_ | _, y⟩ <;> simp only [vEdge, Option.some.injEq, Prod.mk.injEq,
     reduceCtorEq] at hq
   · obtain ⟨rfl, rfl⟩ := hq
-    simpa [Tables.ans] using ha
+    simpa [PermutationPair.ans] using ha
   · obtain ⟨rfl, rfl⟩ := hq
-    simp only [Tables.ans] at ha
+    simp only [PermutationPair.ans] at ha
     rw [ha]; simp
 
-theorem mem_uDom_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {x : KeccakState} :
+theorem mem_uDom_iff {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {x : KeccakState} :
     x ∈ uDom ℓ ↔ (x, T.1 x) ∈ uEdges ℓ := by
   constructor
   · intro hx
@@ -104,7 +105,7 @@ theorem mem_uDom_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {x : K
     rw [← uEdge_eq h hm]; exact hm
   · intro hx; exact List.mem_map.mpr ⟨_, hx, rfl⟩
 
-theorem mem_uRan_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m : KeccakState} :
+theorem mem_uRan_iff {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {m : KeccakState} :
     m ∈ uRan ℓ ↔ T.1.symm m ∈ uDom ℓ := by
   rw [mem_uDom_iff h, Equiv.apply_symm_apply]
   constructor
@@ -116,7 +117,7 @@ theorem mem_uRan_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m : K
     simpa using hx
   · intro hm; exact List.mem_map.mpr ⟨_, hm, rfl⟩
 
-theorem mem_vDom_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m : KeccakState} :
+theorem mem_vDom_iff {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {m : KeccakState} :
     m ∈ vDom ℓ ↔ (m, T.2 m) ∈ vEdges ℓ := by
   constructor
   · intro hm
@@ -125,7 +126,7 @@ theorem mem_vDom_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {m : K
     rw [← vEdge_eq h hy]; exact hy
   · intro hm; exact List.mem_map.mpr ⟨_, hm, rfl⟩
 
-theorem mem_vRan_iff {T : Tables} {ℓ : SplitLog} (h : Consistent T ℓ) {y : KeccakState} :
+theorem mem_vRan_iff {T : PermutationPair} {ℓ : SplitLog} (h : Consistent T ℓ) {y : KeccakState} :
     y ∈ vRan ℓ ↔ T.2.symm y ∈ vDom ℓ := by
   rw [mem_vDom_iff h, Equiv.apply_symm_apply]
   constructor
@@ -245,19 +246,19 @@ theorem vfwd_append_iff {ℓ : SplitLog} {e : HalfQuery × KeccakState} {m : Kec
 
 /-! ## The projection's state along a consistent log -/
 
-/-- **The projection's invariant** after a consistent log: its `U` edges are the table's, known
+/-- **The projection's invariant** after a consistent log: its `U` edges are the pair's, known
 exactly when the log knows them, flagged forward exactly when first learned forward; the same for
 `V`. -/
-structure PInv (T : Tables) (ℓ : SplitLog) (σ : ProjState) : Prop where
+structure PInv (T : PermutationPair) (ℓ : SplitLog) (σ : ProjState) : Prop where
   us_mem : ∀ e ∈ σ.us, e.2.1 = T.1 e.1 ∧ e.1 ∈ uDom ℓ ∧ (e.2.2 = true ↔ UFwd ℓ e.1)
   us_all : ∀ x ∈ uDom ℓ, ∃ fw, (x, T.1 x, fw) ∈ σ.us
   vs_mem : ∀ e ∈ σ.vs, e.2.1 = T.2 e.1 ∧ e.1 ∈ vDom ℓ ∧ (e.2.2 = true ↔ VFwd ℓ e.1)
   vs_all : ∀ m ∈ vDom ℓ, ∃ fw, (m, T.2 m, fw) ∈ σ.vs
 
-theorem pinv_init (T : Tables) : PInv T [] ProjState.init :=
+theorem pinv_init (T : PermutationPair) : PInv T [] ProjState.init :=
   ⟨by simp [ProjState.init], by simp [uDom], by simp [ProjState.init], by simp [vDom]⟩
 
-theorem PInv.us_any {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
+theorem PInv.us_any {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
     {x m : KeccakState} (hm : m = T.1 x) :
     σ.us.any (fun e ↦ e.1 = x ∨ e.2.1 = m) = true ↔ x ∈ uDom ℓ := by
   subst hm
@@ -273,7 +274,7 @@ theorem PInv.us_any {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T 
     obtain ⟨fw, hfw⟩ := hI.us_all x hx
     exact ⟨_, hfw, by simp⟩
 
-theorem PInv.vs_any {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
+theorem PInv.vs_any {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
     {m y : KeccakState} (hy : y = T.2 m) :
     σ.vs.any (fun e ↦ e.1 = m ∨ e.2.1 = y) = true ↔ m ∈ vDom ℓ := by
   subst hy
@@ -293,7 +294,7 @@ theorem bool_eq_decide {b : Bool} {p : Prop} [Decidable p] (h : b = true ↔ p) 
   cases b <;> simp_all
 
 open Classical in
-theorem PInv.us_find {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
+theorem PInv.us_find {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
     (m : KeccakState) :
     σ.us.find? (·.2.1 = m) =
       if T.1.symm m ∈ uDom ℓ then some (T.1.symm m, m, decide (UFwd ℓ (T.1.symm m)))
@@ -327,7 +328,7 @@ theorem PInv.us_find {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T
     rw [← this]; exact h2
 
 open Classical in
-theorem PInv.vs_find {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
+theorem PInv.vs_find {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T ℓ σ)
     (m : KeccakState) :
     σ.vs.find? (·.1 = m) = if m ∈ vDom ℓ then some (m, T.2 m, decide (VFwd ℓ m)) else none := by
   split
@@ -356,7 +357,7 @@ theorem PInv.vs_find {T : Tables} {ℓ : SplitLog} {σ : ProjState} (hI : PInv T
 
 open Classical in
 /-- **The whole edge a half query completes**, read off the half edges known before it. -/
-noncomputable def edgeSem (T : Tables) (ℓ : SplitLog) :
+noncomputable def edgeSem (T : PermutationPair) (ℓ : SplitLog) :
     HalfQuery × KeccakState → Option (Common.PermutationQuery KeccakState × KeccakState)
   | (.fwd .u x, _) =>
     if x ∉ uDom ℓ ∧ T.1 x ∈ vDom ℓ then some (.inverse (T.perm x), x) else none
@@ -377,7 +378,8 @@ theorem ProjState.edge_of_out {σ : ProjState} {e : HalfQuery × KeccakState}
   simp [ProjState.edge, h]
 
 /-- A `U` query of a known edge keeps the invariant. -/
-theorem pinv_u_known {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
+theorem pinv_u_known {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState}
+    {e : HalfQuery × KeccakState}
     (hI : PInv T ℓ σ) {x : KeccakState} (hu : uEdge e = some (x, T.1 x)) (hv : vEdge e = none)
     (hx : x ∈ uDom ℓ) : PInv T (ℓ ++ [e]) σ := by
   have hU : uDom (ℓ ++ [e]) = uDom ℓ ++ [x] := by rw [uDom_append, hu]; rfl
@@ -400,7 +402,8 @@ theorem pinv_u_known {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQue
   · rw [hV] at hm; exact hI.vs_all m hm
 
 /-- A `U` query of a new edge adds it, flagged forward if the query is forward. -/
-theorem pinv_u_new {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
+theorem pinv_u_new {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState}
+    {e : HalfQuery × KeccakState}
     (hI : PInv T ℓ σ) {x : KeccakState} (hu : uEdge e = some (x, T.1 x)) (hv : vEdge e = none)
     (hx : x ∉ uDom ℓ) {fw : Bool} (hfw : fw = true ↔ e.1 = .fwd .u x) (out : PermutationTranscript) :
     PInv T (ℓ ++ [e]) ⟨(x, T.1 x, fw) :: σ.us, σ.vs, out⟩ := by
@@ -432,7 +435,8 @@ theorem pinv_u_new {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery
   · rw [hV] at hm; exact hI.vs_all m hm
 
 /-- A `V` query of a known edge keeps the invariant. -/
-theorem pinv_v_known {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
+theorem pinv_v_known {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState}
+    {e : HalfQuery × KeccakState}
     (hI : PInv T ℓ σ) {m : KeccakState} (hv : vEdge e = some (m, T.2 m)) (hu : uEdge e = none)
     (hm : m ∈ vDom ℓ) : PInv T (ℓ ++ [e]) σ := by
   have hV : vDom (ℓ ++ [e]) = vDom ℓ ++ [m] := by rw [vDom_append, hv]; rfl
@@ -455,7 +459,8 @@ theorem pinv_v_known {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQue
     · rw [List.mem_singleton] at hm'; subst hm'; exact hI.vs_all _ hm
 
 /-- A `V` query of a new edge adds it, flagged forward if the query is forward. -/
-theorem pinv_v_new {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
+theorem pinv_v_new {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState}
+    {e : HalfQuery × KeccakState}
     (hI : PInv T ℓ σ) {m : KeccakState} (hv : vEdge e = some (m, T.2 m)) (hu : uEdge e = none)
     (hm : m ∉ vDom ℓ) {fw : Bool} (hfw : fw = true ↔ e.1 = .fwd .v m) (out : PermutationTranscript) :
     PInv T (ℓ ++ [e]) ⟨σ.us, (m, T.2 m, fw) :: σ.vs, out⟩ := by
@@ -492,7 +497,7 @@ theorem pinv_v_new {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery
 open Classical in
 /-- **The projection's step**: the invariant is kept, and the whole edge a half query completes is
 `edgeSem`'s. -/
-theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
+theorem pinv_step {T : PermutationPair} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery × KeccakState}
     (hc : Consistent T (ℓ ++ [e])) (hI : PInv T ℓ σ) :
     PInv T (ℓ ++ [e]) (σ.step e) ∧ σ.edge e = edgeSem T ℓ e := by
   have he := hc.last
@@ -500,7 +505,7 @@ theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery 
   simp only at he
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, y⟩
   · -- forward `U`
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     by_cases hx : x ∈ uDom ℓ
     · have hk := (hI.us_any (rfl : T.1 x = T.1 x)).mpr hx
@@ -517,7 +522,7 @@ theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery 
         have hstep : σ.step (.fwd .u x, T.1 x) = ⟨(x, T.1 x, true) :: σ.us, σ.vs,
             σ.out ++ [(.inverse (T.perm x), x)]⟩ := by
           simp only [ProjState.step, ProjState.addU, hk, hfind, Bool.false_eq_true, ↓reduceIte,
-            Tables.perm]
+            PermutationPair.perm]
         refine ⟨by rw [hstep]; exact pinv_u_new hI rfl rfl hx (by simp) _, ?_⟩
         rw [ProjState.edge_of_out (by rw [hstep])]
         simp [edgeSem, hx, hm]
@@ -528,7 +533,7 @@ theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery 
         rw [ProjState.edge_of_out (l := []) (by rw [hstep, List.append_nil])]
         simp [edgeSem, hx, hm]
   · -- forward `V`
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     by_cases hm : x ∈ vDom ℓ
     · have hk := (hI.vs_any (rfl : T.2 x = T.2 x)).mpr hm
@@ -557,7 +562,7 @@ theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery 
         rw [ProjState.edge_of_out (l := []) (by rw [hstep, List.append_nil])]
         simp [edgeSem, hm, hu]
   · -- inverse `U`
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     obtain ⟨x, rfl⟩ : ∃ x, y = T.1 x := ⟨T.1.symm y, by simp⟩
     simp only [Equiv.symm_apply_apply]
@@ -587,7 +592,7 @@ theorem pinv_step {T : Tables} {ℓ : SplitLog} {σ : ProjState} {e : HalfQuery 
         rw [ProjState.edge_of_out (l := []) (by rw [hstep, List.append_nil])]
         simp [edgeSem, hx, hm]
   · -- inverse `V`
-    simp only [Tables.ans] at he
+    simp only [PermutationPair.ans] at he
     subst he
     obtain ⟨m, rfl⟩ : ∃ m, y = T.2 m := ⟨T.2.symm y, by simp⟩
     simp only [Equiv.symm_apply_apply]
@@ -691,10 +696,10 @@ theorem derivedLog_prefix (rd : Reading) {ℓ ℓ' : SplitLog} (h : ℓ <+: ℓ'
 
 /-- **A forward completion**: a new forward `V` query at `m` whose `U` half `T⁻¹ m` is known and was
 first learned forward. -/
-def FwdStep (T : Tables) (ℓ : SplitLog) (e : HalfQuery × KeccakState) : Prop :=
+def FwdStep (T : PermutationPair) (ℓ : SplitLog) (e : HalfQuery × KeccakState) : Prop :=
   ∃ m, e.1 = .fwd .v m ∧ m ∉ vDom ℓ ∧ T.1.symm m ∈ uDom ℓ ∧ UFwd ℓ (T.1.symm m)
 
-theorem pinv_dstates {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading) :
+theorem pinv_dstates {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading) :
     PInv T ℓ (dstates rd ℓ).proj := by
   induction ℓ using List.reverseRecOn with
   | nil => exact pinv_init T
@@ -702,25 +707,25 @@ theorem pinv_dstates {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd :
     rw [dstates_proj, List.foldl_append, List.foldl_cons, List.foldl_nil, ← dstates_proj rd]
     exact (pinv_step hc (ih hc.of_append_left)).1
 
-theorem edge_dstates {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem edge_dstates {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     (hc : Consistent T (ℓ ++ [e])) (rd : Reading) :
     (dstates rd ℓ).proj.edge e = edgeSem T ℓ e :=
   (pinv_step hc (pinv_dstates hc.of_append_left rd)).2
 
 open Classical in
 /-- A forward completion completes its edge forward. -/
-theorem edgeSem_of_fwdStep {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem edgeSem_of_fwdStep {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     (h : FwdStep T ℓ e) :
     ∃ m, e.1 = .fwd .v m ∧ edgeSem T ℓ e = some (.forward (T.1.symm m), T.perm (T.1.symm m)) := by
   obtain ⟨m, he, h1, h2, h3⟩ := h
   obtain ⟨q, a⟩ := e
   simp only at he
   subst he
-  exact ⟨m, rfl, by simp [edgeSem, h1, h2, h3, Tables.perm]⟩
+  exact ⟨m, rfl, by simp [edgeSem, h1, h2, h3, PermutationPair.perm]⟩
 
 open Classical in
 /-- An edge completes forward only at a forward completion. -/
-theorem fwdStep_of_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem fwdStep_of_edgeSem {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     {x y : KeccakState} (h : edgeSem T ℓ e = some (.forward x, y)) :
     FwdStep T ℓ e ∧ y = T.perm x ∧ e.1 = .fwd .v (T.1 x) := by
   obtain ⟨q, a⟩ := e
@@ -732,7 +737,7 @@ theorem fwdStep_of_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × Kecca
       · rename_i hf
         simp only [Option.some.injEq, Prod.mk.injEq, Common.PermutationQuery.forward.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        exact ⟨⟨x', rfl, hh.1, hh.2, hf⟩, by simp [Tables.perm], by simp⟩
+        exact ⟨⟨x', rfl, hh.1, hh.2, hf⟩, by simp [PermutationPair.perm], by simp⟩
       · simp at h
     · simp at h
   · split at h <;> simp at h
@@ -741,10 +746,10 @@ theorem fwdStep_of_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × Kecca
 /-! ## The permutation entries of the derived log -/
 
 /-- **The whole edge at `x` completes forward** in the log. -/
-def FwdEdge (T : Tables) (ℓ : SplitLog) (x : KeccakState) : Prop :=
+def FwdEdge (T : PermutationPair) (ℓ : SplitLog) (x : KeccakState) : Prop :=
   ∃ (j : ℕ) (hj : j < ℓ.length), FwdStep T (ℓ.take j) ℓ[j] ∧ ℓ[j].1 = .fwd .v (T.1 x)
 
-theorem FwdEdge.mono {T : Tables} {ℓ ℓ' : SplitLog} {x : KeccakState} (h : FwdEdge T ℓ x)
+theorem FwdEdge.mono {T : PermutationPair} {ℓ ℓ' : SplitLog} {x : KeccakState} (h : FwdEdge T ℓ x)
     (hp : ℓ <+: ℓ') : FwdEdge T ℓ' x := by
   obtain ⟨j, hj, h1, h2⟩ := h
   obtain ⟨t, rfl⟩ := hp
@@ -775,7 +780,7 @@ def fwdOf : Option (Common.PermutationQuery KeccakState × KeccakState) →
 
 /-- The permutation entries a query adds to the derived log: its edge's, if it completes it
 forward. -/
-theorem rightOf_derivedLog_append {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem rightOf_derivedLog_append {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     (hc : Consistent T (ℓ ++ [e])) (rd : Reading) :
     rightOf (derivedLog rd (ℓ ++ [e])) =
       rightOf (derivedLog rd ℓ) ++ fwdOf (edgeSem T ℓ e) := by
@@ -786,7 +791,7 @@ theorem rightOf_derivedLog_append {T : Tables} {ℓ : SplitLog} {e : HalfQuery �
   · rw [rightOf_edgeEntries]
     rcases q with x | y' <;> rfl
 
-theorem mem_fwdOf_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
+theorem mem_fwdOf_edgeSem {T : PermutationPair} {ℓ : SplitLog} {e : HalfQuery × KeccakState}
     {x u : KeccakState} :
     (x, u) ∈ fwdOf (edgeSem T ℓ e) ↔ FwdStep T ℓ e ∧ u = T.perm x ∧ e.1 = .fwd .v (T.1 x) := by
   constructor
@@ -807,9 +812,10 @@ theorem mem_fwdOf_edgeSem {T : Tables} {ℓ : SplitLog} {e : HalfQuery × Keccak
     rw [hed]
     simp [fwdOf]
 
-/-- **The derived log's permutation entries** are the forward completions, with the tables'
+/-- **The derived log's permutation entries** are the forward completions, with the pair's
 answers. -/
-theorem mem_rightOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
+theorem mem_rightOf_derivedLog {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ)
+    (rd : Reading)
     {x u : KeccakState} :
     (x, u) ∈ rightOf (derivedLog rd ℓ) ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
   induction ℓ using List.reverseRecOn with
@@ -835,8 +841,8 @@ theorem mem_rightOf_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T 
           List.getElem_cons_zero] at h1 h2
         exact ⟨h1, rfl, h2⟩
 
-/-- **The derived log's permutation answers**: at a forward completion, the tables'. -/
-theorem lookF_derivedLog {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
+/-- **The derived log's permutation answers**: at a forward completion, the pair's. -/
+theorem lookF_derivedLog {T : PermutationPair} {ℓ : SplitLog} (hc : Consistent T ℓ) (rd : Reading)
     (x u : KeccakState) :
     lookF (derivedLog rd ℓ) x = some u ↔ FwdEdge T ℓ x ∧ u = T.perm x := by
   constructor

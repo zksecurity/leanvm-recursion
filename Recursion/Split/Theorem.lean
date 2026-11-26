@@ -17,7 +17,7 @@ import LeanVM.Protocol.Rpm.Cost
 The engine at leanVM's verifier with one public input: its statements (`leanVmStmts`), its
 referee (`leanVmReferee`: the IV, then the verifier with the listed hash) and its reading of the
 main log (`leanVmReading`: the adversary's messages and the IV input). On the outputs of the split
-experiment the adversary's log answers by the tables and has at most `Q` entries
+experiment the adversary's log answers by the pair and has at most `Q` entries
 (`log_of_mem_support`). There a split escape is a flag of the main log or a trial's step, an
 alias at a forward `U` query or a hit at a forward completion (`recover`). The flags cost `eOrd`
 (`flags_le`), an alias `aDisc` at each half query and a trial `δ + eCouple` at each forward
@@ -37,8 +37,8 @@ open scoped ENNReal
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-- A run's log extends the start by entries the tables answer, at most the cost bound many. -/
-theorem log_of_mem_support (T : Tables) {α : Type} (B : OracleComp SplitOracles α) :
+/-- A run's log extends the start by entries the pair answers, at most the cost bound many. -/
+theorem log_of_mem_support (T : PermutationPair) {α : Type} (B : OracleComp SplitOracles α) :
     ∀ (Q : ℕ), Common.QueryCostAtMost B halfCost Q → ∀ (ℓ : SplitLog) {z : α × SplitLog},
       z ∈ support ((simulateQ (loggedSplit T) B).run ℓ) →
         ∃ r, z.2 = ℓ ++ r ∧ Consistent T r ∧ r.length ≤ Q := by

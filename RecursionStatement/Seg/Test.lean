@@ -14,16 +14,16 @@ public import LeanVM.Protocol.Keccak.Perm
 /-!
 # leanVM's doom at two ideal halves
 
-In the split experiment (`RecursionStatement/Split.lean`) the permutation is `V ∘ U` for two tables
+In the split experiment (`RecursionStatement/Split.lean`) the permutation is `V ∘ U` for a pair
 `T = (U, V)`. `splitDoom prog input T` is the doom at two segment functions at `U` and `V`
-(`tableSegments`): segment `0` is `U`, segment `1` is `V`. It reads the tables at the forward
+(`pairSegments`): segment `0` is `U`, segment `1` is `V`. It reads the pair at the forward
 queries of the keys of the history (`splitKeys`, `segmentQuery`): `U` at the input states of the
 candidates' steps, `V` at their committed middle states.
 
-`SplitDoomSparse prog input`: at every pair of tables, from a reachable boundary where `splitDoom`
-holds, the escape probability of the group, discounted by the proof of work before it, is at most
-`2^-128`. With it, `splitDoom` is a group test of the program reading at most `2^37` half queries
-per group (`Recursion.Seg.splitTest`).
+`SplitDoomSparse prog input`: at every pair of permutations, from a reachable boundary where
+`splitDoom` holds, the escape probability of the group, discounted by the proof of work before it,
+is at most `2^-128`. With it, `splitDoom` is a group test of the program reading at most `2^37` half
+queries per group (`Recursion.Seg.splitTest`).
 
 `SegmentDoomSparse`: the same bound for the doom at any two segment functions, bijective or not,
 for every program and public input.
@@ -42,8 +42,8 @@ open scoped ENNReal
 
 namespace Seg
 
-/-- **The segment functions of a pair of tables**: segment `0` is `U`, segment `1` is `V`. -/
-def tableSegments (T : Tables) : Segments := fun m ↦ if m = 0 then T.1 else T.2
+/-- **The segment functions of a pair of permutations**: segment `0` is `U`, segment `1` is `V`. -/
+def pairSegments (T : PermutationPair) : Segments := fun m ↦ if m = 0 then T.1 else T.2
 
 /-- The half query of a key: the forward query of `U` for segment `0`, of `V` for segment `1`. -/
 def segmentQuery (k : Fin 2 × KeccakState) : HalfQuery :=
@@ -53,9 +53,10 @@ def segmentQuery (k : Fin 2 × KeccakState) : HalfQuery :=
 def splitKeys (prog : LeanIsaProgram) (h : List Ev) : Finset HalfQuery :=
   (segmentKeys prog h).image segmentQuery
 
-/-- **The doom at the two halves**: the doom at the segment functions of the tables. -/
-def splitDoom (prog : LeanIsaProgram) (input : PublicInput) (T : Tables) (h : List Ev) : Prop :=
-  doomAt (tableSegments T) prog input h = true
+/-- **The doom at the two halves**: the doom at the segment functions of the pair. -/
+def splitDoom (prog : LeanIsaProgram) (input : PublicInput) (T : PermutationPair)
+    (h : List Ev) : Prop :=
+  doomAt (pairSegments T) prog input h = true
 
 end Seg
 
@@ -69,21 +70,22 @@ def SegmentDoomSparse : Prop :=
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (fun h ↦ doomAt σ prog input h = true) h p ≤
       2⁻¹ ^ 128
 
-/-- **The groups of the doom at the two halves are sparse**: at every pair of tables, from a
+/-- **The groups of the doom at the two halves are sparse**: at every pair of permutations, from a
 reachable boundary in the doom, the group escapes with probability at most `2^-128` after the
 discount of the proof of work before it. -/
 def SplitDoomSparse (prog : LeanIsaProgram) (input : PublicInput) : Prop :=
-  ∀ (T : Tables) {h : List Ev} {p : VerifierProgram Bool}, (programOf prog input).Reachable h →
+  ∀ (T : PermutationPair) {h : List Ev} {p : VerifierProgram Bool},
+      (programOf prog input).Reachable h →
     Boundary h → (programOf prog input).after h = some p → Seg.splitDoom prog input T h →
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (Seg.splitDoom prog input T) h p ≤ 2⁻¹ ^ 128
 
 /-- **Keccak-f's halves**: the pair `(U, V)` of Keccak-f[1600]'s two twelve-round segments, rounds
 `0` to `11` and rounds `12` to `23`, as permutations of the state. -/
-noncomputable def keccakHalves : Tables := (keccakSegmentPerm 0, keccakSegmentPerm 1)
+noncomputable def keccakHalves : PermutationPair := (keccakSegmentPerm 0, keccakSegmentPerm 1)
 
-/-- **At the tables `T`, the doom at the two halves is leanVM's doom** on reachable
+/-- **At the pair `T`, the doom at the two halves is leanVM's doom** on reachable
 histories. -/
-def SplitDoomDecides (T : Tables) : Prop :=
+def SplitDoomDecides (T : PermutationPair) : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev), (programOf prog input).Reachable h →
     (Seg.splitDoom prog input T h ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)
 

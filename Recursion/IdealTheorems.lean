@@ -88,7 +88,7 @@ salted verifier with a second public digest against data stored about the two ha
 salt is drawn, `SaltedSplitStoredBound` of `RecursionStatement.SplitSalted`: the seed and the keyed
 hash over `V ∘ U`, the adversary on the stored bits, a uniform salt and its seed, doom at the two
 halves; the transfer of Coretti, Dodis and Guo for a pair of permutations, at `γ = 2^-256`, to the
-bound from preset edges of the halves. `Bounded.tablesAverage_le` is the average over pairs of the
+bound from preset edges of the halves. `Bounded.pairAverage_le` is the average over pairs of the
 advantage in the proof-challenge game over a pair within that bound, at the bits of the best
 program and the half queries its run and its records' check afford. The axioms are Lean's three.
 -/
@@ -192,9 +192,9 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.Salted.replayShadowed
 
-/-- info: 'Recursion.Bounded.tablesAverage_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Bounded.pairAverage_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Bounded.tablesAverage_le
+#print axioms Recursion.Bounded.pairAverage_le
 
 /-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
