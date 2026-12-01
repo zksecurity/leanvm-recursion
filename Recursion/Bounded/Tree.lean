@@ -49,11 +49,8 @@ theorem event_at_depth (salt : Salt) (output : AdversaryOutput) (depth : ℕ)
       exact ⟨n, mem_extractedTree G hn, d, hd, sig, hsg, hv⟩
     · obtain ⟨n, hn, d, hd, m, hm, ho, hr'⟩ := hda root hr
       exact ⟨n, mem_extractedTree G hn, d, hd, m, hm, ho, hr'⟩
-  · rintro ⟨n, hn, hb⟩
-    obtain ⟨hl, hq⟩ := haware n (mem_extractedTree G hn)
-    rcases hb with ⟨ha, hna⟩ | ⟨i, hp, hc⟩
-    · exact hna (hl ha)
-    · exact hc (hq i hp)
+  · rintro ⟨n, hn, i, hp, hc⟩
+    exact hc (haware n (mem_extractedTree G hn) i hp)
 
 end
 end Recursion.Salted

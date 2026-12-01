@@ -506,7 +506,7 @@ theorem aggregationWork_mul_le (G : SaltedGuest) {c time proofs size : ℕ} (hc 
       2 ^ 13 * (time + 2 ^ 51 * proofs + 2 ^ 12 * size + c * (2 ^ 25 * proofs + 2 * size)) := by
   have hu := Nat.mul_le_mul_right size (sizeUnitPrice_le hs)
   refine le_of_le_of_eq (work_mul_le_of G (eP := 2 ^ 52 - 2 ^ 47 + 17) (eS := 5158) (q := 12)
-    (rP := 12 * (7 * 2 ^ 22 + 2 ^ 22)) (rS := 37) (a := 2 ^ 51) (b := 2 ^ 12) (d := 2 ^ 25)
+    (rP := 12 * (10 * 2 ^ 22 + 2 ^ 22)) (rS := 37) (a := 2 ^ 51) (b := 2 ^ 12) (d := 2 ^ 25)
     (e := 2) ?_ ?_ (by norm_num) ?_ ?_ ?_) (by ring)
   · unfold extractionTime decoderBound
     generalize sizeUnitPrice (indexLevels size) * size = U at hu ⊢
@@ -599,15 +599,15 @@ theorem figures_work_le (G : SaltedGuest) (hSeed : seedEvaluations G ≤ 2 ^ 21)
     unfold extractionTime
     rw [hd]
     omega
-  have hR : recordsBound proofs size ≤ 7 * 2 ^ 22 * 1300 + 3 * 2 ^ 50 + 12 := by
-    have := Nat.mul_le_mul_left (7 * 2 ^ 22) hp
+  have hR : recordsBound proofs size ≤ 10 * 2 ^ 22 * 1300 + 3 * 2 ^ 50 + 12 := by
+    have := Nat.mul_le_mul_left (10 * 2 ^ 22) hp
     unfold recordsBound
     omega
   have hP : preparationCallsBound size ≤ 2 ^ 50 / 12 + 7 := by
     unfold preparationCallsBound
     have := Nat.div_le_div_right (c := 12) hs
     omega
-  have hT : reductionTime G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 4767659998610401497088 := by
+  have hT : reductionTime G (2 ^ 12) (2 ^ 12 * 2 ^ 60) proofs size ≤ 4767660100000000000000 := by
     have ht : (2 ^ 12 + 18) * (2 ^ 12 * 2 ^ 60) / (2 ^ 12 + 1) = 4741961364541303492591 := by
       norm_num
     unfold reductionTime

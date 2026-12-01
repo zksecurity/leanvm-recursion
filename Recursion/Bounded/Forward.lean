@@ -8,6 +8,7 @@ module
 
 public import Recursion.Salted.Reduction
 public import Recursion.Salted.BitLength
+public import Recursion.Salted.ProofInputs
 public import Recursion.Bounded.Evaluations
 public import Recursion.Prepare.Correct
 
@@ -219,9 +220,13 @@ theorem finish_records {T : TreeExtractor} (A : MachineProgram)
     (hl : Recursion.ErasureTree.normList r.list = o.list)
     (hext : (T.program.outputWithinBudget (T.budget nodes (encodeValue r).size)
       (treeExtractorInput (seedOfSalt G.program salt) nodes
-        (preparedOutput (seedOfSalt G.program salt) o))).bind decodeTree = some distinct)
-    (hlen : distinct.length ≤ nodes) (hw : (treeRecords o distinct).weight ≤ bound) :
-    ∃ fs, decodeValue (α := Records) (.constructor 0 fs) = some (treeRecords o distinct) ∧
+        (preparedOutput (seedOfSalt G.program salt) o))).bind
+          (decodeValue (α := List TreeNode × List Bytes)) =
+        some (distinct, treeProofInputs (seedOfSalt G.program salt) distinct))
+    (hlen : distinct.length ≤ nodes)
+    (hw : (treeRecords (seedOfSalt G.program salt) o distinct).weight ≤ bound) :
+    ∃ fs, decodeValue (α := Records) (.constructor 0 fs) =
+        some (treeRecords (seedOfSalt G.program salt) o distinct) ∧
       ∀ v, fs[part]? = some v → ∃ c,
         BodyContinues (oracleReductionProgram A Prepare.preparationProgram T.program nodes bound
           part) callPrice keccakF 2 [encodeValue r, encodeValue (saltInput G salt)] v c ∧
@@ -236,7 +241,8 @@ theorem finish_records {T : TreeExtractor} (A : MachineProgram)
   have hprep := Prepare.preparedWith_keccakF σ r o hs hc hp hl
   obtain ⟨vT, hvT, hdT⟩ := Option.bind_eq_some_iff.mp hext
   obtain ⟨cT, hrT, hcT⟩ := runsBody_of_outputWithinBudget hvT
-  have hdT' : decodeValue (α := List TreeNode) vT = some distinct := hdT
+  have hdT' : decodeValue (α := List TreeNode × List Bytes) vT =
+      some (distinct, treeProofInputs σ distinct) := hdT
   have hin : MachineValue.shift t (treeExtractorInput σ nodes (preparedOutput σ o)) =
       treeExtractorInput σ nodes (preparedOutput σ o) := by
     rw [treeExtractorInput, shift_constructor]
@@ -250,7 +256,8 @@ theorem finish_records {T : TreeExtractor} (A : MachineProgram)
     writer_runs (oracle_holdsWriter A E T.program nodes bound part) ho hdT'
   rw [Nat.zero_add] at hrW
   obtain ⟨cC, hrC, hcC⟩ := checker_runs (oracle_holdsChecker A E T.program nodes bound part) rw'
-    (treeRecords o distinct) hdW bound hw
+    (treeRecords σ o distinct) hdW bound hw
+  have hplen := length_treeProofInputs_le σ distinct
   have hcW' : cW ≤ writerBudget nodes := by
     unfold writerBudget
     nlinarith

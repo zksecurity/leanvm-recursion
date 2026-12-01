@@ -48,15 +48,19 @@ public section
 @[expose] def nodeExtractorIdx : ℕ := decodeAtIdx + 1
 
 /-- **The entry**: the input's seed, number of nodes and prepared output; the setup on the
-prepared output; the decoding at the root statement's digest of the root; then the walk from the
-decoded root with the decoding's closure over the seed, the key's state and the index. -/
+prepared output; the decoding at the root statement's digest of the root; the walk from the decoded
+root with the decoding's closure over the seed, the key's state and the index; then the pair of the
+extracted tree and its opening inputs. -/
 @[expose] def entryBody : Term :=
   .case (.position 0) [
     .letIn (.call setupOfC.costIdx [.position 2])
       (.case (.position 0) [
-        .call walkFromC.costIdx [.closure decodeIdx [.position 7, .position 3, .position 4],
-          .call decodeAtIdx [.position 7, .position 5, .position 4, .position 0, .position 2],
-          .position 8, .position 0, .position 1, .position 2]])]
+        .letIn
+          (.call walkFromC.costIdx [.closure decodeIdx [.position 7, .position 3, .position 4],
+            .call decodeAtIdx [.position 7, .position 5, .position 4, .position 0, .position 2],
+            .position 8, .position 0, .position 1, .position 2])
+          (.constructor 0 [.position 0,
+            .call treeProofInputsFromC.costIdx [.position 4, .position 0]])])]
 
 /-- **A node's decoding**, over the seed, the key's state and the index, on a statement, a node
 count and a proof: the decoding at `kAt` at the digest under the seed of the statement with the

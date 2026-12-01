@@ -9,6 +9,7 @@ module
 
 public import Recursion.NodeExtractor.Replay
 public import Recursion.NodeExtractor.WhirCongr
+public import Recursion.NodeExtractor.ProofIndexCost
 public import Recursion.ErasureCost.BackwardEq
 import all Recursion.ErasureCost.BackwardEq
 public import RecursionStatement.Salted.TreeProgram
@@ -264,20 +265,21 @@ theorem runWithTables_layoutLite (prog : LeanIsaProgram) (input : PublicInput) (
       candidateExecutionIn (powIndex layout.logMemory) (powIndex prog.logSize) prog input layout q := by
   rw [runWithTables_runnerTables, candidateRunner_eq, candidateExecutionFast_eq]
 
-/-- **A node's extraction, as data**: under the seed's answers through the index `idx`, the replay
-at the statement digest `d`; the backward pass from its roots through the index; the candidate
-execution of the first level's lanes at the layout, run on the runner's tables, if it holds the
-seed in memory words `2` and `3`. -/
+/-- **A node's extraction, as data**: under the seed's answers through the index `idx` merged with
+the proof's opening-input index, the replay at the statement digest `d`; the backward pass from its
+roots through the merged indices; the candidate execution of the first level's lanes at the layout,
+run on the runner's tables, if it holds the seed in memory words `2` and `3`. -/
 def nodeExtractD (prog : LeanIsaProgram) (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits)
     (π : Proof) : Option (Execution prog) :=
-  match replayS (indexAnswers prog (Salted.keyedAnswers prog seed) (preimageIn idx))
-      (bytecodeWords prog) seed d π with
+  let idx₂ := proofIndex (ErasureTree.keyState seed) π
+  match replayS (indexAnswers prog (Salted.keyedAnswers prog seed)
+      (preimageInTwo idx idx₂)) (bytecodeWords prog) seed d π with
   | none => none
   | some r =>
     match r.levels.head? with
     | none => none
     | some level₀ =>
-      match ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels r.out.folds
+      match backwardTopTwo r.layout.stackLog idx idx₂ r.roots r.levels r.out.folds
           r.out.residual with
       | none => none
       | some LA =>
@@ -286,23 +288,30 @@ def nodeExtractD (prog : LeanIsaProgram) (seed d : Digest) (idx : SortedMap (Lis
           (stackOfArrays r.layout.stackLog (r.layout.stackLog - level₀.fold) LA)).filter
           (SecondDigest.holdsSecondDigest (PublicInput.ofDigest seed))
 
-/-- **A node's extraction is the data function**: at an index that answers as the list's index at
-the Merkle lengths, `nodeExtractionAt` is `nodeExtractD`. -/
+/-- **A node's extraction is the data function**: at an index that holds the exact hits of the list
+`L` under the seed's answers at the Merkle lengths, `nodeExtractionAt` is `nodeExtractD`. -/
 theorem nodeExtractionAt_eq (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes)
     (idx : SortedMap (List UInt64 × ℕ) Hits)
-    (hidx : ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
-      preimageIn idx d len = listIndex (Salted.keyedAnswers G.program seed) L d len)
+    (hidx : ∀ (d : Digest) (len : ℕ), (len = 64 ∨ len = 384 ∨ len = 512) →
+      idx.getD (d.toList, len) .none =
+        hitsOf (answerPairs (Salted.keyedAnswers G.program seed) L) (d.toList, len))
     (π : Proof) :
     Salted.nodeExtractionAt G seed d L π = nodeExtractD G.program seed d idx π := by
   have hiv : Salted.keyedAnswers G.program seed (ivInput G.program) = some seed := by
     simp [Salted.keyedAnswers]
+  set idx₂ := proofIndex (ErasureTree.keyState seed) π
+  have hpre : ∀ d' len, (len = 64 ∨ len = 384 ∨ len = 512) →
+      listIndex (Salted.keyedAnswers G.program seed) (L ++ Salted.proofInputs seed π) d' len =
+        preimageInTwo idx idx₂ d' len :=
+    fun d' len h ↦ (preimageInTwo_eq G.program seed L idx hidx π d' len h).symm
   unfold Salted.nodeExtractionAt
   dsimp only
-  rw [extractE_index G.program seed d _ hiv (pre' := preimageIn idx)
-    (fun d len h ↦ (hidx d len h).symm), extractE_node G.program seed d _ hiv (preimageIn idx) π]
+  rw [extractE_index G.program seed d _ hiv hpre,
+    extractE_node G.program seed d _ hiv (preimageInTwo idx idx₂) π]
   unfold nodeExtractD
-  rcases e : replayS (indexAnswers G.program (Salted.keyedAnswers G.program seed) (preimageIn idx))
-      (bytecodeWords G.program) seed d π with _ | r
+  dsimp only
+  rcases e : replayS (indexAnswers G.program (Salted.keyedAnswers G.program seed)
+      (preimageInTwo idx idx₂)) (bytecodeWords G.program) seed d π with _ | r
   · rfl
   simp only [Option.bind_some]
   obtain ⟨hs, -, -⟩ := replayS_facts _ _ _ _ _ e
@@ -311,20 +320,20 @@ theorem nodeExtractionAt_eq (G : Salted.SaltedGuest) (seed d : Digest) (L : List
   rcases hl : r.levels.head? with _ | level₀
   · rfl
   simp only [Option.bind_eq_bind, Option.bind_some]
-  have hrel := backwardTop_relIdx r.layout.stackLog (by omega) idx r.roots r.levels r.out.folds
-    r.out.residual
+  have hrel := backwardTopTwo_relIdx r.layout.stackLog (by omega) idx idx₂ r.roots
+    r.levels r.out.folds r.out.residual
   have hf : (r.levels.headD ⟨0, 0, 0⟩).fold = level₀.fold := by
     rcases hr : r.levels with _ | ⟨l, rest⟩
     · rw [hr] at hl; simp at hl
     · rw [hr] at hl; simp only [List.head?_cons, Option.some.injEq] at hl; subst hl; rfl
   rw [hf] at hrel
   rcases hb : backward r.layout.stackLog (r.roots.map fun x ↦
-      (x.2.1, x.2.2, markedWord (preimageIn idx) x.1 x.2.1 x.2.2)) 0 0 r.levels r.out.folds
-      r.out.residual with _ | g
+      (x.2.1, x.2.2, markedWord (preimageInTwo idx idx₂) x.1 x.2.1 x.2.2)) 0 0
+      r.levels r.out.folds r.out.residual with _ | g
   · rw [hb] at hrel
     rw [hrel.1.1 rfl, hb]
     rfl
-  · rcases hbt : ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels r.out.folds
+  · rcases hbt : backwardTopTwo r.layout.stackLog idx idx₂ r.roots r.levels r.out.folds
         r.out.residual with _ | LA
     · rw [hb, hbt] at hrel
       exact absurd (hrel.1.2 rfl) (by simp)

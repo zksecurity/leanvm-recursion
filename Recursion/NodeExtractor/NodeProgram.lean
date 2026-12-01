@@ -116,10 +116,13 @@ theorem nodeBudget_mono (prog : LeanIsaProgram) {D D' size size' : ℕ} (hD : D 
   have hl := lookupPrice_mono hD (indexLimbs_mono hD)
   unfold nodeBudget nodePrice replayPrice nodeHashPrice
   have hw := whirPrice_mono' (n := 200)
-    (Hc := 4 * keccakBlockBudget + lookupPrice D (Salted.indexLimbs D) + 20000 + 10)
-    (Hc' := 4 * keccakBlockBudget + lookupPrice D' (Salted.indexLimbs D') + 20000 + 10)
+    (Hc := 4 * keccakBlockBudget + lookupPrice D (Salted.indexLimbs D) + lookupTwoExtra + 20000 +
+      10)
+    (Hc' := 4 * keccakBlockBudget + lookupPrice D' (Salted.indexLimbs D') + lookupTwoExtra + 20000 +
+      10)
     (by omega) hs
-  have h2 := Nat.mul_le_mul_right (2 ^ 29) (Nat.mul_le_mul_left 2 hl)
+  have h2 := Nat.mul_le_mul_right (2 ^ 29)
+    (Nat.mul_le_mul_left 2 (Nat.add_le_add_right hl lookupTwoExtra))
   omega
 
 
@@ -194,11 +197,12 @@ theorem nodeProgram_output (G : Salted.SaltedGuest) (seed d : Digest) (L : List 
   change machineCost (nodeProgramOf G.program) nodeExtractNC.costIdx _ + 13 ≤ _
   unfold nodeBudget
   have hm : nodePrice (bytecodeWords G.program).length D (Salted.indexLimbs D) G.program.logSize
-      (proofLimbs π) ≤ nodePrice (bytecodeWords G.program).length D (Salted.indexLimbs D)
+      (openingLimbSum π) ≤ nodePrice (bytecodeWords G.program).length D (Salted.indexLimbs D)
         G.program.logSize (encodeValue π).size := by
+    have ho := openingLimbSum_le_size π
     unfold nodePrice replayPrice
     have := whirPrice_mono' (n := 200) (Hc := nodeHashPrice D (Salted.indexLimbs D) + 10)
-      le_rfl (proofLimbs_le_size π)
+      le_rfl ho
     omega
   omega
 

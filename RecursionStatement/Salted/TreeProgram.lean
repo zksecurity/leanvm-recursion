@@ -74,23 +74,26 @@ variable (G : SaltedGuest)
 
 /-- **A node's extraction under `seed` at the statement digest `d`**: the erasure-decoding
 extractor of the verifier with a second public digest at the public input `(d, seed)`, on the
-answers under `seed`, the index of the list `L` under them and Keccak-f[1600]'s answers. At a
-statement's digest under `seed` it is the node's execution (`nodeExecutionAt`). -/
+answers under `seed`, the index of the list extended with the proof's opening inputs under them and
+Keccak-f[1600]'s answers. At a statement's digest under `seed` it is the node's execution
+(`nodeExecutionAt`). -/
 def nodeExtractionAt (seed d : Digest) (L : List Bytes) (π : Proof) : Option (Execution G.program) :=
   let answers := keyedAnswers G.program seed
+  let list := L ++ proofInputs seed π
   extractE (SecondDigest.seededSecondDigest G.program
-      ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) answers (listIndex answers L)
+      ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) answers (listIndex answers list)
     keccakPermAnswers π
 
 /-- **An index of the list `L` under the answers `H`** of at most `2^D − 2` entries: a sorted map of
-one level, keyed by a digest's four words and a length below `2^64`, that answers as the list's
-index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384`
-or `512`. -/
+one level, keyed by a digest's four words and a length below `2^64`, whose hits agree with the
+list's answered pairs at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes
+and a leaf's `384` or `512`. -/
 def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
     (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
   idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧
     (∀ l ∈ idx.levels, ∀ e ∈ l.entries, e.1.1.length = 4 ∧ e.1.2 < 2 ^ 64) ∧
-    ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) → preimageIn idx d len = listIndex H L d len
+    ∀ (d : Digest) (len : ℕ), (len = 64 ∨ len = 384 ∨ len = 512) →
+      idx.getD (d.toList, len) .none = hitsOf (answerPairs H L) (d.toList, len)
 
 /-- **The node extractor's input**: the seed, the statement digest, the index and the proof. -/
 def nodeExtractorInput (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits) (π : Proof) :
@@ -211,11 +214,13 @@ def childDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
 
 /-- **The salted tree extractor's budget** for a walk of at most `nodes` nodes, on an output of size
 `size`: the index of the listed pairs once; the walk: the root's decoding, for each of at most
-`nodes − 1` other nodes entered its decoding, a step for each node entered; and `140` for the entry,
-the setup's and the walk's own steps. -/
+`nodes − 1` other nodes entered its decoding, a step for each node entered; the opening inputs of
+the at most `nodes` nodes (`proofInputsNodePrice` per node and `20` per unit of size for the root's
+shape check); and `200` for the entry, the setup's and the walk's own steps. -/
 def saltedTreeBudget (X : NodeExtractor) (B C nodes size : ℕ) : ℕ :=
   listIndexPrice size (indexLevels size) + rootDecodingPrice X B size +
-    childDecodingPrice G X B C size * (nodes - 1) + walkStepPrice nodes * nodes + 140
+    childDecodingPrice G X B C size * (nodes - 1) + walkStepPrice nodes * nodes +
+    proofInputsNodePrice * nodes + 20 * size + 200
 
 end
 end Recursion.Salted

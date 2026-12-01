@@ -43,6 +43,11 @@ def listIndexPrice (S D : ℕ) : ℕ := S * (210 * D + 11858) / 128 + 60
 counts, and their visits, each a test of the nodes left, of at most the limbs of `N`. -/
 def walkStepPrice (N : ℕ) : ℕ := 2000 + 400 * LeanVM.Cost.limbCount N
 
+/-- **The opening inputs of a node**, for a proof whose openings have the accepted shape: at most
+`8` phases of `256` openings, each a leaf of at most `64` words and a path of at most `32`
+siblings, hashed from the key's state (`36` blocks of `keccakBlockBudget` per opening). -/
+def proofInputsNodePrice : ℕ := 2 ^ 36
+
 end
 
 end Recursion.ErasureCost

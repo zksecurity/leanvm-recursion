@@ -195,11 +195,12 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     output.toTreeOutput).take proofs
   have hext := hT (seedOfSalt G.program salt) proofs res output.toTreeOutput ho
   have hlen : distinct.length ≤ proofs := List.length_take_le _ _
-  have hwd : (treeRecords output.toTreeOutput distinct).weight ≤ recordsBound proofs size := by
+  have hwd : (treeRecords (seedOfSalt G.program salt) output.toTreeOutput distinct).weight ≤
+      recordsBound proofs size := by
     have := treeRecords_weight_le G hG salt ho proofs proofs
     unfold recordsBound
     nlinarith
-  set records := treeRecords output.toTreeOutput distinct
+  set records := treeRecords (seedOfSalt G.program salt) output.toTreeOutput distinct
   have hx : MachineValue.shift (oracleAdversaryIndex Prepare.preparationProgram
       (aggregationTree G).program) (encodeValue (salt, seedUnder G keccakF salt)) =
         encodeValue (salt, seedUnder G keccakF salt) :=

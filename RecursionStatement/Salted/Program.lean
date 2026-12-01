@@ -29,12 +29,13 @@ not such a length: it counts a tag or an index as one, whatever its value.
 in calls, in closures and in the closures of its literals. Placed at the indices `k` to
 `k + |P| - 1` of a larger program, it runs as `P` does, its closures' indices raised by `k`.
 
-**The records writer** (`recordsWriter`) is a program of six functions. Function `0` takes a tree
-output's encoding and a tree's encoding and returns the encoding of the tree's records
-(`treeRecords`, `RecursionStatement/Salted/Statement.lean`); functions `1` to `4` walk the tree's
-list of nodes, one for each part of the records, and function `5` adds a node's collision records to
-a list. It reads fields and builds constructors around them, so each node costs it a number of
-steps that does not depend on the node's size.
+**The records writer** (`recordsWriter`) is a program of seven functions. Function `0` takes a tree
+output's encoding and the encoding of a pair of a tree and its nodes' opening hash inputs, and
+returns the encoding of the tree's records (`treeRecords`,
+`RecursionStatement/Salted/Statement.lean`); functions `1` to `4` walk the tree's list of nodes,
+one for each part of the records, function `5` adds a node's collision records to a list, and
+function `6` prepends the opening hash inputs to the output's list. It reads fields and builds
+constructors around them, so each node and opening input costs it a constant number of steps.
 
 **The records' weight** (`Records.weight`) bounds the evaluations of Keccak-f[1600] that checking
 the records takes, besides those of the seed and of the IV input: a weight for each listed input,
@@ -106,18 +107,19 @@ abbrev nilTerm : Term := .constructor 0 []
 abbrev consTerm (head tail : Term) : Term := .constructor 1 [head, tail]
 
 /-- **The writer's entry** (function `0`), on a tree output's encoding (position `0`: its
-statement, node count, proof, list and DA root) and a tree's encoding (position `1`): the records'
-constructor, its collision records the listed inputs, the derived DA claim of the DA root, if any,
-and the nodes' collision records (function `1`); its proof records the list and the nodes'
-statements, node counts and proofs (function `2`); its batching records (function `3`); its matrix
-records (function `4`). -/
+statement, node count, proof, list and DA root) and the encoding of a pair of a tree and its nodes'
+opening hash inputs (position `1`): prepends the opening inputs to the list (function `6`), then
+builds the records' constructor with the extended list in its collision and proof records, the
+derived DA claim of the DA root, if any, and the walks over the tree (functions `1` to `4`). -/
 def writerEntry : Term :=
-  let list := Term.field 3 (.position 0)
-  let collisions := consTerm (.constructor 0 [list])
-    (.case (.field 4 (.position 0))
-      [.call 1 [.position 1], consTerm (.constructor 3 [.position 0]) (.call 1 [.position 2])])
-  .constructor 0 [collisions, .constructor 0 [list, .call 2 [.position 1]],
-    .call 3 [.position 1], .call 4 [.position 1]]
+  .letIn (.call 6 [.field 1 (.position 1), .field 3 (.position 0)])
+    (.letIn (.field 0 (.position 2))
+      (let collisions := consTerm (.constructor 0 [.position 1])
+        (.case (.field 4 (.position 2))
+          [.call 1 [.position 0],
+           consTerm (.constructor 3 [.position 0]) (.call 1 [.position 1])])
+      .constructor 0 [collisions, .constructor 0 [.position 1, .call 2 [.position 0]],
+        .call 3 [.position 0], .call 4 [.position 0]]))
 
 /-- **The collision records of the nodes** (function `1`): on the list of nodes, the records of the
 first node (function `5`) before those of the rest. -/
@@ -161,14 +163,21 @@ def writerNodeCollisions : Term :=
         (.case (.field 3 (.field 3 (.position 0))) [.position 2,
           consTerm (.constructor 2 [.field 0 (.position 0)]) (.position 3)])])
 
-/-- **The records writer**: its six functions. -/
+/-- **List append** (function `6`, on two lists): prepends the first list before the second. -/
+def writerAppend : Term :=
+  .case (.position 0) [.position 1,
+    consTerm (.position 0) (.call 6 [.position 1, .position 3])]
+
+/-- **The records writer**: its seven functions. -/
 def recordsWriter : MachineProgram :=
   #[writerEntry, writerCollisions, writerProofs, writerBatchings, writerMatrices,
-    writerNodeCollisions]
+    writerNodeCollisions, writerAppend]
 
-/-- **The writer's budget** for a list of at most `nodes` nodes: `64` steps a node in each of its
-walks, and `64` for its entry. -/
-def writerBudget (nodes : ℕ) : ℕ := 64 * 5 * (nodes + 1) + 64
+/-- **The writer's budget** for a list of at most `nodes` nodes and at most `67584` opening inputs
+per node: `64` steps a node in each of its walks, `16` per opening input prepended, and `128` for
+its entry. -/
+def writerBudget (nodes : ℕ) : ℕ :=
+  64 * 5 * (nodes + 1) + 16 * (67584 * nodes + 1) + 128
 
 /-! ## The records' weight -/
 

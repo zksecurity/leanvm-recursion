@@ -38,28 +38,31 @@ variable (P : MachineProgram)
 
 /-! ## The answers -/
 
-/-- **The answers' price** on an input of at most `512` bytes, through an index of at most `2^D` entries. -/
-def nodeHashPrice (D W : ℕ) : ℕ := 4 * keccakBlockBudget + lookupPrice D W + 20000
+/-- **The answers' price** on an input of at most `512` bytes, through an index of at most `2^D`
+entries merged with the per-proof index. -/
+def nodeHashPrice (D W : ℕ) : ℕ :=
+  4 * keccakBlockBudget + lookupPrice D W + lookupTwoExtra + 20000
 
-theorem nodeHashC_cost (hP : Includes P nodeHashC.costDeps) (iv : Bytes) (seed : Digest)
+theorem nodeHashTwoC_cost (hP : Includes P nodeHashTwoC.costDeps) (iv : Bytes) (seed : Digest)
     (st : KeccakState) (idx : SortedMap (List UInt64 × ℕ) Hits)
     (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hidx : OneLevel D idx)
-    (x : Bytes) (hx : x.length ≤ 512) :
-    machineCost P nodeHashC.costIdx [encodeValue iv, encodeValue seed, encodeValue st,
-      encodeValue idx, encodeValue x] ≤ nodeHashPrice D W := by
-  rw [nodeHashC.costEq P hP]
+    (π : Proof) (x : Bytes) (hx : x.length ≤ 512) :
+    machineCost P nodeHashTwoC.costIdx [encodeValue iv, encodeValue seed, encodeValue st,
+      encodeValue idx, encodeValue (proofIndex st π), encodeValue x] + 10 ≤
+      nodeHashPrice D W := by
+  rw [nodeHashTwoC.costEq P hP]
   have c0 := bytesBeq_cost_left P (by includes) x iv
   unfold nodeHashPrice
   split
   · omega
   have c1 := length_cost P (by includes) x (by omega)
   have c2 := keyedDigestC_cost P (by includes) st x
-  have c3 := preimageInC_cost P (by includes) idx D W hW hidx (keyedDigest st x) x.length
+  have c3 := preimageInTwoC_cost P (by includes) idx D W hW hidx st π (keyedDigest st x) x.length
     (by omega)
   have c4 : x.length / 136 + 1 ≤ 4 := by omega
   have c5 : (x.length / 136 + 1) * keccakBlockBudget ≤ 4 * keccakBlockBudget :=
     Nat.mul_le_mul_right _ c4
-  generalize preimageIn idx (keyedDigest st x) x.length = o
+  generalize preimageInTwo idx (proofIndex st π) (keyedDigest st x) x.length = o
   cases o with
   | none => dsimp only; omega
   | some y =>
@@ -241,20 +244,25 @@ theorem extractedRunPrice_mono {κ κ' ℓ : ℕ} (h : κ ≤ κ') :
     Nat.mul_le_mul_right _ (by omega)
   omega
 
-/-- **A node's extraction**: the key's state, the bytecode's words (a program of `2^ℓ`
-instructions), the replay at the bytecode's `BL` words with the answers through an index of `D`
-levels and leaf indices of `L` limbs, the backward pass, the stack, the second digest's test, the
-runner's tables and the run of the extracted execution, of at most `2^30` steps. -/
+/-- **A node's extraction**: the key's state, the per-proof opening index, the bytecode's words (a
+program of `2^ℓ` instructions), the replay at the bytecode's `BL` words with the answers through an
+index of `D` levels merged with the per-proof index and leaf indices of total `L` limbs, the
+backward pass, the stack, the second digest's test, the runner's tables and the run of the
+extracted execution, of at most `2^30` steps. -/
 def nodePrice (BL D W ℓ L : ℕ) : ℕ :=
-  2 * keccakBlockBudget + bytecodeWordsPrice ℓ + replayPrice BL (nodeHashPrice D W + 10) L +
-    (2 * lookupPrice D W * 2 ^ 29 + 2 ^ 49) + (50 * 2 ^ 30 + 30) + 5000 + runnerTablesPrice 30 ℓ +
-    extractedRunPrice 30 ℓ + 10000
+  2 * keccakBlockBudget + (2 ^ 36 + L) + bytecodeWordsPrice ℓ +
+    replayPrice BL (nodeHashPrice D W + 10) L +
+    (2 * (lookupPrice D W + lookupTwoExtra) * 2 ^ 29 + 2 ^ 49) + (50 * 2 ^ 30 + 30) + 5000 +
+    runnerTablesPrice 30 ℓ + extractedRunPrice 30 ℓ + 10000
+
+theorem includes_proofIndexC (hP : Includes P nodeExtractNC.costDeps) :
+    Includes P proofIndexC.costDeps := by includes
 
 theorem includes_replaySC (hP : Includes P nodeExtractNC.costDeps) :
     Includes P replaySC.costDeps := by includes
 
-theorem includes_backwardTopC (hP : Includes P nodeExtractNC.costDeps) :
-    Includes P backwardTopC.costDeps := by includes
+theorem includes_backwardTopTwoC (hP : Includes P nodeExtractNC.costDeps) :
+    Includes P backwardTopTwoC.costDeps := by includes
 
 theorem includes_runWithTablesC (hP : Includes P nodeExtractNC.costDeps) :
     Includes P runWithTablesC.costDeps := by includes
@@ -268,13 +276,38 @@ theorem includes_stackOfArraysC (hP : Includes P nodeExtractNC.costDeps) :
 theorem includes_holdsOfStackC (hP : Includes P nodeExtractNC.costDeps) :
     Includes P holdsOfStackC.costDeps := by includes
 
+theorem le_sum_of_mem_nat {l : List ℕ} {x : ℕ} (hx : x ∈ l) : x ≤ l.sum := by
+  induction l with
+  | nil => simp at hx
+  | cons a l ih =>
+    simp only [List.sum_cons]
+    rcases List.mem_cons.1 hx with rfl | hx
+    · omega
+    · have := ih hx; omega
+
+theorem proofLimbs_le_openingLimbSum (π : Proof) : proofLimbs π ≤ openingLimbSum π := by
+  unfold proofLimbs openingLimbSum
+  have hfold : ∀ (l : List ℕ) (B : ℕ), (∀ x ∈ l, x ≤ B) → l.foldr max 0 ≤ B := by
+    intro l B h
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      simp only [List.foldr_cons]
+      exact max_le (h a (by simp)) (ih fun x hx ↦ h x (by simp [hx]))
+  refine hfold _ _ fun x hx ↦ ?_
+  simp only [List.mem_flatMap, List.mem_map] at hx
+  obtain ⟨ph, hph, o, ho, rfl⟩ := hx
+  exact (le_sum_of_mem_nat (List.mem_map_of_mem ho)).trans
+    (le_sum_of_mem_nat (List.mem_map_of_mem (f := fun ph : List Opening ↦
+      (ph.map fun o ↦ limbCount o.leafIndex).sum) hph))
+
 theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     (prog : LeanIsaProgram) (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits)
     (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (hidx : OneLevel D idx) (π : Proof) :
     machineCost P nodeExtractNC.costIdx [encodeValue iv, encodeValue prog, encodeValue seed,
       encodeValue d, encodeValue idx, encodeValue π] ≤
-      nodePrice (bytecodeWords prog).length D W prog.logSize (proofLimbs π) := by
+      nodePrice (bytecodeWords prog).length D W prog.logSize (openingLimbSum π) := by
   rw [nodeExtractNC.costEq P hP]
   have hlen : (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by
     simp [bytecodeWords, List.length_flatMap]
@@ -285,27 +318,38 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     rw [hlen]
     have : 2 ^ prog.logSize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hls
     omega
+  set st := keyState seed
+  set idx₂ := proofIndex st π
   have hH : ∀ x, RunsApp P (.closure nodeExtractNC.lam0.costIdx [encodeValue iv, encodeValue seed,
-      encodeValue idx, encodeValue (keyState seed)]) [encodeValue x]
-      (encodeValue (nodeHash iv seed (keyState seed) idx x)) :=
-    fun x ↦ RunsApp.of_spec (nodeExtractNC.lam0.costSpec P (by includes) _ _ _ _ x)
+      encodeValue idx, encodeValue idx₂, encodeValue st]) [encodeValue x]
+      (encodeValue (nodeHashTwo iv seed st idx idx₂ x)) :=
+    fun x ↦ RunsApp.of_spec (nodeExtractNC.lam0.costSpec P (by includes) _ _ _ _ _ x)
   have hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P (.closure nodeExtractNC.lam0.costIdx
-      [encodeValue iv, encodeValue seed, encodeValue idx,
-        encodeValue (keyState seed)]) [encodeValue x] ≤ nodeHashPrice D W + 10 := by
+      [encodeValue iv, encodeValue seed, encodeValue idx, encodeValue idx₂, encodeValue st])
+      [encodeValue x] ≤ nodeHashPrice D W + 10 := by
     intro x hx
     rw [appCost_fn]
     simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
     rw [nodeExtractNC.lam0.costEq P (by includes)]
-    have := nodeHashC_cost P (by includes) iv seed (keyState seed) idx D W hW hidx x hx
+    have hnh : machineCost P nodeHashTwoC.costIdx [encodeValue iv, encodeValue seed, encodeValue st,
+        encodeValue idx, encodeValue idx₂, encodeValue x] + 10 ≤ nodeHashPrice D W :=
+      nodeHashTwoC_cost P (by includes) iv seed st idx D W hW hidx π x hx
     omega
   have c0 := keyStateC_cost P (by includes) seed
+  have cpi := proofIndexC_cost P (includes_proofIndexC P hP) st π
   have c1 := bytecodeWordsC_cost P (by includes) prog
-  have c2 := replaySC_cost P (includes_replaySC P hP) (nodeHash iv seed (keyState seed) idx)
+  have c2 := replaySC_cost P (includes_replaySC P hP) (nodeHashTwo iv seed st idx idx₂)
     (.closure nodeExtractNC.lam0.costIdx [encodeValue iv, encodeValue seed,
-      encodeValue idx, encodeValue (keyState seed)]) hH (nodeHashPrice D W + 10)
+      encodeValue idx, encodeValue idx₂, encodeValue st]) hH (nodeHashPrice D W + 10)
     hHc (bytecodeWords prog) (BL := (bytecodeWords prog).length) le_rfl hBL seed d π
+  have c2m : replayPrice (bytecodeWords prog).length (nodeHashPrice D W + 10) (proofLimbs π) ≤
+      replayPrice (bytecodeWords prog).length (nodeHashPrice D W + 10) (openingLimbSum π) := by
+    have := proofLimbs_le_openingLimbSum π
+    unfold replayPrice whirPrice levelsPrice levelMidPrice levelFinPrice midStepPrice finStepPrice
+      queryPrice openPhasePrice openOnePrice
+    gcongr
   unfold nodePrice
-  generalize he : replayS (nodeHash iv seed (keyState seed) idx)
+  generalize he : replayS (nodeHashTwo iv seed st idx idx₂)
     (bytecodeWords prog) seed d π = o at c2 ⊢
   rcases o with _ | r
   · simp only; omega
@@ -329,13 +373,20 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   rcases lh with _ | level₀
   · simp only; omega
   simp only
-  have c3 := backwardTopC_cost' P (includes_backwardTopC P hP) r.layout.stackLog (by omega) idx
-    D W hW hidx r.roots (fun x hx ↦ ⟨hh x hx, by rcases hw x hx with h | h <;> omega⟩) r.levels
-    (by omega) r.out.folds hF r.out.residual
+  have c3 : machineCost P backwardTopTwoC.costIdx
+      [encodeValue r.layout.stackLog, encodeValue idx, encodeValue idx₂, encodeValue r.roots,
+        encodeValue r.levels, encodeValue r.out.folds, encodeValue r.out.residual] ≤
+      backwardTopPrice r.layout.stackLog (lookupPrice D W + lookupTwoExtra)
+        (r.levels.map fun l ↦ (l.fold, l.logInvRate)) (r.roots.map fun x ↦ (x.2.1, x.2.2))
+        r.out.residual.length + 4 :=
+    backwardTopTwoC_cost P (includes_backwardTopTwoC P hP) r.layout.stackLog (by omega) idx
+      D W hW hidx st π r.roots (fun x hx ↦ ⟨hh x hx, by rcases hw x hx with h | h <;> omega⟩)
+      r.levels (by omega) r.out.folds hF r.out.residual
   rw [backwardTopPrice_eq, hhw', hres] at c3
-  have c3' : 2 * lookupPrice D W * ((replayHW r.layout.stackLog r.levels).map fun x ↦ 2 ^ x.1).sum ≤
-      2 * lookupPrice D W * 2 ^ 29 := Nat.mul_le_mul_left _ hsum
-  generalize ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels
+  have c3' : 2 * (lookupPrice D W + lookupTwoExtra) *
+      ((replayHW r.layout.stackLog r.levels).map fun x ↦ 2 ^ x.1).sum ≤
+      2 * (lookupPrice D W + lookupTwoExtra) * 2 ^ 29 := Nat.mul_le_mul_left _ hsum
+  generalize backwardTopTwo r.layout.stackLog idx idx₂ r.roots r.levels
     r.out.folds r.out.residual = ob at c3 ⊢
   rcases ob with _ | LA
   · simp only; omega
@@ -360,7 +411,7 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   have c7e : extractedRunPrice (layoutLite r.layout).logMemory prog.logSize =
       (runnerStepPrice (layoutLite r.layout).logMemory prog.logSize + 41) * 2 ^ 30 +
         45 * 2 ^ (layoutLite r.layout).logMemory + 1738 := rfl
-  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1477.costEq P (by includes) d
+  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1494.costEq P (by includes) d
   have c9 : max (limbCount r.layout.stackLog) (limbCount level₀.fold) ≤ 1 := by
     have hf6 : level₀.fold < 2 ^ 64 := by
       obtain ⟨-, hlv, -⟩ := ladderOk_of_ladder hlad
@@ -372,16 +423,18 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     rw [limbCount_one (by omega : r.layout.stackLog < 2 ^ 64), limbCount_one hf6]
     simp
   have c8a := ofFnFrom_cost P (by includes) (n := 4) (by norm_num) (fun i ↦ K.ofLane d[i])
-    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costIdx [encodeValue d])
+    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1494.lam0.costIdx [encodeValue d])
     (fun i ↦ RunsApp.of_spec
-      (Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costSpec P (by includes) d i)) 10
+      (Auto.Recursion.NodeExtractor.publicOfDigest.c1494.lam0.costSpec P (by includes) d i)) 10
     (fun i ↦ by
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costEq P (by includes)]
+      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1494.lam0.costEq P (by includes)]
       omega) 0 (Nat.zero_le _)
   rw [ofFnFrom_length] at c8
-  have c3'' := c3.trans (Nat.add_le_add c3' hb0)
+  have c3'' : machineCost P backwardTopTwoC.costIdx _ ≤
+      2 * (lookupPrice D W + lookupTwoExtra) * 2 ^ 29 + 2 ^ 49 + 4 :=
+    c3.trans (Nat.add_le_add_right (Nat.add_le_add c3' hb0) 4)
   have hx : 2 ^ r.layout.stackLog ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hs
   split_ifs <;> omega
 

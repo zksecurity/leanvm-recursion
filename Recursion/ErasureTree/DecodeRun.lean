@@ -65,8 +65,9 @@ theorem isListIndex_keyedIndexOf (prog : LeanIsaProgram) (seed : Digest) (L : Li
     {D : ℕ} (hD : L.length + 2 ≤ 2 ^ D) :
     IsListIndex (keyedAnswers prog seed) L D (keyedIndexOf (ivInput prog) seed L) := by
   obtain ⟨h1, h2, h3⟩ := oneLevel_keyedIndexOf (ivInput prog) seed L hD
-  exact ⟨h1, h2, fun l hl e he ↦ h3 l hl e he,
-    fun d _ hlen ↦ keyedIndexOf_lookup prog seed L d ((readLength_iff _).2 hlen)⟩
+  refine ⟨h1, h2, fun l hl e he ↦ h3 l hl e he, fun d len hlen ↦ ?_⟩
+  rw [keyedIndexOf, ErasureCost.buildIndex_getD,
+    hitsOf_keyedEvaluationsOf prog seed L d ((readLength_iff len).2 hlen)]
 
 /-! ## Runs -/
 

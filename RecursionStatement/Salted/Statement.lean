@@ -106,15 +106,22 @@ def nodeMatrices (n : TreeNode) : List MatrixRecord :=
     | none => []
     | some (claim, matrix) => [⟨claim.daRoot, matrix⟩]
 
-/-- **The records of a tree output and a list of nodes**: for the collision game the listed inputs,
-the DA root's derived claim and the nodes' collision records; the list with the nodes' statements,
-node counts and proofs; the nodes' batching records; the nodes' matrix records. -/
-def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
+/-- **The opening hash inputs of a list of nodes** under `seed`: the inputs evaluated by the
+openings of each node's proof (`proofInputs`), concatenated. -/
+def treeProofInputs (seed : Digest) (tree : List TreeNode) : List Bytes :=
+  tree.flatMap fun n ↦ proofInputs seed n.proof
+
+/-- **The records of a tree output and a list of nodes** under `seed`: the extended list (the
+nodes' opening inputs before the output's list), the DA root's derived claim and the nodes'
+collision records; the extended list with the nodes' statements, node counts and proofs; the nodes'
+batching records; the nodes' matrix records. -/
+def treeRecords (seed : Digest) (o : TreeOutput) (tree : List TreeNode) : Records :=
+  let allList := treeProofInputs seed tree ++ o.list
   let derived : List CollisionRecord := match o.daRoot with
     | none => []
     | some root => [.derivedDaClaim root]
-  { collisions := .payloads o.list :: derived ++ tree.flatMap nodeCollisionRecords
-    proofs := ⟨o.list, tree.map fun n ↦ (n.statement, n.nodeCount, n.proof)⟩
+  { collisions := .payloads allList :: derived ++ tree.flatMap nodeCollisionRecords
+    proofs := ⟨allList, tree.map fun n ↦ (n.statement, n.nodeCount, n.proof)⟩
     batchings := tree.flatMap nodeBatchings
     matrices := tree.flatMap nodeMatrices }
 
@@ -161,17 +168,20 @@ def preparedOutput (seed : Digest) (o : TreeOutput) : PreparedOutput :=
 def treeExtractorInput (seed : Digest) (nodes : ℕ) (prepared : PreparedOutput) : MachineValue :=
   .constructor 0 [encodeValue seed, encodeValue nodes, encodeValue prepared]
 
-/-- **The tree extractor extracts the salted tree's first nodes**: for every seed, number of nodes
-`nodes` and output that parses as a tree output `o`, the program run on the seed, `nodes` and the
-prepared output of `o`, within its budget at `nodes` and the output's size, outputs the first
-`nodes` nodes of the tree under the seed to depth `nodes` (`saltedTree`, every node extracted with
-the erasure-decoding extractor `extractE`). -/
+/-- **The tree extractor extracts the salted tree's first nodes and their opening inputs**: for
+every seed, number of nodes `nodes` and output that parses as a tree output `o`, the program run on
+the seed, `nodes` and the prepared output of `o`, within its budget at `nodes` and the output's
+size, outputs the first `nodes` nodes of the tree under the seed to depth `nodes` (`saltedTree`,
+every node extracted with the erasure-decoding extractor `extractE`) paired with their opening hash
+inputs (`treeProofInputs`). -/
 def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
   ∀ (seed : Digest) (nodes : ℕ) (output : MachineValue) (o : TreeOutput),
     decodeValue output = some o →
     let run := T.program.outputWithinBudget (T.budget nodes output.size)
       (treeExtractorInput seed nodes (preparedOutput seed o))
-    run.bind decodeTree = some ((saltedTree G seed nodes o).take nodes)
+    let tree := (saltedTree G seed nodes o).take nodes
+    run.bind (decodeValue (α := List TreeNode × List Bytes)) =
+      some (tree, treeProofInputs seed tree)
 
 /-! ## The oracle reduction -/
 
@@ -315,7 +325,7 @@ def SaltedTreeRecordsWin : Prop :=
       let tree := saltedTree G seed nodes o
       SaltedRootAccepted G salt o → ¬ ClaimsHeldIn seed o tree →
       ¬ BreaksAwarenessAt G salt nodes o →
-      WinsLocalGame G salt (treeRecords o (tree.take nodes))
+      WinsLocalGame G salt (treeRecords seed o (tree.take nodes))
 
 end
 end Recursion.Salted

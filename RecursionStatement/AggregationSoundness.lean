@@ -125,9 +125,9 @@ def RootAccepted (salt : Salt) (output : AdversaryOutput) : Prop :=
   RootAcceptedFor saltedGuest salt output
 
 /-- **The adversary is aware** for a salt: at every node of the tree extracted under the salt's
-seed, the list explains every run of the verifier with a second public digest that accepts the
-node's proof, and holds completely the committed word of every level at which an unsupported member
-or residual passes its query group. It is `AwareFor` at the salted guest. -/
+seed, on the list extended with the hash inputs the node's proof's openings evaluate, that list
+holds completely the committed word of every level at which an unsupported member or residual passes
+its query group. It is `AwareFor` at the salted guest. -/
 def Aware (salt : Salt) (output : AdversaryOutput) : Prop :=
   AwareFor saltedGuest salt output
 

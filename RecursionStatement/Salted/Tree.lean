@@ -29,13 +29,13 @@ the outer verifier expects under `seed` (`saltedDaDigestOf`).
 **The tree extractor** (`saltedTree G seed depth o`) extracts every node with the erasure-decoding
 extractor of that verifier (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
 statement `s`, node count `n` and proof `π`, `extractE` on the answers `keyedAnswers G.program
-seed`, the index of the list under them (`listIndex`) and Keccak-f[1600]'s answers, for the public
-input `nodeInputAt seed s n` (`nodeExecutionAt`); the guest's decoder on the execution, within its
-size bound and budget (`nodeDecodingAt`); then the children of the decoded witness, each with the
-node count the decoding gives it, down to `depth` levels (`extractNodes`, with the decoding as a
-parameter). Its nodes are the repository's `TreeNode`s, listed root first, each node before the
-nodes below it. It is a list with repetition: a child proof under a node sixteen times gives sixteen
-entries.
+seed`, the index of the list extended with the hash inputs `π`'s openings evaluate (`proofInputs`)
+under them (`listIndex`) and Keccak-f[1600]'s answers, for the public input `nodeInputAt seed s n`
+(`nodeExecutionAt`); the guest's decoder on the execution, within its size bound and budget
+(`nodeDecodingAt`); then the children of the decoded witness, each with the node count the decoding
+gives it, down to `depth` levels (`extractNodes`, with the decoding as a parameter). Its nodes are
+the repository's `TreeNode`s, listed root first, each node before the nodes below it. It is a list
+with repetition: a child proof under a node sixteen times gives sixteen entries.
 
 **What a list of nodes holds of the root's claims** (`ClaimsHeldIn`): all of them, with no message
 in the definition. Every leanXMSS and leanSPHINCS claim of the root statement has a raw signature
@@ -43,9 +43,9 @@ that verifies at some node; and for a DA root `R`, some node's matrix opens the 
 verifier derives from `R` under `seed`, with rows that are codewords.
 
 **Awareness** (`BreaksAwarenessAt`) is what the extracted tree charges to the prover's knowledge of
-its list: at some node of the tree, the run with the answers under `seed` accepts by hashing an
-input outside the list (`Unlisted`), or an unsupported member or residual passes the query group of
-a level whose committed word the list does not hold completely (`QueryPassIncomplete`,
+its list: at some node of the tree, on the list extended with the hash inputs the node's proof's
+openings evaluate, an unsupported member or residual passes the query group of a level whose
+committed word that list does not hold completely (`QueryPassIncomplete`,
 `RecursionStatement/Erasure.lean`). The same event at a level whose word the list holds completely,
 and a group without an opening whose challenges are bad, are charged to Keccak, in the game of a
 proof's challenge groups (`WinsProof`, `RecursionStatement/Salted/Games.lean`).
@@ -76,17 +76,50 @@ def SaltedRootAccepted (salt : Salt) (o : TreeOutput) : Prop :=
     o.statement.deferredClaim.HoldsWithShape G.bytecode ∧
     o.statement.claims.daDigest = saltedDaDigestOf seed o.daRoot
 
+/-! ## The inputs a proof's openings evaluate -/
+
+/-- **Whether a proof's openings have the shape an accepted proof has**: at most `8` phases of at
+most `256` openings, each with a leaf of at most `64` words, a path of at most `32` siblings and a
+leaf index below `2^32`. -/
+def openingShaped (π : Proof) : Bool :=
+  π.openings.length ≤ 8 &&
+    π.openings.all fun ph ↦ ph.length ≤ 256 &&
+      ph.all fun o ↦ o.leaf.length ≤ 64 && o.path.length ≤ 32 && decide (o.leafIndex < 2 ^ 32)
+
+/-- **The internal-node inputs hashed along a Merkle path**, from `node` at leaf index `q`, under
+the keyed hash of `seed`. -/
+def climbInputs (seed : Digest) : Digest → ℕ → List Digest → List Bytes
+  | _, _, [] => []
+  | node, q, s :: ss =>
+    let inp := if q % 2 = 0 then digestBytes node ++ digestBytes s
+      else digestBytes s ++ digestBytes node
+    inp :: climbInputs seed (keyedHash seed inp) (q / 2) ss
+
+/-- **The inputs hashed by an opening** under the keyed hash of `seed`: the leaf's bytes, then the
+internal nodes along its Merkle path. -/
+def openingInputs (seed : Digest) (o : Opening) : List Bytes :=
+  let leafBytes := o.leaf.flatMap K.toBytes
+  leafBytes :: climbInputs seed (keyedHash seed leafBytes) o.leafIndex o.path
+
+/-- **The hash inputs a proof's openings evaluate** under the keyed hash of `seed`, for a proof
+whose openings have the accepted shape (`openingShaped`), and empty otherwise. -/
+def proofInputs (seed : Digest) (π : Proof) : List Bytes :=
+  if openingShaped π then
+    π.openings.flatMap fun ph ↦ ph.flatMap (openingInputs seed)
+  else []
+
 /-! ## The tree extractor -/
 
 /-- **A node's execution under `seed`**: the erasure-decoding extractor of the verifier with a
-second public digest on the answers under `seed`, the index of the list under them and
-Keccak-f[1600]'s answers, for the node's public input under `seed`, of its statement `s` with its
-node count `n`. -/
+second public digest on the answers under `seed`, the index of the list extended with the proof's
+opening inputs under them and Keccak-f[1600]'s answers, for the node's public input under `seed`,
+of its statement `s` with its node count `n`. -/
 def nodeExecutionAt (seed : Digest) (L : List Bytes) (s : NodeStatement) (n : ℕ) (π : Proof) :
     Option (Execution G.program) :=
   let answers := keyedAnswers G.program seed
+  let list := L ++ proofInputs seed π
   extractE (SecondDigest.seededSecondDigest G.program (nodeInputAt seed s n)) answers
-    (listIndex answers L) keccakPermAnswers π
+    (listIndex answers list) keccakPermAnswers π
 
 /-- **A node's decoding under `seed`**: the guest's decoder on the node's execution, within its
 size bound and budget, parsed. -/
@@ -133,26 +166,16 @@ def ClaimsHeldIn (seed : Digest) (o : TreeOutput) (nodes : List TreeNode) : Prop
 /-! ## Awareness -/
 
 /-- **Awareness is broken** for a salt: at some node of the tree extracted under the salt's seed,
-the run with the answers under the seed accepts by hashing an input outside the list, or an
-unsupported member or residual passes the query group of a level whose committed word the list does
-not hold completely.
-
-It differs from awareness for leanVM's list-decoding extractor (`IncompleteQueryEscape`: a group
-that opens columns leaves leanVM's doom over a word committed so far that the list leaves
-incomplete) in two ways. It asks more: it does not ask the run to be doomed, so on every accepted
-proof of the tree the list must hold, of each level's committed word, all columns or enough of them
-for the member the later rounds determine to be supported, at least the level's threshold of
-columns on which its encoding agrees with the folded word. It asks less where the level's own word
-is complete and another committed word is not. -/
+on the list extended with the hash inputs the node's proof's openings evaluate, an unsupported
+member or residual passes the query group of a level whose committed word that list does not hold
+completely. -/
 def BreaksAwarenessAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ∃ n ∈ saltedTree G seed depth o,
     let input := nodeInputAt seed n.statement n.nodeCount
-    Unlisted (SecondDigest.seededSecondDigest G.program input) answers keccakPermAnswers o.list
-        n.proof ∨
-      QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers
-        keccakPermAnswers o.list n.proof
+    QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers
+      keccakPermAnswers (o.list ++ proofInputs seed n.proof) n.proof
 
 end
 end Recursion.Salted

@@ -7,6 +7,7 @@
 module
 
 public import Recursion.ErasureTree.Normalize
+public import Recursion.ErasureTree.ProofInputsC
 public import RecursionStatement.Salted.Statement
 public import Recursion.ErasureTree.Walk
 
@@ -56,8 +57,10 @@ proof, the key's state, the index of the listed pairs and the root statement's d
 @[expose] def treeParts (p : PreparedOutput)
     (decode : NodeStatement → ℕ → Proof → Option SaltedDecoding)
     (dec₀ : Option SaltedDecoding) (nodes : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof)
-    (seed : Digest) (st : KeccakState) : Setup × List TreeNode × Digest :=
-  (setupOf p, walkFrom decode dec₀ nodes s n π, saltedDigestOf seed st s n)
+    (seed : Digest) (st : KeccakState) (tree : List TreeNode) :
+    Setup × List TreeNode × Digest × List Bytes :=
+  (setupOf p, walkFrom decode dec₀ nodes s n π, saltedDigestOf seed st s n,
+    treeProofInputsFrom st tree)
 
 cost_compile setupOfC := setupOf
 cost_compile treePartsC := treeParts

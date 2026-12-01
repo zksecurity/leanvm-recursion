@@ -9,6 +9,7 @@
 module
 
 public import Recursion.Salted.Batch
+public import Recursion.Salted.ProofInputs
 public import LeanVM.Guest.Binding
 public import Recursion.Extractor.TheoremE
 public import Recursion.SecondDigest.Facts
@@ -145,16 +146,17 @@ def ExplainedAt (G : SaltedGuest) (σ : Digest) (n : TreeNode) : Prop :=
     SaltedNodeRelation G.bytecode σ n.statement n.nodeCount dec.witness dec.childCounts ∧
     dec.witness.children.length ≤ 16
 
-/-- **An event of a node's proof or decoding** under `σ`, on the list `L`. -/
+/-- **An event of a node's proof or decoding** under `σ`, on the list `L` extended with the node's
+proof's opening inputs. -/
 def ProofEventAt (G : SaltedGuest) (σ : Digest) (L : List Bytes) (n : TreeNode) : Prop :=
   let answers := keyedAnswers G.program σ
+  let list := L ++ proofInputs σ n.proof
   let V := SecondDigest.seededSecondDigest G.program (nodeInputAt σ n.statement n.nodeCount)
-  (Unlisted V answers keccakPermAnswers L n.proof ∨
-      QueryPassIncomplete V answers keccakPermAnswers L n.proof) ∨
-    Collision G.program answers L ∨
-    (Accepted V (listedTable G.program answers L) keccakPermAnswers n.proof ∧
-      (BadGroup V answers keccakPermAnswers L n.proof ∨
-        QueryPassComplete V answers keccakPermAnswers L n.proof)) ∨
+  QueryPassIncomplete V answers keccakPermAnswers list n.proof ∨
+    Collision G.program answers list ∨
+    (Accepted V (listedTable G.program answers list) keccakPermAnswers n.proof ∧
+      (BadGroup V answers keccakPermAnswers list n.proof ∨
+        QueryPassComplete V answers keccakPermAnswers list n.proof)) ∨
     ∃ dec, n.decoding = some dec ∧
       CollidesAmong ((CollisionRecord.statement n.statement n.nodeCount).strings σ ++
         (CollisionRecord.statement dec.statement dec.nodeCount).strings σ)
@@ -180,18 +182,19 @@ theorem proofEvent_of_core {σ : Digest} {L : List Bytes} {s : NodeStatement} {n
       SecondDigest.ValidExecution₂ G.program (nodeInputAt σ s n) t) :
     ProofEventAt G σ L ⟨level, s, n, π, dec⟩ := by
   set V := SecondDigest.seededSecondDigest G.program (nodeInputAt σ s n)
-  have hcore := erasureCore V (keyedAnswers G.program σ) keccakPermAnswers L π hacc hnot
-  by_cases hu : Unlisted V (keyedAnswers G.program σ) keccakPermAnswers L π
-  · exact Or.inl (Or.inl hu)
-  have hl : Accepted V (listedTable G.program (keyedAnswers G.program σ) L) keccakPermAnswers π :=
-    not_not.mp fun h ↦ hu ⟨hacc, h⟩
+  set list := L ++ proofInputs σ π
+  have hcore := erasureCore V (keyedAnswers G.program σ) keccakPermAnswers list π hacc hnot
+  have hnu := not_unlisted_append_proofInputs G.program (nodeInputAt σ s n) σ L π
+  have hl : Accepted V (listedTable G.program (keyedAnswers G.program σ) list)
+      keccakPermAnswers π :=
+    accepted_listed_append_proofInputs G.program (nodeInputAt σ s n) σ L π hacc
   rcases hcore with h | h | h | ⟨i, h⟩
-  · exact absurd h hu
+  · exact absurd h hnu
   · exact Or.inr (Or.inl h)
   · exact Or.inr (Or.inr (Or.inl ⟨hl, Or.inl h⟩))
-  · by_cases hw : WordComplete V (keyedAnswers G.program σ) keccakPermAnswers L π i
+  · by_cases hw : WordComplete V (keyedAnswers G.program σ) keccakPermAnswers list π i
     · exact Or.inr (Or.inr (Or.inl ⟨hl, Or.inr ⟨i, h, hw⟩⟩))
-    · exact Or.inl (Or.inr ⟨i, h, hw⟩)
+    · exact Or.inl ⟨i, h, hw⟩
 
 /-- **A node is explained, or an event of its proof or decoding holds**: at a node of node count
 below `2^64 - 1` whose proof is accepted with the answers under `σ` and whose deferred claim has the

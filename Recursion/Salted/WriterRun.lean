@@ -218,58 +218,98 @@ theorem mapM_length {α : Type} [MachineDecoding α] :
     obtain ⟨a, l', -, hl, rfl⟩ := mapM_cons_inv h
     simp [mapM_length ys l' hl]
 
+/-- **List append, run** (function `6`). -/
+theorem append_runs : ∀ (xs : List MachineValue) (a : List Bytes) {vy : MachineValue}
+    {b : List Bytes}, xs.mapM decodeValue = some a → decodeValue (α := List Bytes) vy = some b →
+    ∃ r c, RunsBody Q (6 + w) [MachineValue.ofList xs, vy] r c ∧ c ≤ 16 * (xs.length + 1) ∧
+      decodeValue (α := List Bytes) r = some (a ++ b)
+  | [], a, vy, b, h, hy => by
+    obtain rfl := mapM_nil_inv h
+    exact ⟨vy, _, RunsBody.intro (hQ 6 _ rfl) (Runs.case (Runs.var rfl) rfl (Runs.var rfl)),
+      by simp, hy⟩
+  | x :: xs, a, vy, b, h, hy => by
+    obtain ⟨u, a', hx, hxs, rfl⟩ := mapM_cons_inv h
+    obtain ⟨r', c', hr', hc', hd'⟩ := append_runs xs a' hxs hy
+    refine ⟨_, _, RunsBody.intro (hQ 6 _ rfl) (Runs.case (Runs.var rfl) rfl (Runs.ctor
+      (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.call
+        (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)) hr')
+        RunsList.nil)))), ?_, ?_⟩
+    · simp only [List.length_cons, List.length_nil]
+      omega
+    · exact decode_cons hx hd'
+
 /-- **The records writer, run**: on a value that parses as a tree output and a value that parses as
-a tree, its entry returns a value that parses as the records of the tree, within
-`64 · 5 · (|tree| + 1) + 64`. -/
-theorem writer_runs {vA vT : MachineValue} {o : TreeOutput} {tree : List TreeNode}
-    (hA : decodeValue vA = some o) (hT : decodeValue (α := List TreeNode) vT = some tree) :
-    ∃ r c, RunsBody Q (0 + w) [vA, vT] r c ∧ c ≤ 64 * 5 * (tree.length + 1) + 64 ∧
-      decodeValue (α := Records) r = some (treeRecords o tree) := by
+a pair of a tree and its opening inputs, its entry returns a value that parses as the records of
+the tree, within `64 · 5 · (|tree| + 1) + 16 · (|extra| + 1) + 128`. -/
+theorem writer_runs {seed : Digest} {vA vOut : MachineValue} {o : TreeOutput}
+    {tree : List TreeNode} (hA : decodeValue vA = some o)
+    (hOut : decodeValue (α := List TreeNode × List Bytes) vOut =
+      some (tree, treeProofInputs seed tree)) :
+    ∃ r c, RunsBody Q (0 + w) [vA, vOut] r c ∧
+      c ≤ 64 * 5 * (tree.length + 1) + 16 * ((treeProofInputs seed tree).length + 1) + 128 ∧
+      decodeValue (α := Records) r = some (treeRecords seed o tree) := by
   obtain ⟨sv, nv, pv, lv, rv, rfl, hl, hr⟩ := treeOutput_inv hA
+  obtain ⟨vT, vE, rfl, hT, hE⟩ := prod_inv hOut
   obtain ⟨ys, rfl, hys⟩ := list_inv hT
+  obtain ⟨es, rfl, hes⟩ := list_inv hE
   have hlen := mapM_length ys tree hys
+  have helen := mapM_length es (treeProofInputs seed tree) hes
+  obtain ⟨vAll, c0, h0, hc0, hd0⟩ := append_runs hQ es (treeProofInputs seed tree) hes hl
   obtain ⟨r1, c1, h1, hc1, hd1⟩ := walkCollisions_runs hQ ys tree hys
   obtain ⟨r3, c3, h3, hc3, hd3⟩ := walkProofs_runs hQ ys tree hys
   obtain ⟨r4, c4, h4, hc4, hd4⟩ := walkBatchings_runs hQ ys tree hys
   obtain ⟨r5, c5, h5, hc5, hd5⟩ := walkMatrices_runs hQ ys tree hys
-  have hp := decode_proofRecords hl hd3
+  have hp := decode_proofRecords hd0 hd3
   rcases option_inv hr with ⟨rfl, hrn⟩ | ⟨Rv, R, rfl, hR, hrn⟩
-  · refine ⟨_, _, RunsBody.intro (hQ 0 _ rfl) (Runs.ctor (RunsList.cons
-      (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
-        RunsList.nil)) (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
-          (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h1)) RunsList.nil)))
-      (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
-        (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h3) RunsList.nil)))
-      (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h4)
-      (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h5)
-        RunsList.nil))))), ?_, ?_⟩
+  · refine ⟨_, _, RunsBody.intro (hQ 0 _ rfl)
+      (Runs.letIn (Runs.call (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+          (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)) h0)
+        (Runs.letIn (Runs.field (Runs.var rfl) rfl)
+          (Runs.ctor (RunsList.cons
+            (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl) RunsList.nil))
+              (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
+                (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h1)) RunsList.nil)))
+            (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h3)
+                RunsList.nil)))
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h4)
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h5)
+              RunsList.nil))))))), ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil]
       rw [hlen] at hc1 hc3 hc4 hc5
+      rw [helen] at hc0
       nlinarith
-    · have hc : (treeRecords o (tree)).collisions =
-          .payloads o.list :: tree.flatMap nodeCollisionRecords := by
+    · have hc : (treeRecords seed o tree).collisions =
+          .payloads (treeProofInputs seed tree ++ o.list) :: tree.flatMap nodeCollisionRecords := by
         simp [treeRecords, hrn]
-      exact decode_records (by rw [hc]; exact decode_cons (decode_payloads hl) hd1) hp hd4 hd5
-  · refine ⟨_, _, RunsBody.intro (hQ 0 _ rfl) (Runs.ctor (RunsList.cons
-      (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
-        RunsList.nil)) (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
-          (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl) RunsList.nil))
-            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h1)
-              RunsList.nil)))) RunsList.nil)))
-      (RunsList.cons (Runs.ctor (RunsList.cons (Runs.field (Runs.var rfl) rfl)
-        (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h3) RunsList.nil)))
-      (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h4)
-      (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h5)
-        RunsList.nil))))), ?_, ?_⟩
+      exact decode_records (by rw [hc]; exact decode_cons (decode_payloads hd0) hd1) hp hd4 hd5
+  · refine ⟨_, _, RunsBody.intro (hQ 0 _ rfl)
+      (Runs.letIn (Runs.call (RunsList.cons (Runs.field (Runs.var rfl) rfl)
+          (RunsList.cons (Runs.field (Runs.var rfl) rfl) RunsList.nil)) h0)
+        (Runs.letIn (Runs.field (Runs.var rfl) rfl)
+          (Runs.ctor (RunsList.cons
+            (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl) RunsList.nil))
+              (RunsList.cons (Runs.case (Runs.field (Runs.var rfl) rfl) rfl
+                (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl) RunsList.nil))
+                  (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h1)
+                    RunsList.nil)))) RunsList.nil)))
+            (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h3)
+                RunsList.nil)))
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h4)
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h5)
+              RunsList.nil))))))), ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil]
       rw [hlen] at hc1 hc3 hc4 hc5
+      rw [helen] at hc0
       nlinarith
-    · have hc : (treeRecords o (tree)).collisions =
-          .payloads o.list :: .derivedDaClaim R :: tree.flatMap nodeCollisionRecords := by
+    · have hc : (treeRecords seed o tree).collisions =
+          .payloads (treeProofInputs seed tree ++ o.list) :: .derivedDaClaim R ::
+            tree.flatMap nodeCollisionRecords := by
         simp [treeRecords, hrn]
       exact decode_records (by
         rw [hc]
-        exact decode_cons (decode_payloads hl) (decode_cons (decode_derivedRecord hR) hd1))
+        exact decode_cons (decode_payloads hd0) (decode_cons (decode_derivedRecord hR) hd1))
         hp hd4 hd5
 
 end

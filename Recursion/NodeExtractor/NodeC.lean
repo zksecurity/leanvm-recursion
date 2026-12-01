@@ -15,10 +15,11 @@ public import LeanVM.Cost.Extractor.Runner
 # A node's extraction, compiled
 
 `nodeExtractN` is `nodeExtractD` in the form the compiler takes: the answers under the seed through
-the index a closure over the IV input, the seed, the key's state and the index (`nodeHash`), the
-seed's call a literal vector (`seedInputD`), the test of the second digest read off the stack
-(`holdsOfStack`, as leanVM's `boundaryOfStack`), the public input a vector's
-values (`publicOfDigest`). `nodeExtractN_eq`: at the program's IV input it is `nodeExtractD`.
+the merged list and per-proof indices a closure over the IV input, the seed, the key's state and the
+two indices (`nodeHashTwo`), the seed's call a literal vector (`seedInputD`), the test of the second
+digest read off the stack (`holdsOfStack`, as leanVM's `boundaryOfStack`), the public input a
+vector's values (`publicOfDigest`). `nodeExtractN_eq`: at the program's IV input it is
+`nodeExtractD`.
 -/
 
 namespace Recursion.NodeExtractor
@@ -33,28 +34,29 @@ attribute [local instance] lexOrd
 
 /-! ## The pieces in compiled form -/
 
-/-- **The answers under the seed through the index**: the seed at the IV input `iv`; elsewhere the
-keyed digest from the key's state `st`, where the index's preimage of it at the input's length is
-the input. -/
-def nodeHash (iv : Bytes) (seed : Digest) (st : KeccakState)
-    (idx : SortedMap (List UInt64 × ℕ) Hits) (x : Bytes) : Option Digest :=
+/-- **The answers under the seed through two indices**: the seed at the IV input `iv`; elsewhere
+the keyed digest from the key's state `st`, where the merged preimage of it at the input's length
+is the input. -/
+def nodeHashTwo (iv : Bytes) (seed : Digest) (st : KeccakState)
+    (idx₁ idx₂ : SortedMap (List UInt64 × ℕ) Hits) (x : Bytes) : Option Digest :=
   if x = iv then some seed
   else
     let h := keyedDigest st x
-    match preimageIn idx h x.length with
+    match preimageInTwo idx₁ idx₂ h x.length with
     | some y => if x = y then some h else none
     | none => none
 
-theorem nodeHash_eq (prog : LeanIsaProgram) (seed : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits) :
-    nodeHash (ivInput prog) seed (keyState seed) idx =
-      indexAnswers prog (Salted.keyedAnswers prog seed) (preimageIn idx) := by
+theorem nodeHashTwo_eq (prog : LeanIsaProgram) (seed : Digest)
+    (idx₁ idx₂ : SortedMap (List UInt64 × ℕ) Hits) :
+    nodeHashTwo (ivInput prog) seed (keyState seed) idx₁ idx₂ =
+      indexAnswers prog (Salted.keyedAnswers prog seed) (preimageInTwo idx₁ idx₂) := by
   funext x
-  unfold nodeHash indexAnswers Salted.keyedAnswers
+  unfold nodeHashTwo indexAnswers Salted.keyedAnswers
   split
   · simp [*]
   · rename_i hx
     simp only [Option.bind_some, keyedDigest_eq]
-    cases preimageIn idx (Salted.keyedHash seed x) x.length with
+    cases preimageInTwo idx₁ idx₂ (Salted.keyedHash seed x) x.length with
     | none => rfl
     | some y =>
       by_cases hy : y = x
@@ -150,13 +152,15 @@ theorem publicOfDigest_eq (d : Digest) : publicOfDigest d = PublicInput.ofDigest
 /-- **A node's extraction, compiled form**: `nodeExtractD` with the IV input `iv`. -/
 def nodeExtractN (iv : Bytes) (prog : LeanIsaProgram) (seed d : Digest)
     (idx : SortedMap (List UInt64 × ℕ) Hits) (π : Proof) : Option (Execution prog) :=
-  match replayS (nodeHash iv seed (keyState seed) idx) (bytecodeWords prog) seed d π with
+  let st := keyState seed
+  let idx₂ := proofIndex st π
+  match replayS (nodeHashTwo iv seed st idx idx₂) (bytecodeWords prog) seed d π with
   | none => none
   | some r =>
     match r.levels.head? with
     | none => none
     | some level₀ =>
-      match ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels r.out.folds
+      match backwardTopTwo r.layout.stackLog idx idx₂ r.roots r.levels r.out.folds
           r.out.residual with
       | none => none
       | some LA =>
@@ -170,16 +174,18 @@ theorem nodeExtractN_eq (prog : LeanIsaProgram) (seed d : Digest)
     (idx : SortedMap (List UInt64 × ℕ) Hits) (π : Proof) :
     nodeExtractN (ivInput prog) prog seed d idx π = nodeExtractD prog seed d idx π := by
   unfold nodeExtractN nodeExtractD
-  rw [nodeHash_eq]
-  rcases replayS (indexAnswers prog (Salted.keyedAnswers prog seed) (preimageIn idx))
+  dsimp only
+  rw [nodeHashTwo_eq]
+  rcases replayS (indexAnswers prog (Salted.keyedAnswers prog seed)
+    (preimageInTwo idx (proofIndex (keyState seed) π)))
     (bytecodeWords prog) seed d π with _ | r
   · rfl
   dsimp only
   rcases r.levels.head? with _ | level₀
   · rfl
   dsimp only
-  rcases ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels r.out.folds
-    r.out.residual with _ | LA
+  rcases backwardTopTwo r.layout.stackLog idx (proofIndex (keyState seed) π) r.roots r.levels
+    r.out.folds r.out.residual with _ | LA
   · rfl
   dsimp only
   have hf := filter_holds_runWithTables (prog := prog) seed (runnerTables prog (layoutLite r.layout))
@@ -192,7 +198,7 @@ theorem nodeExtractN_eq (prog : LeanIsaProgram) (seed d : Digest)
 /-! ## Compiled -/
 
 cost_enc ReplayD
-cost_compile nodeHashC := nodeHash
+cost_compile nodeHashTwoC := nodeHashTwo
 cost_compile seedInputDC := seedInputD
 cost_compile seedStateDC := seedStateD
 cost_rewrite seedState_eq_D

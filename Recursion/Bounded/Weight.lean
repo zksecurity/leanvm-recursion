@@ -9,6 +9,7 @@ module
 public import Recursion.Bounded.Evaluations
 public import Recursion.Bounded.Tree
 public import Recursion.Salted.Tree
+public import Recursion.Salted.ProofInputs
 public import Recursion.ErasureTree.Sizes
 public import RecursionStatement.Salted.TreeProgram
 public import Recursion.NodeExtractor.Accepted
@@ -390,11 +391,12 @@ theorem sum_map_le_one {α : Type} (P : α → Prop) [DecidablePred P] (X : ℕ)
         (List.mem_cons_of_mem a hy)
 
 /-- **The records of the tree's first `k` nodes weigh at most three times the output's size, `12`
-and `7 · 2^22` a node**, for a correct guest. -/
+and `10 · 2^22` a node**, for a correct guest. -/
 theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} {o : TreeOutput}
     (hv : decodeValue v = some o) (depth k : ℕ) :
-    (treeRecords o ((saltedTree G (seedOfSalt G.program salt) depth o).take k)).weight ≤
-      3 * v.size + 12 + k * (7 * 2 ^ 22) := by
+    (treeRecords (seedOfSalt G.program salt) o
+        ((saltedTree G (seedOfSalt G.program salt) depth o).take k)).weight ≤
+      3 * v.size + 12 + k * (10 * 2 ^ 22) := by
   classical
   set seed := seedOfSalt G.program salt
   set tree := saltedTree G seed depth o
@@ -455,8 +457,9 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
           (distinct.map fun n ↦ if n.level = 0 then sz o.statement + sz o.proof else 0).sum := by
       rw [List.sum_map_add, List.map_const', List.sum_replicate, smul_eq_mul]
     omega
-  have hweight : (treeRecords o distinct).weight ≤ 2 * inputsWeight o.list + 12 +
-      (distinct.map nodeWeight).sum := by
+  have hweight : (treeRecords seed o distinct).weight ≤
+      2 * inputsWeight (treeProofInputs seed distinct ++ o.list) + 12 +
+        (distinct.map nodeWeight).sum := by
     have hflat : ∀ (f : TreeNode → List CollisionRecord),
         ((distinct.flatMap f).map CollisionRecord.weight).sum =
           (distinct.map fun n ↦ ((f n).map CollisionRecord.weight).sum).sum :=
@@ -488,7 +491,11 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
       omega
   have hout := sz_output_le v o hv
   have hin := inputsWeight_le_sz o.list
-  have hl : distinct.length * (7 * 2 ^ 22) ≤ k * (7 * 2 ^ 22) := Nat.mul_le_mul_right _ hlen
+  have hpi : inputsWeight (treeProofInputs seed distinct) ≤ distinct.length * (3 * 2 ^ 21) :=
+    inputsWeight_flatMap_le (fun n : TreeNode ↦ proofInputs seed n.proof) (3 * 2 ^ 21) distinct
+      fun n _ ↦ inputsWeight_proofInputs_le seed n.proof
+  rw [inputsWeight_append] at hweight
+  have hl : distinct.length * (10 * 2 ^ 22) ≤ k * (10 * 2 ^ 22) := Nat.mul_le_mul_right _ hlen
   omega
 
 end

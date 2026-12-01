@@ -1033,16 +1033,17 @@ theorem nodeReplayView (prog : LeanIsaProgram) (seed d : Digest) (hash : Bytes �
   NodeExtractor.replay_view prog seed d hash hiv pre π
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Extraction.Fast in
-/-- **A node's extraction as one data function**: at an index that answers as the list's index at
-the Merkle lengths (`64`, `384` and `512` bytes), `nodeExtractionAt` is `nodeExtractD`: the
-state-passing replay under the answers through the index, the backward pass from its roots through
-the index, and the candidate execution of the first level's lanes on the runner's tables, if it
-holds the seed in memory words `2` and `3`. -/
+  LeanVM.Extraction LeanVM.Extraction.Fast in
+/-- **A node's extraction as one data function**: at an index that holds the exact hits of the list
+at the Merkle lengths (`64`, `384` and `512` bytes), `nodeExtractionAt` is `nodeExtractD`: the
+state-passing replay under the answers through the index merged with the proof's opening index, the
+backward pass from its roots through the merged indices, and the candidate execution of the first
+level's lanes on the runner's tables, if it holds the seed in memory words `2` and `3`. -/
 theorem nodeExtractionData (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes)
     (idx : LeanVM.Extraction.Fast.SortedMap (List UInt64 × ℕ) LeanVM.Extraction.Fast.Hits)
-    (hidx : ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
-      preimageIn idx d len = listIndex (Salted.keyedAnswers G.program seed) L d len)
+    (hidx : ∀ (d : Digest) (len : ℕ), (len = 64 ∨ len = 384 ∨ len = 512) →
+      idx.getD (d.toList, len) .none =
+        hitsOf (answerPairs (Salted.keyedAnswers G.program seed) L) (d.toList, len))
     (π : Proof) :
     Salted.nodeExtractionAt G seed d L π = NodeExtractor.nodeExtractD G.program seed d idx π :=
   NodeExtractor.nodeExtractionAt_eq G seed d L idx hidx π

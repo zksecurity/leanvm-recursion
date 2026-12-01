@@ -29,9 +29,9 @@ predicates on the tree extracted under the salt's seed:
 * `WitnessesExtractedFor`: the extracted tree holds the witnesses of the root statement's claims:
   every leanXMSS and leanSPHINCS claim has a raw signature in the tree that verifies, and a DA root
   is opened in the tree by a matrix whose rows are codewords;
-* `AwareFor`: at every node of the tree, the list explains every run of the verifier that accepts,
-  and holds completely the committed word of every level at which an unsupported member or residual
-  passes its query group.
+* `AwareFor`: at every node of the tree, on the list extended with the hash inputs the node's
+  proof's openings evaluate, the list holds completely the committed word of every level at which
+  an unsupported member or residual passes its query group.
 
 These definitions are for a general salted guest `G`, an argument of each. The end statement's
 names, without `For` and without the guest argument, are these definitions at the salted guest
@@ -105,21 +105,18 @@ def WitnessesExtractedFor (salt : Salt) (output : AdversaryOutput) : Prop :=
 
 /-- **The adversary is aware** for a salt: at every node of the tree extracted under the salt's
 seed, for the verifier with a second public digest at the node's public input under the seed (its
-statement with its node count), with the answers under the seed, the list explains every run that
-accepts (the verifier accepts the node's proof with the answers the list explains as well), and at
-every level at which an unsupported member or residual passes the query group, the list holds the
-level's committed word completely. -/
+statement with its node count), with the answers under the seed and the list extended with the hash
+inputs the node's proof's openings evaluate, at every level at which an unsupported member or
+residual passes the query group, that list holds the level's committed word completely. -/
 def AwareFor (salt : Salt) (output : AdversaryOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ∀ node ∈ extractedTree G seed output.toTreeOutput,
     let verifier :=
       SecondDigest.seededSecondDigest G.program (nodeInputAt seed node.statement node.nodeCount)
-    (Accepted verifier answers keccakPermAnswers node.proof →
-        Accepted verifier (listedTable verifier.prog answers output.list) keccakPermAnswers
-          node.proof) ∧
-      ∀ level, QueryPassAt verifier answers keccakPermAnswers output.list node.proof level →
-        WordComplete verifier answers keccakPermAnswers output.list node.proof level
+    let list := output.list ++ proofInputs seed node.proof
+    ∀ level, QueryPassAt verifier answers keccakPermAnswers list node.proof level →
+      WordComplete verifier answers keccakPermAnswers list node.proof level
 
 end
 end Recursion.Salted

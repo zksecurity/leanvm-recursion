@@ -7,6 +7,7 @@
 module
 
 public import Recursion.ErasureTree.DecodeRun
+public import Recursion.ErasureTree.ProofInputsCost
 public import Recursion.ErasureTree.WalkCost
 public import Recursion.ErasureTree.Sizes
 public import Recursion.TreeProgram.Run
@@ -268,10 +269,67 @@ theorem indexOf_preparedOutput (G : SaltedGuest) (seed : Digest) (o : TreeOutput
       keyedIndexOf (ivInput G.program) seed o.list :=
   indexOf_preparedOutput_prog G.program seed o
 
+/-! ## Accepted shape on non-root nodes -/
+
+/-- Every node below the root of an extracted tree has an accepted proof shape (its proof passed
+the deferring verifier). -/
+theorem extractNodes_tail_accepted (hKS : G.KnowledgeSound) {B C : ℕ}
+    (hdec : G.DecodesWithin B C) (seed : Digest) (L : List Bytes) :
+    ∀ (d l : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) (node : TreeNode),
+      node ∈ (extractNodes (nodeDecodingAt G seed L) l d s n π).tail →
+      NodeExtractor.AcceptedShape node.proof
+  | 0, _, _, _, _, _, h => by simp [extractNodes] at h
+  | d + 1, l, s, n, π, node, h => by
+    simp only [extractNodes, List.tail_cons] at h
+    rcases hw : nodeDecodingAt G seed L s n π with _ | w
+    · rw [hw] at h; simp at h
+    · rw [hw] at h
+      obtain ⟨ch, hch, hmem⟩ := List.mem_flatMap.1 h
+      have hck := (decoded_children G hKS hdec seed L hw).2 ch hch
+      cases d with
+      | zero =>
+        simp only [extractNodes, List.mem_singleton] at hmem
+        subst hmem
+        obtain ⟨-, -, -, claim, hacc⟩ := hck
+        exact NodeExtractor.deferred₂_shape _ _ _ _ _ _ _ _ hacc
+      | succ d' =>
+        simp only [extractNodes, List.mem_cons] at hmem
+        rcases hmem with rfl | hmem
+        · obtain ⟨-, -, -, claim, hacc⟩ := hck
+          exact NodeExtractor.deferred₂_shape _ _ _ _ _ _ _ _ hacc
+        · exact extractNodes_tail_accepted hKS hdec seed L (d' + 1) (l + 1) ch.1.statement ch.2
+            ch.1.proof node (by simp only [extractNodes, List.tail_cons]; exact hmem)
+
+theorem sum_excess_take_le (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
+    (seed : Digest) (L : List Bytes) (nodes : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof) :
+    (((extractNodes (nodeDecodingAt G seed L) 0 nodes s n π).take nodes).map
+      fun x ↦ openingLimbSum x.proof - 2048).sum ≤ (encodeValue π).size := by
+  cases nodes with
+  | zero => simp [extractNodes]
+  | succ k =>
+    simp only [extractNodes, List.take_succ_cons, List.map_cons, List.sum_cons]
+    have hzero : ∀ l : List TreeNode, (∀ x ∈ l, NodeExtractor.AcceptedShape x.proof) →
+        (l.map fun x ↦ openingLimbSum x.proof - 2048).sum = 0 := by
+      intro l hl
+      induction l with
+      | nil => rfl
+      | cons x xs ih =>
+        have h1 := openingLimbSum_of_acceptedShape (hl x List.mem_cons_self)
+        have h2 := ih fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
+        simp only [List.map_cons, List.sum_cons]
+        omega
+    have htl := hzero ((extractNodes (nodeDecodingAt G seed L) 0 (k + 1) s n π).tail.take k)
+      fun x hx ↦ extractNodes_tail_accepted G hKS hdec seed L (k + 1) 0 s n π x
+        (List.mem_of_mem_take hx)
+    simp only [extractNodes, List.tail_cons] at htl
+    have hhd := openingLimbSum_le_size π
+    omega
+
 /-! ## The extractor extracts -/
 
-/-- **The salted tree extractor extracts the salted tree's first nodes**, for a knowledge-sound
-guest whose decoder decodes within `B` and `C` and a node extractor that extracts for it. -/
+/-- **The salted tree extractor extracts the salted tree's first nodes and their opening inputs**,
+for a knowledge-sound guest whose decoder decodes within `B` and `C` and a node extractor that
+extracts for it. -/
 theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     (hdec : G.DecodesWithin B C) (hX : X.Extracts G) :
     (saltedTreeExtractor G X B C).Extracts G := by
@@ -316,6 +374,21 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
       obtain ⟨h16, hch⟩ := decoded_children G hKS hdec seed o.list hw
       exact ⟨h16, fun ch hc ↦ ⟨by omega, hch ch hc⟩⟩)
   rw [Nat.sub_add_cancel hW] at hwc
+  -- the tree's opening inputs
+  set tree := (extractNodes dec 0 nodes o.statement o.nodeCount o.proof).take nodes
+  have hpi := treeProofInputsFromC.costSpec P (by includes) (keyState seed) tree
+  have hpic := treeProofInputsFromC_cost P (by includes) (keyState seed) tree
+  have htlen : tree.length ≤ nodes := List.length_take_le _ _
+  have htmul : tree.length * (60000000100 + 2048) ≤ proofInputsNodePrice * nodes := by
+    have h1 : 60000000100 + 2048 ≤ proofInputsNodePrice := by unfold proofInputsNodePrice; norm_num
+    calc tree.length * (60000000100 + 2048)
+        ≤ nodes * proofInputsNodePrice := Nat.mul_le_mul htlen h1
+      _ = proofInputsNodePrice * nodes := Nat.mul_comm _ _
+  have htex : (tree.map fun x ↦ openingLimbSum x.proof - 2048).sum ≤ size := by
+    have h1 : (tree.map fun x ↦ openingLimbSum x.proof - 2048).sum ≤ (encodeValue o.proof).size :=
+      sum_excess_take_le G hKS hdec seed o.list nodes o.statement o.nodeCount o.proof
+    simp only [sz] at hroot
+    omega
   -- the setup
   have hsetup := setupOfC.costSpec P (by includes) (preparedOutput seed o)
   have hsetup_eq : setupOf (preparedOutput seed o) =
@@ -342,7 +415,7 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     exact Nat.add_le_add_right this 28
   -- the entry
   have hrun : RunsBody P 0 [treeExtractorInput seed nodes (preparedOutput seed o)]
-      (encodeValue ((extractNodes dec 0 nodes o.statement o.nodeCount o.proof).take nodes)) _ :=
+      (encodeValue (tree, treeProofInputsFrom (keyState seed) tree)) _ :=
     RunsBody.intro (treeProgram_entry G X)
     (Runs.case (k := 0) (fs := [encodeValue seed, encodeValue nodes,
         encodeValue (preparedOutput seed o)]) (Runs.var rfl) rfl
@@ -350,21 +423,36 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
         (Runs.case (k := 0) (fs := [encodeValue o.statement, encodeValue o.nodeCount,
             encodeValue o.proof, encodeValue (keyState seed), encodeValue idx,
             encodeValue (saltedStatementDigest seed o.statement o.nodeCount)]) (Runs.var rfl) rfl
-          (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
-              (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))))
-            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+          (Runs.letIn
+            (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
+                (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))))
+              (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+                (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
+                  (Runs.var rfl) RunsList.nil))))) hrr)
               (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
-                (Runs.var rfl) RunsList.nil))))) hrr)
-            (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
-              (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))))) hwalk))))
+                (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))))) hwalk)
+            (Runs.ctor (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl)
+                (RunsList.cons (Runs.var rfl) RunsList.nil)) hpi) RunsList.nil)))))))
   have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C nodes size)
     hrun (by
-      unfold setupOfC.costIdx walkFromC.costIdx at *
-      simp only [List.length_cons, List.length_nil] at hsc hwc ⊢
+      unfold setupOfC.costIdx walkFromC.costIdx treeProofInputsFromC.costIdx at *
+      simp only [List.length_cons, List.length_nil] at hsc hwc hpic ⊢
       unfold saltedTreeBudget listIndexPrice
       omega)
   simp only [saltedTreeExtractor]
-  rw [hout, Option.bind_some, decodeTree_encodeValue]
+  rw [hout, Option.bind_some]
+  have hdp : decodeValue (α := List TreeNode × List Bytes)
+      (encodeValue (tree, treeProofInputsFrom (keyState seed) tree)) =
+      some (tree, treeProofInputsFrom (keyState seed) tree) := by
+    have : LawfulMachineDecoding UInt8 := ⟨fun b ↦ by
+      show some (b.toNat.toUInt8) = some b
+      simp⟩
+    show (do pure (← decodeValue (encodeValue tree),
+      ← decodeValue (encodeValue (treeProofInputsFrom (keyState seed) tree))) :
+      Option (List TreeNode × List Bytes)) = _
+    simp only [decodeValue_encodeValue, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
+  rw [hdp, treeProofInputsFrom_eq]
   rfl
 
 end

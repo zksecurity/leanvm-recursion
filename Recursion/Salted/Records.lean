@@ -7,6 +7,8 @@
 module
 
 public import Recursion.Salted.Tree
+public import Recursion.Extractor.Larger
+public import Recursion.Extractor.LargerQ
 
 /-!
 # The tree's records win
@@ -135,48 +137,51 @@ end Collision
 
 section Members
 
-variable {o : TreeOutput} {tree : List TreeNode} {n : TreeNode} {dec : SaltedDecoding}
+variable {seed : Digest} {o : TreeOutput} {tree : List TreeNode} {n : TreeNode}
+  {dec : SaltedDecoding}
 
-theorem payloads_mem : CollisionRecord.payloads o.list ∈ (treeRecords o tree).collisions :=
+theorem payloads_mem :
+    CollisionRecord.payloads (treeProofInputs seed tree ++ o.list) ∈
+      (treeRecords seed o tree).collisions :=
   List.mem_cons_self
 
 theorem derived_mem {R : Digest} (h : o.daRoot = some R) :
-    CollisionRecord.derivedDaClaim R ∈ (treeRecords o tree).collisions := by
+    CollisionRecord.derivedDaClaim R ∈ (treeRecords seed o tree).collisions := by
   unfold treeRecords
   simp only [h]
   simp
 
-theorem nodeCollision_mem (hn : n ∈ tree) {r : CollisionRecord} (hr : r ∈ nodeCollisionRecords n) :
-    r ∈ (treeRecords o tree).collisions := by
-  show r ∈ CollisionRecord.payloads o.list :: (_ ++ tree.flatMap nodeCollisionRecords)
+theorem nodeCollision_mem (hn : n ∈ tree) {r : CollisionRecord}
+    (hr : r ∈ nodeCollisionRecords n) : r ∈ (treeRecords seed o tree).collisions := by
+  show r ∈ CollisionRecord.payloads _ :: (_ ++ tree.flatMap nodeCollisionRecords)
   exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨n, hn, hr⟩))
 
 theorem statement_mem (hn : n ∈ tree) :
-    CollisionRecord.statement n.statement n.nodeCount ∈ (treeRecords o tree).collisions :=
+    CollisionRecord.statement n.statement n.nodeCount ∈ (treeRecords seed o tree).collisions :=
   nodeCollision_mem hn (by simp [nodeCollisionRecords])
 
 theorem decodedStatement_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) :
-    CollisionRecord.statement dec.statement dec.nodeCount ∈ (treeRecords o tree).collisions :=
+    CollisionRecord.statement dec.statement dec.nodeCount ∈ (treeRecords seed o tree).collisions :=
   nodeCollision_mem hn (by simp [nodeCollisionRecords, hdec])
 
 theorem daClaim_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) {c : DaClaim}
     {m : Da.MatrixWitness} (hm : dec.witness.daMatrix = some (c, m)) :
-    CollisionRecord.daClaim c ∈ (treeRecords o tree).collisions :=
+    CollisionRecord.daClaim c ∈ (treeRecords seed o tree).collisions :=
   nodeCollision_mem hn (by simp [nodeCollisionRecords, hdec, hm])
 
 theorem proof_mem (hn : n ∈ tree) :
-    (n.statement, n.nodeCount, n.proof) ∈ (treeRecords o tree).proofs.proofs :=
+    (n.statement, n.nodeCount, n.proof) ∈ (treeRecords seed o tree).proofs.proofs :=
   List.mem_map.mpr ⟨n, hn, rfl⟩
 
 theorem batching_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) :
     (⟨dec.witness.children, dec.childCounts, dec.witness.batchingHints⟩ : BatchingRecord) ∈
-      (treeRecords o tree).batchings := by
+      (treeRecords seed o tree).batchings := by
   simp only [treeRecords, List.mem_flatMap]
   exact ⟨n, hn, by simp [nodeBatchings, hdec]⟩
 
 theorem matrix_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) {c : DaClaim}
     {m : Da.MatrixWitness} (hm : dec.witness.daMatrix = some (c, m)) :
-    (⟨c.daRoot, m⟩ : MatrixRecord) ∈ (treeRecords o tree).matrices := by
+    (⟨c.daRoot, m⟩ : MatrixRecord) ∈ (treeRecords seed o tree).matrices := by
   simp only [treeRecords, List.mem_flatMap]
   exact ⟨n, hn, by simp [nodeMatrices, hdec, hm]⟩
 
@@ -223,13 +228,32 @@ theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
       · exact ⟨_, derived_mem hr, List.mem_singleton_self _⟩
     · exact Or.inr (Or.inr (Or.inr ⟨⟨r, mat⟩, matrix_mem hm hdec hmat, ho, hcw⟩))
   · rw [← htree] at hn
+    set distinct := tree.take nodes
+    set allList := treeProofInputs seed distinct ++ o.list
+    have hsub : o.list ++ proofInputs seed n.proof ⊆ allList := by
+      intro x hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact List.mem_append_right _ hx
+      · exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨n, hn, hx⟩)
     rcases he with hp | ⟨dec, hdec, h16, hsh, hr, hbad⟩
-    · rcases hp with hu | hcol | hwe | ⟨dec, hdec, hc⟩
+    · rcases hp with hu | hcol | ⟨hl, hwe⟩ | ⟨dec, hdec, hc⟩
       · exact absurd ⟨n, List.mem_of_mem_take hn, hu⟩ hna
-      · exact Or.inl (winsCollision_of_listCollision payloads_mem hcol)
-      · by_cases hc : Collision G.program (keyedAnswers G.program seed) o.list
+      · exact Or.inl (winsCollision_of_listCollision payloads_mem (collision_mono hsub hcol))
+      · by_cases hc : Collision G.program (keyedAnswers G.program seed) allList
         · exact Or.inl (winsCollision_of_listCollision payloads_mem hc)
-        · exact Or.inr (Or.inl ⟨hc, _, proof_mem hn, hwe⟩)
+        · set V := SecondDigest.seededSecondDigest G.program
+            (nodeInputAt seed n.statement n.nodeCount)
+          have hl' : Accepted V (listedTable G.program (keyedAnswers G.program seed) allList)
+              keccakPermAnswers n.proof :=
+            Recursion.Rom.accepted_mono (listedTable_mono G.program hsub) (fun _ _ h ↦ h) hl
+          refine Or.inr (Or.inl ⟨hc, _, proof_mem hn, hl', ?_⟩)
+          rcases hwe with ⟨hacc_n, h₁, h₂, hpre, hb, hg, hbad⟩ | ⟨i, hQ, hW⟩
+          · obtain ⟨h₁', h₂', hpre', -, -, -, hb', hg', -, hbad'⟩ :=
+              badGroup_larger V _ _ _ _ _ _ _ hsub hc hpre hb hg hbad
+            exact Or.inl ⟨hacc_n, h₁', h₂', hpre', hb', hg', hbad'⟩
+          · rcases (queryPassOnLargerList V _ _ _ _ _ _ hsub hc hl hQ hW).2 with hQ' | hR'
+            · exact Or.inr ⟨i, hQ', wordComplete_mono V hsub hl hW⟩
+            · exact Or.inl hR'
       · refine Or.inl (winsCollision_of hc ?_)
         intro x hx
         rcases List.mem_append.mp hx with hx | hx
