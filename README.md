@@ -24,7 +24,7 @@ theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
       ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
 
-In plain English: fix an adversary (a program `A`) before the 256-bit salt is drawn. After seeing the salt, `A` runs for at most `time` steps (paying `c` steps per Keccak-f call) and outputs a root statement with its node count, a root proof, a data-availability (DA) root, and a list of hash inputs. Under four explicit assumptions on Keccak-f ([defined below](#the-assumptions-on-keccak)), the probability over the salt that the root verifies (`RootAccepted`), the list covers what the tree's proofs hash (`Aware`), and our fixed straight-line extractor still fails to recover a verifying signature for every root claim or valid data for the DA root (`¬ WitnessesExtracted`) is at most the bound above.
+In plain English: fix an adversary (a program `A`) before the 256-bit salt is drawn. After seeing the salt, `A` runs for at most `time` steps (paying `c` steps per Keccak-f call) and outputs a root statement with its node count, a root proof, a data-availability (DA) root, and a list of hash inputs. Under four explicit assumptions on Keccak-f ([defined below](#the-assumptions-on-keccak)), the probability over the salt that the root verifies (`RootAccepted`), the list covers the committed Merkle words behind the tree's proofs (`Aware`), and our fixed straight-line extractor still fails to recover a verifying signature for every root claim or valid data for the DA root (`¬ WitnessesExtracted`) is at most the bound above.
 
 Key pieces of the statement:
 
@@ -122,15 +122,13 @@ This separates what is **proved** from what is **assumed**:
 
 ## Awareness
 
-In a random-oracle soundness proof, the extractor learns what each Merkle root commits to by inspecting the prover's query log. Without a random oracle there is no query log, so our theorem instead asks the adversary to output a list of hash preimages alongside its root proof — and `Aware` is the condition that this list actually explains the commitments used in the proof tree.
+In a random-oracle soundness proof, the extractor learns what each Merkle root commits to by inspecting the prover's query log. Without a random oracle there is no query log, so our theorem instead asks the adversary to output a list of hash preimages alongside its root proof — and `Aware` is the condition that this list explains the commitments used in the proof tree.
 
 Of course, a real malicious prover outputs only a root statement and proof, not a hash list. Putting `Aware` in the event cleanly isolates the unavoidable non-black-box knowledge assumption for succinct arguments (preimage awareness / extractable hashes): assume an extractor with access to the prover produces an `Aware` list alongside its proof, and our theorem handles the rest of recursive extraction and soundness with no further knowledge assumptions.
 
-Formally, `Aware` requires two things at every node of the extracted tree:
-1. **All opened Merkle paths are listed:** every hash input the verifier checks during verification (leaves and internal nodes along opened paths) appears in the adversary's list — formalized by saying the verifier accepts when its hash oracle is restricted to return answers only for inputs in the list.
-2. **Full committed words where needed:** at any WHIR level where an unsupported codeword passes the verifier's queries, the list holds the level's entire committed Merkle word.
+Formally, at every node of the extracted tree, the extractor forms the node's working list by extending the adversary's list with the Merkle leaves and path nodes from the proof's own openings. `Aware` is the condition that **at every WHIR level where an unsupported codeword passes the verifier's queries, this list holds the level's entire committed Merkle word.**
 
-Why the second clause? Listing only the opened Merkle paths is not enough to decode a committed codeword, so even an *honest* prover that only lists its openings leaves the later-round codeword unsupported on the listed columns. An honest prover that lists every input it hashes *is* aware (every committed word is then complete in the list). A cheating prover need not be — it could leave part of a Merkle tree unhashed, put arbitrary roots in the unhashed subtrees, and still list everything it hashed. As evidence in the ideal model, we prove in Lean that against a random permutation — even with non-uniform advice — any prover that simply lists the keyed inputs it hashed after the salt is aware except with negligible probability (`SaltedChainAwarenessAdvice`).
+Why is this needed? Opened Merkle paths alone do not provide enough columns to decode a committed codeword, so without the full committed word even an *honest* prover's later-round codeword looks unsupported on the listed columns. An honest prover that lists every input it hashes *is* aware (every committed word is then complete in the list). A cheating prover need not be — it could leave part of a Merkle tree unhashed, put arbitrary roots in the unhashed subtrees, and still list everything it hashed. As evidence in the ideal model, we prove in Lean that against a random permutation — even with non-uniform advice — any prover that simply lists the keyed inputs it hashed after the salt is aware except with negligible probability (`SaltedChainAwarenessAdvice`).
 
 ## How the proof works and why extraction time enters the bound
 
