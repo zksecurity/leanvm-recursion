@@ -27,8 +27,8 @@ A program's code length (`MachineProgram.bits`) is computed here as a number, wi
 * **`oracleReductionBits_le`**: at the preparation's program and the aggregation extractor (the
   salted tree extractor at the node extractor of the guest), `oracleReductionBits` is at most the
   guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the preparation's),
-  `23393` (the tree extractor's), `282019` (the node extractor's), `908` (the records writer's) and
-  `1889` (the records checker's) besides their literals; the guest program's encoding, a literal of
+  `2^17` (the tree extractor's), `2^20` (the node extractor's), `2^11` (the records writer's) and
+  `2^11` (the records checker's) besides their literals; the guest program's encoding, a literal of
   both extractors, takes at most `2^42` bits, and the encoding of its IV input, a literal of the
   node extractor, at most `2^43`.
 * **`bits_le_size`**: a general bound, `P.bits ≤ (4w + 130)(P.size + 1)`, where every tag, position,
@@ -314,14 +314,185 @@ theorem bodiesCodeLength_foldl_setBody_le : ∀ (l : List (ℕ × Term)) (P : Ar
         bodiesCodeLength_set_le p.2 0 p.1 P.toList
     omega
 
+private def natCodeBound (n : ℕ) : ℕ :=
+  if n = 0 then 1
+  else if n < 4 then 5
+  else if n < 16 then 9
+  else if n < 256 then 17
+  else if n < 65536 then 33
+  else if n < 2 ^ 32 then 65
+  else if n < 2 ^ 64 then 129
+  else 2 * n.log2 + 3
+
+private theorem natCodeLength_le_bound (n : ℕ) : natCodeLength n ≤ natCodeBound n := by
+  unfold natCodeBound
+  split_ifs with h0 h4 h16 h256 h65536 h32 h64
+  · simp [natCodeLength, h0]
+  · exact natCodeLength_le (k := 2) (by omega)
+  · exact natCodeLength_le (k := 4) (by omega)
+  · exact natCodeLength_le (k := 8) (by omega)
+  · exact natCodeLength_le (k := 16) (by omega)
+  · exact natCodeLength_le (k := 32) (by omega)
+  · exact natCodeLength_le (k := 64) (by omega)
+  · simp [natCodeLength, h0]
+
+private def indexCodeBound (self f : ℕ) : ℕ :=
+  1 + natCodeBound (if self ≤ f then f - self else self - f)
+
+private theorem indexCodeLength_le_bound (self f : ℕ) :
+    indexCodeLength self f ≤ indexCodeBound self f :=
+  Nat.add_le_add_left (natCodeLength_le_bound _) 1
+
+mutual
+
+private def valueCodeBound (self : ℕ) : MachineValue → ℕ
+  | .nat n => 1 + natCodeBound n
+  | .constructor tag fields =>
+    3 + natCodeBound tag + natCodeBound fields.length + valuesCodeBound self fields
+  | .array entries =>
+    5 + natCodeBound entries.toList.length + valuesCodeBound self entries.toList
+  | .closure f captured =>
+    5 + indexCodeBound self f + natCodeBound captured.length + valuesCodeBound self captured
+
+private def valuesCodeBound (self : ℕ) : List MachineValue → ℕ
+  | [] => 0
+  | v :: vs => valueCodeBound self v + valuesCodeBound self vs
+
+end
+
+mutual
+
+private theorem valueCodeLength_le_bound (self : ℕ) :
+    ∀ v : MachineValue, valueCodeLength self v ≤ valueCodeBound self v
+  | .nat n => by
+    simp only [valueCodeLength, valueCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound n; omega
+  | .constructor tag fields => by
+    simp only [valueCodeLength, valueCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound tag
+    have := natCodeLength_le_bound fields.length
+    have := valuesCodeLength_le_bound self fields
+    omega
+  | .array entries => by
+    simp only [valueCodeLength, valueCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound entries.toList.length
+    have := valuesCodeLength_le_bound self entries.toList
+    omega
+  | .closure f captured => by
+    simp only [valueCodeLength, valueCodeBound, natCodeLength_small]
+    have := indexCodeLength_le_bound self f
+    have := natCodeLength_le_bound captured.length
+    have := valuesCodeLength_le_bound self captured
+    omega
+
+private theorem valuesCodeLength_le_bound (self : ℕ) :
+    ∀ vs : List MachineValue, valuesCodeLength self vs ≤ valuesCodeBound self vs
+  | [] => le_rfl
+  | v :: vs => Nat.add_le_add (valueCodeLength_le_bound self v) (valuesCodeLength_le_bound self vs)
+
+end
+
+mutual
+
+private def termCodeBound (self : ℕ) : Term → ℕ
+  | .position i => 1 + natCodeBound i
+  | .literal v => 3 + valueCodeBound self v
+  | .primitive o ts =>
+    5 + natCodeBound (operationIndex o) + natCodeBound ts.length + termsCodeBound self ts
+  | .constructor tag ts =>
+    5 + natCodeBound tag + natCodeBound ts.length + termsCodeBound self ts
+  | .field i t => 7 + natCodeBound i + termCodeBound self t
+  | .case t alts =>
+    7 + termCodeBound self t + natCodeBound alts.length + termsCodeBound self alts
+  | .letIn t b => 7 + termCodeBound self t + termCodeBound self b
+  | .call f ts => 7 + indexCodeBound self f + natCodeBound ts.length + termsCodeBound self ts
+  | .closure f ts => 9 + indexCodeBound self f + natCodeBound ts.length + termsCodeBound self ts
+  | .applyClosure t ts =>
+    9 + termCodeBound self t + natCodeBound ts.length + termsCodeBound self ts
+
+private def termsCodeBound (self : ℕ) : List Term → ℕ
+  | [] => 0
+  | t :: ts => termCodeBound self t + termsCodeBound self ts
+
+end
+
+mutual
+
+private theorem termCodeLength_le_bound (self : ℕ) :
+    ∀ t : Term, termCodeLength self t ≤ termCodeBound self t
+  | .position i => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound i; omega
+  | .literal v => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := valueCodeLength_le_bound self v; omega
+  | .primitive o ts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound (operationIndex o)
+    have := natCodeLength_le_bound ts.length
+    have := termsCodeLength_le_bound self ts
+    omega
+  | .constructor tag ts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound tag
+    have := natCodeLength_le_bound ts.length
+    have := termsCodeLength_le_bound self ts
+    omega
+  | .field i t => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := natCodeLength_le_bound i
+    have := termCodeLength_le_bound self t
+    omega
+  | .case t alts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := termCodeLength_le_bound self t
+    have := natCodeLength_le_bound alts.length
+    have := termsCodeLength_le_bound self alts
+    omega
+  | .letIn t b => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := termCodeLength_le_bound self t
+    have := termCodeLength_le_bound self b
+    omega
+  | .call f ts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := indexCodeLength_le_bound self f
+    have := natCodeLength_le_bound ts.length
+    have := termsCodeLength_le_bound self ts
+    omega
+  | .closure f ts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := indexCodeLength_le_bound self f
+    have := natCodeLength_le_bound ts.length
+    have := termsCodeLength_le_bound self ts
+    omega
+  | .applyClosure t ts => by
+    simp only [termCodeLength, termCodeBound, natCodeLength_small]
+    have := termCodeLength_le_bound self t
+    have := natCodeLength_le_bound ts.length
+    have := termsCodeLength_le_bound self ts
+    omega
+
+private theorem termsCodeLength_le_bound (self : ℕ) :
+    ∀ ts : List Term, termsCodeLength self ts ≤ termsCodeBound self ts
+  | [] => le_rfl
+  | t :: ts => Nat.add_le_add (termCodeLength_le_bound self t) (termsCodeLength_le_bound self ts)
+
+end
+
+private theorem sum_termCodeLength_le_bound : ∀ l : List (ℕ × Term),
+    (l.map fun p ↦ termCodeLength p.1 p.2).sum ≤ (l.map fun p ↦ termCodeBound p.1 p.2).sum
+  | [] => le_rfl
+  | p :: l => Nat.add_le_add (termCodeLength_le_bound p.1 p.2) (sum_termCodeLength_le_bound l)
+
 private def depsStatsAcc (acc : Bool × ℕ × ℕ) (l : List (ℕ × Term)) : Bool × ℕ × ℕ :=
-  l.foldl (fun a p ↦ (a.1 && (p.1 != 0), max a.2.1 p.1, a.2.2 + termCodeLength p.1 p.2)) acc
+  l.foldl (fun a p ↦ (a.1 && (p.1 != 0), max a.2.1 p.1, a.2.2 + termCodeBound p.1 p.2)) acc
 
 private theorem depsStatsAcc_eq : ∀ (l : List (ℕ × Term)) (b : Bool) (m s : ℕ),
     depsStatsAcc (b, m, s) l =
       (b && l.all (fun p ↦ p.1 != 0),
        max m ((l.map (·.1)).foldr max 0),
-       s + (l.map fun p ↦ termCodeLength p.1 p.2).sum)
+       s + (l.map fun p ↦ termCodeBound p.1 p.2).sum)
   | [], b, m, s => by simp [depsStatsAcc]
   | p :: l, b, m, s => by
     simp only [depsStatsAcc, List.foldl_cons]
@@ -329,6 +500,22 @@ private theorem depsStatsAcc_eq : ∀ (l : List (ℕ × Term)) (b : Bool) (m s :
     rw [depsStatsAcc_eq l]
     simp only [List.all_cons, List.map_cons, List.foldr_cons, List.sum_cons, Bool.and_assoc,
       Nat.max_assoc, Nat.add_assoc]
+
+private theorem foldr_max_append : ∀ (a b : List ℕ),
+    (a ++ b).foldr max 0 = max (a.foldr max 0) (b.foldr max 0)
+  | [], b => by simp
+  | x :: a, b => by
+    simp only [List.cons_append, List.foldr_cons, foldr_max_append a b, Nat.max_assoc]
+
+private theorem depsStatsAcc_split (k : ℕ) (l : List (ℕ × Term)) :
+    depsStatsAcc (true, 0, 0) l =
+      let a := depsStatsAcc (true, 0, 0) (l.take k)
+      let b := depsStatsAcc (true, 0, 0) (l.drop k)
+      (a.1 && b.1, max a.2.1 b.2.1, a.2.2 + b.2.2) := by
+  have h : l = l.take k ++ l.drop k := (List.take_append_drop k l).symm
+  conv_lhs => rw [h]
+  simp only [depsStatsAcc_eq, List.all_append, List.map_append, foldr_max_append, List.sum_append,
+    Bool.true_and, Nat.zero_max, Nat.zero_add]
 
 /-- The tree extractor's compiled functions at their indices, without the entry, a node's decoding
 and the decoding at a digest. -/
@@ -342,9 +529,62 @@ def nodeFixed : Array Term :=
   nodeExtractNC.costDeps.foldl setBody
     (Array.replicate ((0 :: nodeExtractNC.costDeps.map (·.1)).foldr max 0 + 1) blankBody)
 
+private theorem nodeChunk0_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 0).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 60000 := by decide +kernel
+
+private theorem nodeChunk1_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 100).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 60000 := by decide +kernel
+
+private theorem nodeChunk2_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 200).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 60000 := by decide +kernel
+
+private theorem nodeChunk3_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 300).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 90000 := by decide +kernel
+
+private theorem nodeChunk4_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 400).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 90000 := by decide +kernel
+
+private theorem nodeChunk5_ok :
+    let s := depsStatsAcc (true, 0, 0) ((nodeExtractNC.costDeps.drop 500).take 100)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 65000 := by decide +kernel
+
+private theorem nodeChunk6_ok :
+    let s := depsStatsAcc (true, 0, 0) (nodeExtractNC.costDeps.drop 600)
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 60000 := by decide +kernel
+
+private theorem depsStatsAcc_split_ok {k B₁ B₂ : ℕ} {l : List (ℕ × Term)}
+    (h1 : let s := depsStatsAcc (true, 0, 0) (l.take k)
+      s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ B₁)
+    (h2 : let s := depsStatsAcc (true, 0, 0) (l.drop k)
+      s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ B₂) :
+    let s := depsStatsAcc (true, 0, 0) l
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ B₁ + B₂ := by
+  dsimp only at h1 h2 ⊢
+  rw [depsStatsAcc_split k l]
+  dsimp only
+  refine ⟨by simp [h1.1, h2.1], ?_, ?_⟩ <;> omega
+
 private theorem nodeDepsStats_ok :
     let s := depsStatsAcc (true, 0, 0) nodeExtractNC.costDeps
-    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 2 ^ 19 := by decide +kernel
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 2 ^ 19 := by
+  have h56 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps.drop 500)
+    nodeChunk5_ok (by simpa [List.drop_drop] using nodeChunk6_ok)
+  have h46 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps.drop 400)
+    nodeChunk4_ok (by simpa [List.drop_drop] using h56)
+  have h36 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps.drop 300)
+    nodeChunk3_ok (by simpa [List.drop_drop] using h46)
+  have h26 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps.drop 200)
+    nodeChunk2_ok (by simpa [List.drop_drop] using h36)
+  have h16 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps.drop 100)
+    nodeChunk1_ok (by simpa [List.drop_drop] using h26)
+  have h06 := depsStatsAcc_split_ok (k := 100) (l := nodeExtractNC.costDeps)
+    (by simpa [List.drop_zero] using nodeChunk0_ok) h16
+  exact ⟨h06.1, h06.2.1, le_trans h06.2.2 (by norm_num)⟩
 
 theorem treeParts_indices :
     (treePartsC.costDeps.all fun p ↦ p.1 != 0 && p.1 != decodeIdx && p.1 != decodeAtIdx) = true := by
@@ -370,8 +610,9 @@ theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList ≤ 2 ^ 17 := by
     rw [treeFixed, size_foldl_setBody, Array.size_replicate] at hs
     rw [hs]
     decide +kernel
-  have h2 : (treePartsC.costDeps.map fun p ↦ termCodeLength p.1 p.2).sum ≤ 2 ^ 16 := by
+  have h2b : (treePartsC.costDeps.map fun p ↦ termCodeBound p.1 p.2).sum ≤ 2 ^ 16 := by
     decide +kernel
+  have h2 := (sum_termCodeLength_le_bound treePartsC.costDeps).trans h2b
   omega
 
 theorem nodeFixed_size : nodeFixed.size < 2 ^ 15 := by
@@ -386,17 +627,29 @@ theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList ≤ 2 ^ 20 := by
   have h1 : (0 :: nodeExtractNC.costDeps.map (·.1)).foldr max 0 + 1 < 2 ^ 15 := by
     have hs := nodeFixed_size
     rwa [nodeFixed, size_foldl_setBody, Array.size_replicate] at hs
-  have h2 : (nodeExtractNC.costDeps.map fun p ↦ termCodeLength p.1 p.2).sum ≤ 2 ^ 19 := by
+  have h2b : (nodeExtractNC.costDeps.map fun p ↦ termCodeBound p.1 p.2).sum ≤ 2 ^ 19 := by
     have h := nodeDepsStats_ok.2.2
     rw [depsStatsAcc_eq] at h
     simpa using h
+  have h2 := (sum_termCodeLength_le_bound nodeExtractNC.costDeps).trans h2b
   omega
 
 theorem preparation_bits : Prepare.preparationProgram.bits ≤ 2 ^ 15 := by
-  rw [bits_eq]
-  decide +kernel
+  rw [bits_eq, Prepare.preparationProgram, ofList_eq]
+  refine (Nat.add_le_add_left (bodiesCodeLength_foldl_setBody_le _ _) _).trans ?_
+  rw [Array.length_toList, size_foldl_setBody, Array.size_replicate,
+    Array.toList_replicate, bodiesCodeLength_replicate_blank]
+  have h1 : (Prepare.preparationBodies.map (·.1)).foldr max 0 + 1 = 1307 := by decide +kernel
+  have h2b : (Prepare.preparationBodies.map fun p ↦ termCodeBound p.1 p.2).sum ≤ 26000 := by
+    decide +kernel
+  have h2 := (sum_termCodeLength_le_bound Prepare.preparationBodies).trans h2b
+  rw [h1]
+  have hnat : natCodeLength 1307 ≤ 23 := natCodeLength_le (k := 11) (by norm_num)
+  omega
 
 theorem preparation_length : Prepare.preparationProgram.toList.length < 2 ^ 12 := by
+  rw [Prepare.preparationProgram, ofList_eq, Array.length_toList, size_foldl_setBody,
+    Array.size_replicate]
   decide +kernel
 
 theorem recordsWriter_bits : recordsWriter.bits ≤ 2 ^ 11 := by
@@ -728,10 +981,24 @@ theorem entryBody_bits : termCodeLength 0 ErasureTree.entryBody ≤ 2 ^ 10 := by
 theorem decodeBody_bits : termCodeLength decodeIdx (decodeBody decodeAtIdx) ≤ 2 ^ 10 := by
   decide +kernel
 
+private theorem decodeAtBody_blank_of (n : ℕ) (h2 : n < 2 ^ 15) :
+    termCodeLength decodeAtIdx
+      (decodeAtBody nodeExtractorIdx (nodeExtractorIdx + n) (.nat 0)) ≤ 2 ^ 10 := by
+  have h1 : nodeExtractorIdx = decodeAtIdx + 1 := rfl
+  have h3 : natCodeLength (1 + n) ≤ 33 := natCodeLength_le (k := 16) (by omega)
+  simp only [decodeAtBody, h1, termCodeLength, termsCodeLength, valueCodeLength, indexCodeLength,
+    natCodeLength_small, List.length_cons, List.length_nil, Nat.reduceAdd]
+  have e1 : decodeAtIdx ≤ decodeAtIdx + 1 := by omega
+  have e2 : decodeAtIdx ≤ decodeAtIdx + 1 + n := by omega
+  have e3 : decodeAtIdx + 1 - decodeAtIdx = 1 := by omega
+  have e4 : decodeAtIdx + 1 + n - decodeAtIdx = 1 + n := by omega
+  simp only [e1, e2, e3, e4, ↓reduceIte, natCodeLength_small]
+  omega
+
 theorem decodeAtBody_blank :
     termCodeLength decodeAtIdx
-      (decodeAtBody nodeExtractorIdx (nodeExtractorIdx + nodeFixed.size) (.nat 0)) ≤ 2 ^ 10 := by
-  decide +kernel
+      (decodeAtBody nodeExtractorIdx (nodeExtractorIdx + nodeFixed.size) (.nat 0)) ≤ 2 ^ 10 :=
+  decodeAtBody_blank_of nodeFixed.size nodeFixed_size
 
 theorem nodeEntryBody_blank : termCodeLength 0 (nodeEntryBody (.nat 0) (.nat 0)) ≤ 2 ^ 10 := by
   decide +kernel
