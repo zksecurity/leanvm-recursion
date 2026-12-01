@@ -186,7 +186,7 @@ For every oracle program $\A$ with $|\A| \le 2^{63}$ and all $t, n, s$ with $W =
 \]
 where $E \le 2^{47}$ is the bit-length overhead of the reduction and the reduction's total time is
 \[
-T \;=\; \underbrace{\tfrac{c+18}{c+1}\,t}_{\text{adversary}} \;+\; \underbrace{(2^{52} - 2^{47})\,n + u\,s + 17}_{\text{extraction}} \;+\; c\cdot\underbrace{\big(7\cdot 2^{22} n + 3s + 2^{21} + \tfrac{s}{12} + 19\big)}_{\text{checking and preparation calls}}, \qquad u \le 5158.
+T \;=\; \underbrace{\tfrac{c+18}{c+1}\,t}_{\text{adversary}} \;+\; \underbrace{(2^{52} - 2^{47})\,n + u\,s + 17}_{\text{extraction}} \;+\; c\cdot\underbrace{\big(10\cdot 2^{22} n + 3s + 2^{21} + \tfrac{s}{12} + 19\big)}_{\text{checking and preparation calls}}, \qquad u \le 5158.
 \]
 \end{theorem}
 
@@ -267,22 +267,20 @@ Because the random-pair hybrid keeps Keccak-f's round arithmetic in the verifier
 \subsection{Awareness}\label{sec:awareness}
 
 In the ROM, a straight-line extractor recovers committed Merkle trees from the prover's query log.
-Without a random oracle there is no query log, so our theorem asks the adversary to output a list $L$ of hash preimages alongside its root proof; \emph{awareness} is the condition that $L$ actually explains the commitments used in the extracted tree.
+Without a random oracle there is no query log, so our theorem asks the adversary to output a list $L$ of hash preimages alongside its root proof; \emph{awareness} is the condition that $L$ explains the commitments used in the extracted tree.
 
 A real malicious prover outputs only a root statement and proof, not a hash list.
 Putting awareness in the theorem's event cleanly isolates the unavoidable non-black-box knowledge assumption for succinct arguments~\cite{GW11} (preimage awareness~\cite{DRS09} / extractable hashes~\cite{BCCT12}): assume an extractor with access to the prover produces an aware list $L$ alongside its proof, and Theorem~\ref{thm:main} handles recursive extraction and soundness with no further knowledge assumptions.
 
-Formally, awareness requires two conditions at every node of the extracted tree:
-\begin{enumerate}
-\item \textbf{All opened Merkle paths are listed:} every hash input the verifier checks during verification (leaves and internal nodes along opened paths) appears in $L$---stated formally by requiring that the verifier accepts when its hash oracle is restricted to answer only inputs in $L$.
-\item \textbf{Full committed words where needed:} at every WHIR level where an unsupported codeword passes the verifier's queries, $L$ holds that level's entire committed Merkle word.
-\end{enumerate}
+Formally, at every node of the extracted tree, the extractor first appends the Merkle leaves and path nodes from the proof's own openings to $L$.
+Because those inputs already sit inside the proof itself, every hash the verifier checks during verification is covered automatically (proved, not assumed).
+Awareness then requires a single condition at every node: \textbf{at every WHIR level where an unsupported codeword passes the verifier's queries, this extended list holds that level's entire committed Merkle word.}
 
-Why is the second clause needed?
-Listing only the opened Merkle paths does not provide enough columns to decode a committed codeword, so even an honest prover that lists only its openings leaves the later-round codeword unsupported on the listed columns.
+Why is this condition needed?
+Opened Merkle paths alone do not provide enough columns to decode a committed codeword, so without the full committed word even an honest prover's later-round codeword looks unsupported on the listed columns.
 An honest prover that lists every input it hashes \emph{is} aware (every committed word is then complete in $L$).
 A cheating prover need not be: it can leave part of a Merkle tree unhashed, place arbitrary digests at the roots of unhashed subtrees, and still list every input it hashed.
-As supporting evidence in the ideal model, we prove that against a uniformly random permutation $\pi$---even with non-uniform advice---an adversary that simply lists all keyed inputs whose forward hash chain it evaluated after the salt is aware except with negligible probability ($e\,2^{-128} + 10e^2 2^{-256} + 2e^2 2^{-508}$ without advice, and an analogous bound with $S$ bits of advice).
+As supporting evidence in the ideal model, we prove that against a uniformly random permutation $\pi$---even with non-uniform advice---an adversary that simply lists all keyed inputs whose forward hash chain it evaluated after the salt is aware in this sense except with negligible probability ($e\,2^{-128} + 10e^2 2^{-256} + 2e^2 2^{-508}$ without advice, and an analogous bound with $S$ bits of advice).
 
 \section{Proof Overview}\label{sec:proof}
 
@@ -333,9 +331,10 @@ Because extraction time enters the soundness bound directly (step~2 of Section~\
 We instead design, compile, and price a straight-line \textbf{erasure-decoding extractor} on leanVM's cost machine.
 
 \paragraph{Single-proof extraction.}
-Given a proof and a sorted lookup index built once from the adversary's hash list $L$, the extractor replays the verifier through that index, follows the WHIR opening levels, and walks backward from the final polynomial: at each level, it encodes the message determined by later rounds, keeps only the listed columns where the committed word agrees, and recovers the level's lanes by erasure decoding instead of list decoding.
+Given a proof and a sorted lookup index built once from the adversary's hash list $L$, the extractor first hashes the Merkle leaves and path nodes from the proof's own openings (at most $67{,}584$ inputs, costing at most $2^{36}$ steps per proof) and merges them into a small per-proof index for that node.
+It then replays the verifier through the combined index, follows the WHIR opening levels, and walks backward from the final polynomial: at each level, it encodes the message determined by later rounds, keeps only the listed columns where the committed word agrees, and recovers the level's lanes by erasure decoding instead of list decoding.
 It then runs the recovered execution (which is proved to take at most $2^{30}$ steps) and returns it.
-If the verifier accepts and the extractor fails to return a valid execution for both public digests, then either an input outside $L$ was hashed (excluded by awareness), two listed inputs collide, a non-opening group has bad challenges, or an unsupported codeword passes a level's queries.
+Because the proof's own opening inputs are indexed automatically, an unlisted verifier hash cannot occur; thus if the verifier accepts and the extractor fails to return a valid execution for both public digests, then either two listed inputs collide, a non-opening group has bad challenges, or an unsupported codeword passes a level's queries (excluded on incomplete words by awareness, and a win of the proof-challenge game on complete words).
 Compiled to the cost machine, single-proof extraction runs in at most $2^{51}$ steps.
 
 \paragraph{Tree extraction.}
