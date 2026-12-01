@@ -102,19 +102,23 @@ Crucially, **all the hard protocol math is proved, not assumed**: we prove in Le
 
 ### Diagonalization and self-reference
 
-The proof-challenge game is the one place where Keccak-f appears **both** in Fiat–Shamir hashing and **inside** the proved statement: leanVM proves Keccak-f evaluations in-circuit by splitting the 24 rounds into two 12-round halves $(U, V)$ and committing to the midpoint, so the bad-challenge predicate (`doom`) evaluates both halves.
+The proof-challenge game is the one place where Keccak-f appears **both** in Fiat–Shamir hashing and **inside** the proved statement: leanVM proves Keccak-f evaluations in-circuit by splitting the 24 rounds into two 12-round halves and committing to the midpoint, so the bad-challenge predicate (`doom`) evaluates both halves.
 
-If the ideal side of the hypothesis randomized only the outer hash while leaving fixed `keccakF` inside `doom`, the ideal world would have two unrelated functions where the real protocol has one — silently assuming away self-reference. Instead, `KeccakHalvesAsHardAsRandom` defines `proofGame` over a **pair of permutations** $T = (U, V)$:
-- outer hashing and Fiat–Shamir challenges use $V \circ U$;
-- the in-circuit `doom` predicate uses the **same** $(U, V)$;
-- programs may query $V \circ U$ at `c` steps, and $U$ or $V$ individually at $\lfloor(c+1)/2\rfloor$ steps (matching an honest prover that commits to the 12-round midpoint).
+If the ideal side of the hypothesis randomized only the outer hash while leaving fixed `keccakF` inside `doom`, the bad-challenge predicate would be completely independent of the random sponge. Instead, `KeccakHalvesAsHardAsRandom` defines `proofGame` over a **pair of permutations** $T = (U, V)$, with `keccakHalves` as one instance:
+- outer hashing, Merkle trees, and Fiat–Shamir challenges use $V \circ U$;
+- whether a committed Keccak step counts as true in `doom` (before the inner GKR round-check layers) uses $U$ for the first half and $V$ for the second, and programs may query $V \circ U$ at `c` steps or $U, V$ individually at $\lfloor(c+1)/2\rfloor$ steps;
+- the verifier's own GKR round check stays fixed at Keccak-f's actual 12-round arithmetic at every pair (since a fixed algebraic verifier cannot verify an arbitrary unstructured random permutation in-circuit).
 
-This cleanly separates what is **proved** from what is **assumed**:
+At `keccakHalves`, all three roles agree and the game is real leanVM. At a random pair $(U, V)$, the third role differs from the first two: a step the verifier accepts is a real Keccak step, not a $(U, V)$ step.
 
-- **What is proved:** Sharing $(U, V)$ between the in-circuit verifier and Fiat–Shamir creates **no diagonalization advantage** against a uniformly random pair $(U, V)$, even with arbitrary stored advice (`SaltedSplitStoredBound`). That proof rests on two concrete structural facts proved about leanVM's verifier:
-  1. Every commitment's root is absorbed into the sponge before any subsequent challenge (`saltedVerifier_root_absorbed_before_challenge`), and `doom` reads $(U, V)$ only at states fixed by data committed before the challenge (`segmentDoomReadsKeys₂`). This is why `[KRS25]`'s uncommitted-computation attack ([KRS25](https://eprint.iacr.org/2025/118)) does not apply: an execution computing its own challenge would have to commit to a hash cycle.
-  2. The aggregation guest program is fixed and bound into the initial seed $\sigma$, which rules out `[Fen26]`'s adversary-generated statement attack ([Fen26](https://eprint.iacr.org/2026/1838)).
-- **What is assumed:** Only that Keccak-f's actual 12+12 rounds do not exhibit a concrete algebraic correlation between their in-circuit evaluations and duplex outputs that two **independent** random permutations lack. Modeling the two 12-round halves as independent is an explicit part of this assumption (forced by leanVM committing to the 12-round midpoint), and ruling out algebraic correlations for concrete Keccak-f cannot follow from collision resistance alone (cf. [BBHMR19](https://eprint.iacr.org/2019/997)).
+This separates what is **proved** from what is **assumed**:
+
+- **What is proved:**
+  - Against a uniformly random pair $(U, V)$, letting `doom` read the same $(U, V)$ that produces the Fiat–Shamir challenges gives no advantage, even with arbitrary non-uniform advice (`SaltedSplitStoredBound`).
+  - For the verifier itself (at every pair, `keccakHalves` included), we prove two structural facts: (1) every commitment's root is absorbed into the sponge before any subsequent challenge (`saltedVerifier_root_absorbed_before_challenge`), and `doom` reads $(U, V)$ only at states fixed by data committed before the challenge (`segmentDoomReadsKeys₂`), so an execution computing its own challenge would have to commit to a hash cycle (ruling out [KRS25](https://eprint.iacr.org/2025/118)'s uncommitted-computation attack); and (2) the aggregation guest program is fixed and bound into the initial seed $\sigma$ (ruling out [Fen26](https://eprint.iacr.org/2026/1838)'s adversary-generated statement attack).
+- **What is assumed:**
+  - Keccak-f's two 12-round halves do not exhibit a concrete algebraic correlation between their values at committed states and the sponge's outputs that two **independent** random permutations lack (modeling the two halves as independent is an explicit part of this assumption, and ruling out algebraic correlations cannot follow from collision resistance alone, cf. [BBHMR19](https://eprint.iacr.org/2019/997)).
+  - No attack on Keccak-f exploits an accepted proof that verifies an in-circuit evaluation of the same permutation producing its own challenges. Because the random-pair hybrid keeps Keccak-f's round arithmetic in the verifier while truth and challenges use $(U, V)$, the random-pair bound does not model attacks of that shape; the evidence against them is the hash-cycle / root-before-challenge argument above.
 
 ## Awareness
 

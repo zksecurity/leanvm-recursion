@@ -44,7 +44,7 @@ Against an adversary of length at most $2^{63}$ bits running for $t$ steps (at $
 over the draw of the salt.
 The bound has no factor for tree depth, and the extractor's running time is accounted for inside it.
 It rests on four non-recursive comparison hypotheses stating that Keccak-f is at most twice as easy to beat as an average random permutation (up to $2^{-200}$ slack) on four local games: collision finding, single-proof Fiat--Shamir challenges, child-claim batching, and data-availability membership.
-In the proof-challenge game, where Keccak-f is also evaluated inside the proved statement, the comparison is between Keccak-f's two 12-round halves and a pair of random permutations, so the ideal side shares the exact same self-reference as the real protocol.
+In the proof-challenge game, where Keccak-f is also evaluated inside the proved statement, the comparison is between Keccak-f's two 12-round halves and a pair of random permutations, with the verifier's own round check of Keccak-f left unchanged.
 Everything else---bad-challenge densities, random-permutation bounds with non-uniform advice, the coupled split-permutation bound, the straight-line extractor's running time, and the correctness of the salted aggregation guest---is proved and mechanically verified in Lean~4 on top of leanVM's formalization.
 \end{abstract}
 
@@ -125,7 +125,7 @@ A game $g$ specifies what an adversary outputs, a winning predicate against a pe
 Checking evaluations are charged to the adversary at $c$ steps each, preventing an adversary from offloading hashing work onto the challenger.
 Let $\Adv_g(c, \pi, t, b)$ denote the supremum, over all oracle programs $P$ with $|P| \le b$, of the probability over a uniform salt $\rho$ that $P$ outputs a winning record within $t$ total steps (run plus check) when $\pi$ answers both oracle calls and the game's check.
 
-For the proof-challenge game, where leanVM proves Keccak-f in-circuit in two 12-round halves $f = f_2 \circ f_1$ and commits to the midpoint, the game is defined over a \emph{pair} of 1600-bit permutations $T = (U, V)$: hashing and Fiat--Shamir challenges use $V \circ U$, the bad-challenge predicate evaluates $(U, V)$, and an adversary may query $V \circ U$ at $c$ steps or either half $U, V$ individually (forward or backward) at $\lfloor(c+1)/2\rfloor$ steps.
+For the proof-challenge game, where leanVM proves Keccak-f in-circuit in two 12-round halves $f = f_2 \circ f_1$ and commits to the midpoint, the game is defined over a \emph{pair} of 1600-bit permutations $T = (U, V)$: hashing and Fiat--Shamir challenges use $V \circ U$, the bad-challenge predicate evaluates $(U, V)$ at the two segment endpoints (while the verifier's own GKR round check stays fixed at Keccak-f's 12-round arithmetic; see Section~\ref{sec:diag}), and an adversary may query $V \circ U$ at $c$ steps or either half $U, V$ individually (forward or backward) at $\lfloor(c+1)/2\rfloor$ steps.
 We write $\Adv_{\mathrm{proof}}(c, (U, V), t, b)$ for the corresponding advantage.
 
 \begin{assumption}[Keccak as hard as random on the four games]
@@ -236,25 +236,32 @@ The collision, batching, and membership games have efficiently checkable winning
 The proof-challenge game is correlation intractability~\cite{CGH98,CCH19} for leanVM's round-by-round bad-challenge relation.
 As stated, it is not directly falsifiable because its winning condition existentially quantifies over sub-readings of the committed words to keep the game statement clean and decoupled from the extractor; it can be tweaked to become falsifiable in principle (polynomial-time checkable, though not concretely fast), at the cost of complicating the statement.
 
-\subsection{Diagonalization and self-reference}
+\subsection{Diagonalization and self-reference}\label{sec:diag}
 
 The proof-challenge game is the one place where Keccak-f appears \emph{both} in outer Fiat--Shamir hashing and \emph{inside} the proved statement: leanVM verifies Keccak-f evaluations in-circuit by splitting the 24 rounds into two 12-round halves $(f_1, f_2)$ and committing to the midpoint, so the bad-challenge predicate (doom) evaluates both halves on committed rows.
 
-If the ideal side of Assumption~1 randomized only the outer hash while leaving concrete $(f_1, f_2)$ inside doom, the ideal world would have two unrelated functions where the real protocol has one---silently assuming away self-reference.
-Defining the proof-challenge game over a pair $T = (U, V)$ puts the \emph{exact same sharing} on both sides: outer hashing and challenges use $V \circ U$, doom evaluates $(U, V)$, and adversaries can query both halves individually at $\lfloor(c+1)/2\rfloor$ steps.
+If the ideal side of Assumption~1 randomized only the outer hash while leaving concrete $(f_1, f_2)$ inside doom, the bad-challenge set would be completely independent of the random sponge.
+Defining the proof-challenge game over a pair $T = (U, V)$, with $(f_1, f_2)$ as one instance, couples the sponge and doom:
+\begin{itemize}
+\item outer hashing, Merkle trees, and Fiat--Shamir challenges use $V \circ U$;
+\item a Keccak step in a committed trace counts as true in doom (before the inner GKR round-check layers) when its midpoint is $U$ of its input and its output is $V$ of its midpoint, and adversaries may query $V \circ U$ at $c$ steps or $U, V$ individually at $\lfloor(c+1)/2\rfloor$ steps;
+\item the verifier's own GKR round check remains fixed at Keccak-f's 12-round arithmetic at every pair (since a fixed algebraic verifier cannot verify an arbitrary unstructured random permutation in-circuit).
+\end{itemize}
+At $(f_1, f_2)$, all three roles agree and the game is real leanVM.
+At a random pair $(U, V)$, the third role differs from the first two: a step the verifier accepts is a real Keccak step and in general not true at $(U, V)$.
 
-This cleanly separates what is \textbf{proved} from what is \textbf{assumed}:
+This separates what is \textbf{proved} from what is \textbf{assumed}:
 \begin{itemize}
 \item \textbf{What is proved.}
-Sharing $(U, V)$ between in-circuit verification and outer Fiat--Shamir creates \emph{no diagonalization advantage} against a uniformly random pair $(U, V)$, even with arbitrary non-uniform advice (Section~\ref{sec:proof}).
-That proof rests on two structural properties we prove about leanVM's salted two-digest verifier:
-(1) every commitment's root is absorbed into the sponge before every subsequent challenge, and doom reads $(U, V)$ at no more than $2^{37}$ states determined entirely by data committed before the challenge (including across all sub-readings with fewer listed columns); and
-(2) the aggregation guest program is fixed and bound into the initial seed $\sigma$.
-Consequently, neither published diagonalization template carries over to leanVM: the attack of~\cite{KRS25} requires uncommitted computation to evaluate the hash on its own commitment (whereas here an execution computing its own challenge would have to commit to a hash cycle), and the attack of~\cite{Fen26} requires an adversary-generated statement program.
+Against a uniformly random pair $(U, V)$, letting doom read the same $(U, V)$ that computes the Fiat--Shamir challenges gives no advantage, even with arbitrary non-uniform advice (Section~\ref{sec:proof}).
+In addition, two structural properties hold for leanVM's salted two-digest verifier at every pair, $(f_1, f_2)$ included:
+(1) every commitment's root is absorbed into the sponge before every subsequent challenge, and doom reads $(U, V)$ at no more than $2^{37}$ states determined entirely by data committed before the challenge (including across all sub-readings with fewer listed columns), so an execution computing its own challenge would have to commit to a hash cycle (ruling out the uncommitted-computation attack of~\cite{KRS25}); and
+(2) the aggregation guest program is fixed and bound into the initial seed $\sigma$ (ruling out the adversary-generated statement attack of~\cite{Fen26}).
 
 \item \textbf{What is assumed.}
-Only that Keccak-f's actual 12+12 rounds do not exhibit a concrete algebraic correlation between their in-circuit evaluations and duplex outputs that two \emph{independent} random permutations lack.
-Modeling the two 12-round halves as independent is an explicit part of this assumption (forced by leanVM committing to the midpoint), and ruling out algebraic correlations for concrete Keccak-f cannot follow from collision resistance alone (cf.~\cite{BBHMR19}).
+First, that Keccak-f's actual 12+12 rounds do not exhibit a concrete algebraic correlation between their values at committed states and the sponge's outputs that two \emph{independent} random permutations lack (modeling the two halves as independent is an explicit part of this assumption, and ruling out algebraic correlations cannot follow from collision resistance alone, cf.~\cite{BBHMR19}).
+Second, that no attack on Keccak-f exploits an accepted proof verifying an in-circuit evaluation of the same permutation producing its own challenges.
+Because the random-pair hybrid keeps Keccak-f's round arithmetic in the verifier while truth and challenges use $(U, V)$, the random-pair bound does not model attacks of that shape; the evidence against them is the hash-cycle / root-before-challenge argument above.
 \end{itemize}
 
 \subsection{Awareness}\label{sec:awareness}
@@ -352,6 +359,7 @@ The salted aggregation guest is also implemented and running end-to-end in Rust 
 \item \textbf{Concrete-hash assumptions.}
 Assumption~1 is postulated for concrete Keccak-f and is not derived from a weaker standard-model assumption.
 An average bound over random permutations says nothing unconditionally about one fixed permutation, and modeling Keccak-f's two 12-round halves as independent random permutations is an explicit part of the proof-game assumption.
+In addition, the ideal side of the proof-challenge game keeps the verifier's own GKR check at Keccak-f's 12-round arithmetic, so it does not model proofs that verify an evaluation of their own challenge permutation (Section~\ref{sec:diag}).
 No hash function is known to achieve this kind of correlation intractability from standard assumptions, and contrived Merkle-committed IOPs can be unsound under Fiat--Shamir~\cite{BBHMR19}.
 
 \item \textbf{Unaware adversaries and salt integrity.}
