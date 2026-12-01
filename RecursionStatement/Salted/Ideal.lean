@@ -65,9 +65,10 @@ adversary's queries instead of its records: the messages whose keyed input under
 the Keccak-256 evaluations leanVM's extractor reads off the adversary's transcript `T`
 (`queriedList seed T`), with the answers the experiment saw (`seenAnswers`): the check's, then the
 Keccak-256 evaluations of the adversary's transcript. `BreaksAwarenessWith` is awareness broken at
-one proof (`Unlisted` or `QueryPassIncomplete`, the two events of `BreaksAwarenessAt`), and
-`QueriedEventsWith` adds the proof game's events (`BadGroup` or `QueryPassComplete`);
-`idealAwarenessBound e` is `e·2^-128 + 10e²·2^-256 + e²·2^-508`.
+one proof (`QueryPassIncomplete` on the list extended with the proof's opening inputs under the
+answers, the event of `BreaksAwarenessAt`), and `QueriedEventsWith` adds the proof game's events
+(`BadGroup` or `QueryPassComplete`) on that extended list; `idealAwarenessBound e` is
+`e·2^-128 + 10e²·2^-256 + e²·2^-508`.
 
 This reading is not robust to stored edges: one forward query at a state of capacity zero with an
 answer of capacity zero empties it for the rest of the transcript (`ReplayShadowed`). An adversary
@@ -239,42 +240,68 @@ evaluations of the adversary's transcript. -/
 def seenAnswers (ℓ : Log) (T : PermutationTranscript) : Bytes → Option Digest :=
   coreViewHash ℓ (lookupEvaluation (keccakEvaluationsOfTranscript T))
 
+/-- **The internal-node inputs hashed along a Merkle path**, from `node` at leaf index `q`, under
+the keyed hash of `seed` with the answers `H`. Stops if an intermediate digest is unanswered. -/
+def climbInputsWith (H : Bytes → Option Digest) (seed : Digest) :
+    Digest → ℕ → List Digest → List Bytes
+  | _, _, [] => []
+  | node, q, s :: ss =>
+    let inp := if q % 2 = 0 then digestBytes node ++ digestBytes s
+      else digestBytes s ++ digestBytes node
+    inp :: match keyedHashWith H seed inp with
+      | some parent => climbInputsWith H seed parent (q / 2) ss
+      | none => []
+
+/-- **The inputs hashed by an opening** under the keyed hash of `seed` with the answers `H`: the
+leaf's bytes, then the internal nodes along its Merkle path while answered. -/
+def openingInputsWith (H : Bytes → Option Digest) (seed : Digest) (o : Opening) : List Bytes :=
+  let leafBytes := o.leaf.flatMap K.toBytes
+  leafBytes :: match keyedHashWith H seed leafBytes with
+    | some leafDigest => climbInputsWith H seed leafDigest o.leafIndex o.path
+    | none => []
+
+/-- **The hash inputs a proof's openings evaluate** under the keyed hash of `seed` with the answers
+`H`, for a proof whose openings have the accepted shape (`openingShaped`), and empty otherwise. At
+`keccakAnswers` this is `proofInputs seed π`. -/
+def proofInputsWith (H : Bytes → Option Digest) (seed : Digest) (π : Proof) : List Bytes :=
+  if openingShaped π then
+    π.openings.flatMap fun ph ↦ ph.flatMap (openingInputsWith H seed)
+  else []
+
 /-- **Awareness is broken with the answers**, for a salt and a list `list seed` for each seed: for
 some statement, node count and proof of the records whose digest of the statement with its count
-under the seed is answered, with the answers under the seed and the list `list seed`, the verifier
-with a second public digest accepts the proof for that digest and the seed by hashing an input
-outside the list (`Unlisted`), or an unsupported member or residual passes the query group of a
-level whose committed word the list does not hold completely (`QueryPassIncomplete`). These are the
-two events of `BreaksAwarenessAt` at one proof. -/
+under the seed is answered, with the answers under the seed and the list extended with the proof's
+opening inputs (`proofInputsWith`), an unsupported member or residual passes the query group of a
+level whose committed word that extended list does not hold completely (`QueryPassIncomplete`). This
+is the event of `BreaksAwarenessAt` at one proof. -/
 def BreaksAwarenessWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
     (G : SaltedGuest) (salt : Salt) (list : Digest → List Bytes) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed
     ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
-      let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
-      Unlisted (SecondDigest.seededSecondDigest G.program input) answers F (list seed)
-          r.2.2 ∨
-        QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers F
-          (list seed) r.2.2
+      let input : SecondDigest.PublicInput₂ :=
+        ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
+      let L := list seed ++ proofInputsWith H seed r.2.2
+      QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers F L r.2.2
 
 /-- **An event of a proof with the answers**, for a salt and a list `list seed` for each seed: as
-`BreaksAwarenessWith`, with the two events of the proof game besides the two of awareness: the
-verifier accepts by hashing an input outside the list (`Unlisted`), a group without an opening has
-challenges bad on its boundary (`BadGroup`), or an unsupported member or residual passes the query
-group of a level, whose committed word the list holds completely (`QueryPassComplete`) or not
-(`QueryPassIncomplete`). These are the events of the statement about one proof for the
-erasure-decoding extractor (`ErasureCore`) other than a collision among the listed inputs. -/
+`BreaksAwarenessWith`, together with the two events of the proof game on the list extended with the
+proof's opening inputs: an unsupported member or residual passes the query group of a level whose
+committed word the extended list does not hold completely (`QueryPassIncomplete`) or does hold
+completely (`QueryPassComplete`), or a group without an opening has challenges bad on its boundary
+(`BadGroup`). -/
 def QueriedEventsWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
     (G : SaltedGuest) (salt : Salt) (list : Digest → List Bytes) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed
     ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 r.2.1 = some digest ∧
-      let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
+      let input : SecondDigest.PublicInput₂ :=
+        ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
       let V := SecondDigest.seededSecondDigest G.program input
-      Unlisted V answers F (list seed) r.2.2 ∨
-        QueryPassIncomplete V answers F (list seed) r.2.2 ∨
-        BadGroup V answers F (list seed) r.2.2 ∨
-        QueryPassComplete V answers F (list seed) r.2.2
+      let L := list seed ++ proofInputsWith H seed r.2.2
+      QueryPassIncomplete V answers F L r.2.2 ∨
+        BadGroup V answers F L r.2.2 ∨
+        QueryPassComplete V answers F L r.2.2
 
 /-- **The bound of awareness against an ideal permutation** at `e` calls of `π`:
 `e·2^-128 + 10e²·2^-256 + e²·2^-508`, the proof game's density, the terms of the two random

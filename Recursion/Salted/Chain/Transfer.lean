@@ -219,6 +219,48 @@ theorem statementDigestWith_congr {H₁ H₂ : Bytes → Option Digest} {σ : Di
   simp only [statementPreimageFrom, List.append_assoc]
   exact List.prefix_append _ _
 
+theorem climbInputsWith_congr {H₁ H₂ : Bytes → Option Digest} {σ' : Digest}
+    (hk : ∀ x, digestBytes σ' <+: x → H₁ x = H₂ x) :
+    ∀ (node : Digest) (q : ℕ) (path : List Digest),
+      climbInputsWith H₁ σ' node q path = climbInputsWith H₂ σ' node q path
+  | _, _, [] => rfl
+  | node, q, s :: ss => by
+    simp only [climbInputsWith, keyedHashWith]
+    have hpre : digestBytes σ' <+:
+        keyedInput σ' (if q % 2 = 0 then digestBytes node ++ digestBytes s
+          else digestBytes s ++ digestBytes node) := by
+      simp only [keyedInput, List.append_assoc]
+      exact List.prefix_append _ _
+    rw [hk _ hpre]
+    cases H₂ _ with
+    | none => rfl
+    | some parent =>
+      congr 1
+      exact climbInputsWith_congr hk parent (q / 2) ss
+
+theorem openingInputsWith_congr {H₁ H₂ : Bytes → Option Digest} {σ' : Digest}
+    (hk : ∀ x, digestBytes σ' <+: x → H₁ x = H₂ x) (o : Opening) :
+    openingInputsWith H₁ σ' o = openingInputsWith H₂ σ' o := by
+  simp only [openingInputsWith, keyedHashWith]
+  have hpre : digestBytes σ' <+: keyedInput σ' (o.leaf.flatMap K.toBytes) := by
+    simp only [keyedInput, List.append_assoc]
+    exact List.prefix_append _ _
+  rw [hk _ hpre]
+  cases H₂ _ with
+  | none => rfl
+  | some leafDigest =>
+    congr 1
+    exact climbInputsWith_congr hk leafDigest o.leafIndex o.path
+
+theorem proofInputsWith_congr {H₁ H₂ : Bytes → Option Digest} {σ' : Digest}
+    (hk : ∀ x, digestBytes σ' <+: x → H₁ x = H₂ x) (π : Proof) :
+    proofInputsWith H₁ σ' π = proofInputsWith H₂ σ' π := by
+  unfold proofInputsWith
+  split
+  · refine List.flatMap_congr fun ph _ ↦ List.flatMap_congr fun o _ ↦ ?_
+    exact openingInputsWith_congr hk o
+  · rfl
+
 /-- **The events of a proof read the answers at the salt's string and at inputs starting with the
 seed.** -/
 theorem queriedEventsWith_congr {H₁ H₂ : Bytes → Option Digest}
@@ -237,7 +279,7 @@ theorem queriedEventsWith_congr {H₁ H₂ : Bytes → Option Digest}
   refine ⟨seed, by rw [seedWith, hs₂], r, hr, d, ?_, ?_⟩
   · rw [← statementDigestWith_congr hk]
     exact hd
-  · rw [← keyedAnswersWith_congr hk]
+  · rw [← keyedAnswersWith_congr hk, ← proofInputsWith_congr hk]
     exact hev
 
 end Recursion.Salted

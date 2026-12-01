@@ -123,6 +123,6 @@ theorem saltedChainAwarenessRpm : SaltedChainAwarenessRpm := by
   intro G B Q hB w salt
   refine le_trans (prEvent_mono _ _ _ ?_) (saltedChainEventsRpm G B Q hB w salt)
   rintro z ⟨hz, σ, hσ, p, hp, d, hd, h⟩
-  exact ⟨hz, σ, hσ, p, hp, d, hd, h.elim Or.inl fun h ↦ Or.inr (Or.inl h)⟩
+  exact ⟨hz, σ, hσ, p, hp, d, hd, Or.inl h⟩
 
 end Recursion.Salted

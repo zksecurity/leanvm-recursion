@@ -145,8 +145,8 @@ noncomputable def chainAwarenessBound (e : ℝ≥0∞) : ℝ≥0∞ :=
 guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt and seed, `w` and salt, the
 records have at most `w` evaluations and some proof of their proof records has, at the chain
 reading of the adversary's transcript (the answers `chainAnswers`, the list `chainList` under the
-seed), an unlisted input, a bad group without an opening, or an unsupported member or residual that
-passes a query group (`QueriedEventsWith`), with probability at most
+seed extended with the proof's opening inputs), a bad group without an opening or an unsupported
+member or residual that passes a query group (`QueriedEventsWith`), with probability at most
 `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + 2(Q + w)²·2^-508`. -/
 def SaltedChainEventsRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
@@ -159,9 +159,10 @@ def SaltedChainEventsRpm : Prop :=
         chainAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
 
 /-- **Awareness at the chain reading, against an ideal permutation**: as `SaltedChainEventsRpm`,
-for the two events of awareness (`BreaksAwarenessWith`: an unlisted input, or an unsupported member
-or residual that passes the query group of a level whose committed word the list does not hold
-completely), with probability at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + 2(Q + w)²·2^-508`. -/
+for awareness (`BreaksAwarenessWith`: on the list extended with the proof's opening inputs, an
+unsupported member or residual passes the query group of a level whose committed word that extended
+list does not hold completely), with probability at most
+`(Q + w)·2^-128 + 10(Q + w)²·2^-256 + 2(Q + w)²·2^-508`. -/
 def SaltedChainAwarenessRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
     (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
@@ -228,8 +229,8 @@ def SaltedChainEventsPreset : Prop :=
               (fun seed ↦ chainList seed z.2.2) z.2.1.1.proofs] ≤
         chainAwarenessBound ((Q + w : ℕ) : ℝ≥0∞) + presetBadBound P₀ ((Q + w : ℕ) : ℝ≥0∞)
 
-/-- **Awareness at the chain reading, from preset edges**: as `SaltedChainEventsPreset`, for the two
-events of awareness (`BreaksAwarenessWith`), with probability at most
+/-- **Awareness at the chain reading, from preset edges**: as `SaltedChainEventsPreset`, for
+awareness (`BreaksAwarenessWith`), with probability at most
 `chainAwarenessBound e + presetBadBound P₀ e`. -/
 def SaltedChainAwarenessPreset : Prop :=
   ∀ (G : SaltedGuest) (E₀ : Common.PermutationEdges KeccakState) (P₀ : ℕ),
@@ -295,8 +296,8 @@ def SaltedChainEventsAdvice : Prop :=
               (fun seed ↦ chainList seed z.2.2) z.2.1.1.proofs] ≤
         chainAdviceBound S ((Q + w : ℕ) : ℝ≥0∞)
 
-/-- **Awareness at the chain reading, with advice**: as `SaltedChainEventsAdvice`, for the two
-events of awareness (`BreaksAwarenessWith`), with probability at most `chainAdviceBound S e`.
+/-- **Awareness at the chain reading, with advice**: as `SaltedChainEventsAdvice`, for awareness
+(`BreaksAwarenessWith`), with probability at most `chainAdviceBound S e`.
 
 So for an ideal permutation, a prover that lists the keyed inputs whose chains of permutation calls
 it made after the salt was published is aware except with this probability, whatever `S` bits it

@@ -171,6 +171,6 @@ theorem saltedChainAwarenessAdvice : SaltedChainAwarenessAdvice := by
   intro G S f A Q hA w hcond
   refine le_trans (prEvent_mono _ _ _ ?_) (saltedChainEventsAdvice G S f A Q hA w hcond)
   rintro z ⟨hz, σ, hσ, p, hp, d, hd, h⟩
-  exact ⟨hz, σ, hσ, p, hp, d, hd, h.elim Or.inl fun h ↦ Or.inr (Or.inl h)⟩
+  exact ⟨hz, σ, hσ, p, hp, d, hd, Or.inl h⟩
 
 end Recursion.Salted

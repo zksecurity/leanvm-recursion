@@ -423,6 +423,6 @@ theorem saltedChainAwarenessPreset : SaltedChainAwarenessPreset := by
   intro G E₀ P₀ hpp hE B Q hB w hrange
   refine le_trans (prEvent_mono _ _ _ ?_) (saltedChainEventsPreset G E₀ P₀ hpp hE B Q hB w hrange)
   rintro z ⟨hz, σ, hσ, p, hp, d, hd, h⟩
-  exact ⟨hz, σ, hσ, p, hp, d, hd, h.elim Or.inl fun h ↦ Or.inr (Or.inl h)⟩
+  exact ⟨hz, σ, hσ, p, hp, d, hd, Or.inl h⟩
 
 end Recursion.Salted

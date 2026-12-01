@@ -291,6 +291,45 @@ theorem size_foldl_setBody : ∀ (l : List (ℕ × Term)) (P : Array Term),
 /-- The placeholder of `MachineProgram.ofList` at an index no body fills. -/
 abbrev blankBody : Term := .literal (.nat 0)
 
+theorem bodiesCodeLength_replicate_blank : ∀ (start n : ℕ),
+    bodiesCodeLength start (List.replicate n blankBody) = 5 * n
+  | _, 0 => rfl
+  | start, n + 1 => by
+    simp only [List.replicate_succ, bodiesCodeLength]
+    have hb : termCodeLength start blankBody = 5 := by
+      simp [termCodeLength, valueCodeLength, natCodeLength_small]
+    rw [hb, bodiesCodeLength_replicate_blank (start + 1) n]
+    omega
+
+theorem bodiesCodeLength_foldl_setBody_le : ∀ (l : List (ℕ × Term)) (P : Array Term),
+    bodiesCodeLength 0 (l.foldl setBody P).toList ≤
+      bodiesCodeLength 0 P.toList + (l.map fun p ↦ termCodeLength p.1 p.2).sum
+  | [], P => by simp
+  | p :: l, P => by
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons]
+    have ih := bodiesCodeLength_foldl_setBody_le l (setBody P p)
+    have hs : bodiesCodeLength 0 (setBody P p).toList ≤
+        bodiesCodeLength 0 P.toList + termCodeLength p.1 p.2 := by
+      simpa only [setBody, Array.toList_setIfInBounds, Nat.zero_add] using
+        bodiesCodeLength_set_le p.2 0 p.1 P.toList
+    omega
+
+private def depsStatsAcc (acc : Bool × ℕ × ℕ) (l : List (ℕ × Term)) : Bool × ℕ × ℕ :=
+  l.foldl (fun a p ↦ (a.1 && (p.1 != 0), max a.2.1 p.1, a.2.2 + termCodeLength p.1 p.2)) acc
+
+private theorem depsStatsAcc_eq : ∀ (l : List (ℕ × Term)) (b : Bool) (m s : ℕ),
+    depsStatsAcc (b, m, s) l =
+      (b && l.all (fun p ↦ p.1 != 0),
+       max m ((l.map (·.1)).foldr max 0),
+       s + (l.map fun p ↦ termCodeLength p.1 p.2).sum)
+  | [], b, m, s => by simp [depsStatsAcc]
+  | p :: l, b, m, s => by
+    simp only [depsStatsAcc, List.foldl_cons]
+    change depsStatsAcc _ l = _
+    rw [depsStatsAcc_eq l]
+    simp only [List.all_cons, List.map_cons, List.foldr_cons, List.sum_cons, Bool.and_assoc,
+      Nat.max_assoc, Nat.add_assoc]
+
 /-- The tree extractor's compiled functions at their indices, without the entry, a node's decoding
 and the decoding at a digest. -/
 def treeFixed : Array Term :=
@@ -303,20 +342,55 @@ def nodeFixed : Array Term :=
   nodeExtractNC.costDeps.foldl setBody
     (Array.replicate ((0 :: nodeExtractNC.costDeps.map (·.1)).foldr max 0 + 1) blankBody)
 
+private theorem nodeDepsStats_ok :
+    let s := depsStatsAcc (true, 0, 0) nodeExtractNC.costDeps
+    s.1 = true ∧ s.2.1 + 1 < 2 ^ 15 ∧ s.2.2 ≤ 2 ^ 19 := by decide +kernel
+
 theorem treeParts_indices :
     (treePartsC.costDeps.all fun p ↦ p.1 != 0 && p.1 != decodeIdx && p.1 != decodeAtIdx) = true := by
   decide +kernel
 
 theorem nodeParts_indices : (nodeExtractNC.costDeps.all fun p ↦ p.1 != 0) = true := by
+  have h := nodeDepsStats_ok.1
+  rw [depsStatsAcc_eq] at h
+  simpa using h
+
+theorem treeFixed_size : treeFixed.size = nodeExtractorIdx := by
+  rw [treeFixed, size_foldl_setBody, Array.size_replicate]
   decide +kernel
-
-theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList ≤ 2 ^ 17 := by decide +kernel
-
-theorem treeFixed_size : treeFixed.size = nodeExtractorIdx := by decide +kernel
 
 theorem nodeExtractorIdx_lt : nodeExtractorIdx < 2 ^ 15 := by decide +kernel
 
-theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList ≤ 2 ^ 20 := by decide +kernel
+theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList ≤ 2 ^ 17 := by
+  refine (bodiesCodeLength_foldl_setBody_le _ _).trans ?_
+  rw [Array.toList_replicate, bodiesCodeLength_replicate_blank]
+  have h1 : (0 :: decodeIdx :: decodeAtIdx :: treePartsC.costDeps.map (·.1)).foldr max 0 + 1 <
+      2 ^ 12 := by
+    have hs : treeFixed.size = nodeExtractorIdx := treeFixed_size
+    rw [treeFixed, size_foldl_setBody, Array.size_replicate] at hs
+    rw [hs]
+    decide +kernel
+  have h2 : (treePartsC.costDeps.map fun p ↦ termCodeLength p.1 p.2).sum ≤ 2 ^ 16 := by
+    decide +kernel
+  omega
+
+theorem nodeFixed_size : nodeFixed.size < 2 ^ 15 := by
+  rw [nodeFixed, size_foldl_setBody, Array.size_replicate]
+  have h := nodeDepsStats_ok.2.1
+  rw [depsStatsAcc_eq] at h
+  simpa [List.foldr_cons] using h
+
+theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList ≤ 2 ^ 20 := by
+  refine (bodiesCodeLength_foldl_setBody_le _ _).trans ?_
+  rw [Array.toList_replicate, bodiesCodeLength_replicate_blank]
+  have h1 : (0 :: nodeExtractNC.costDeps.map (·.1)).foldr max 0 + 1 < 2 ^ 15 := by
+    have hs := nodeFixed_size
+    rwa [nodeFixed, size_foldl_setBody, Array.size_replicate] at hs
+  have h2 : (nodeExtractNC.costDeps.map fun p ↦ termCodeLength p.1 p.2).sum ≤ 2 ^ 19 := by
+    have h := nodeDepsStats_ok.2.2
+    rw [depsStatsAcc_eq] at h
+    simpa using h
+  omega
 
 theorem preparation_bits : Prepare.preparationProgram.bits ≤ 2 ^ 15 := by
   rw [bits_eq]
@@ -324,8 +398,6 @@ theorem preparation_bits : Prepare.preparationProgram.bits ≤ 2 ^ 15 := by
 
 theorem preparation_length : Prepare.preparationProgram.toList.length < 2 ^ 12 := by
   decide +kernel
-
-theorem nodeFixed_size : nodeFixed.size < 2 ^ 15 := by decide +kernel
 
 theorem recordsWriter_bits : recordsWriter.bits ≤ 2 ^ 11 := by
   rw [bits_eq]

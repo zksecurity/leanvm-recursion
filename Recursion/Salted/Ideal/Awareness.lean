@@ -25,13 +25,13 @@ is the payloads of the keyed inputs under `σ` that the adversary's log answers
   reads a keyed input under `σ` at its payload; for a list that holds the payloads the adversary's
   log answers, the list's table at the answers under `σ` lies between the table of the hash inputs
   of the derived prefix and the derived log's answers.
-* **The listed run is the run of the log** (`listed_eq₂`, leanVM's word stability at the verifier with
-  a second public digest): without a
-  failure of the derived log, and with no hash answer of the check past the adversary's log equal to
-  a root of the proof (`Hits`), the verifier accepts through every table between the two, with the
-  history of the whole derived log. So `Unlisted` does not hold, and every other event of
-  `QueriedEventsWith` is an event on the history read through all of the derived log's hash inputs:
-  the potential on the derived log is one (`one_le_pot_of_event`).
+* **The listed run is the run of the log** (`listed_eq₂`, leanVM's word stability at the verifier
+  with a second public digest): without a failure of the derived log, and with no hash answer of
+  the check past the adversary's log equal to a root of the proof (`Hits`), the verifier accepts
+  through every table between the two, with the history of the whole derived log. So every event of
+  `QueriedEventsWith` (on the list extended with the proof's opening inputs) is an event on the
+  history read through all of the derived log's hash inputs: the potential on the derived log is one
+  (`one_le_pot_of_event`).
 * **The words the list leaves incomplete** need no event of their own: an unsupported member or
   residual that passes a query group is an escape of the doom of a proof's challenge groups on the
   derived log, whether or not the level's word is complete, and the potential rises by at most
@@ -311,8 +311,7 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     rw [lookF_derive]
     exact hF
   have hacc0 : Accepted V answers (lookF ℓV) p.2.2 := by
-    rcases hev with h | ⟨i, ⟨h, -⟩, -⟩ | h | ⟨i, ⟨h, -⟩, -⟩
-    · exact h.1
+    rcases hev with ⟨i, ⟨h, -⟩, -⟩ | h | ⟨i, ⟨h, -⟩, -⟩
     · exact h
     · exact h.1
     · exact h
@@ -325,8 +324,9 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     intro r hr y hy
     obtain ⟨y₀, hy₀⟩ := mem_drop_derive _ hpre hy
     exact hhit ⟨y₀, r, mem_proofRecordRoots hw hp hr, hy₀⟩
+  set extL := L σ ++ proofInputsWith H σ p.2.2
   have h₁ : ∀ x v, listedTable prog (lookH ℓ') (hIns (ℓ'.take ℓA'.length)) x = some v →
-      listedTable prog answers (L σ) x = some v := by
+      listedTable prog answers extL x = some v := by
     rw [htake]
     intro x v hx
     simp only [listedTable, listedAnswers] at hx ⊢
@@ -341,7 +341,7 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
         have hk : lookH ℓA (keyedInput σ x) ≠ none := by
           rw [← lookH_derive_keyed hs σ ℓA hxi]
           exact (mem_hIns_iff' ℓA' x).1 hx'
-        rw [ite_eq_left (List.mem_cons_of_mem _ (hL σ x hk))]
+        rw [ite_eq_left (List.mem_cons_of_mem _ (List.mem_append_left _ (hL σ x hk)))]
         obtain ⟨v', hv'⟩ := Option.ne_none_iff_exists'.1 (hHA _ hk)
         have hax : answers x = H (keyedInput σ x) := by
           simp only [answers, keyedAnswersWith, keyedHashWith]
@@ -352,16 +352,16 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
         rw [lookH_derive_keyed hs σ ℓ hxi, hle _ _ hv'] at hx
         rw [hax, hv', hx]
     · cases hx
-  have h₂ : ∀ x v, listedTable prog answers (L σ) x = some v → lookH ℓ' x = some v := by
+  have h₂ : ∀ x v, listedTable prog answers extL x = some v → lookH ℓ' x = some v := by
     intro x v hx
     simp only [listedTable, listedAnswers] at hx
     split at hx
     · exact hans x v hx
     · cases hx
-  obtain ⟨hl, hhist⟩ := listed_eq₂ (σs := SecondDigest.leanVmSeeds₂) hf hb h₁ h₂ hmid
-  have hhist' : listedHistory V answers (lookF ℓV) (L σ) p.2.2 =
+  obtain ⟨_, hhist⟩ := listed_eq₂ (σs := SecondDigest.leanVmSeeds₂) hf hb h₁ h₂ hmid
+  have hhist' : listedHistory V answers (lookF ℓV) extL p.2.2 =
       listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 := by
-    have e1 : listedHistory V answers (lookF ℓV) (L σ) p.2.2 =
+    have e1 : listedHistory V answers (lookF ℓV) extL p.2.2 =
         extractedHistory (lookH ℓ') (lookF ℓV) (SecondDigest.seedOf₂ prog input)
           (SecondDigest.programOf₂ prog input) p.2.2 := hhist
     have e2 : listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 =
@@ -373,9 +373,8 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     exact extractedHistory_mono hFl hmid
   have hev' : BadGroup V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 ∨
       ∃ i, QueryPassAt V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2.2 i := by
-    rcases hev with ⟨-, hnot⟩ | ⟨i, ⟨-, o, ho, hq⟩, -⟩ | ⟨-, h₁, h₂, hp₂, hb₁, hg, hbad⟩ |
+    rcases hev with ⟨i, ⟨-, o, ho, hq⟩, -⟩ | ⟨-, h₁, h₂, hp₂, hb₁, hg, hbad⟩ |
         ⟨i, ⟨-, o, ho, hq⟩, -⟩
-    · exact absurd hl hnot
     · rw [hhist'] at ho hq
       exact Or.inr ⟨i, hacc, o, ho, hq⟩
     · rw [hhist'] at hp₂
