@@ -285,10 +285,10 @@ def BreaksAwarenessWith (H : Bytes → Option Digest) (F : KeccakState → Optio
       QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers F L r.2.2
 
 /-- **An event of a proof with the answers**, for a salt and a list `list seed` for each seed: as
-`BreaksAwarenessWith`, together with the two events of the proof game on the list extended with the
-proof's opening inputs: an unsupported member or residual passes the query group of a level whose
-committed word the extended list does not hold completely (`QueryPassIncomplete`) or does hold
-completely (`QueryPassComplete`), or a group without an opening has challenges bad on its boundary
+`BreaksAwarenessWith`, with the two events of the proof game besides it, on the list extended with
+the proof's opening inputs: an unsupported member or residual passes the query group of a level,
+whose committed word the extended list holds completely (`QueryPassComplete`) or not
+(`QueryPassIncomplete`), or a group without an opening has challenges bad on its boundary
 (`BadGroup`). -/
 def QueriedEventsWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
     (G : SaltedGuest) (salt : Salt) (list : Digest → List Bytes) (records : ProofRecords) : Prop :=

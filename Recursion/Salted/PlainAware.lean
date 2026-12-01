@@ -1,9 +1,8 @@
 /-
-  Recursion.Salted.AwareCompat
+  Recursion.Salted.PlainAware
 
-  Compatibility between the two-premise awareness on the plain list and the one-premise awareness
-  on the list extended with each proof's opening inputs, and agreement of `proofInputsWith` at the
-  deployed Keccak.
+  Awareness on the plain list, without the proofs' opening inputs: it gives the extracted tree and
+  awareness; and `proofInputsWith` at Keccak's answers.
 -/
 
 module
@@ -15,19 +14,20 @@ public import Recursion.Salted.Ideal.Keccak
 public import Recursion.Rom.Mono
 
 /-!
-# Compatibility with two-premise awareness and Keccak agreement of `proofInputsWith`
+# Awareness on the plain list
+
+`AwareFor` reads the list at a node extended with the hash inputs of the node's proof's openings
+(`proofInputs`). `PlainAwareFor` is the same condition on the list alone, with the condition that
+the list explains every accepted run of the verifier at a node of the tree extracted from the list
+alone (`plainExtractedTree`).
 
 * **`proofInputsWith_keccak`**, **`breaksAwarenessWith_keccak`**: at `keccakAnswers`,
-  `proofInputsWith` is `proofInputs`, so `BreaksAwarenessWith` matches `BreaksAwarenessAt` at one
-  proof.
+  `proofInputsWith` is `proofInputs`, so `BreaksAwarenessWith` is `BreaksAwarenessAt` at one proof.
 * **`proofInputs_subset_of_accepted_listed`**: an accepted run of the verifier with a second public
-  digest consumes every phase and every opening in `π.openings`, so when it accepts under
-  `listedTable prog (keyedAnswers prog seed) L`, every element of `proofInputs seed π` already lies
-  in `L`.
-* **`oldExtractedTree_eq_extractedTree`**, **`oldAwareFor_imp_awareFor`**: for every adversary
-  output satisfying the two-premise awareness (`OldAwareFor`) on the plain list `output.list`, the
-  extracted tree on `output.list` coincides with `extractedTree` (on `output.list ++ proofInputs`)
-  and `AwareFor` holds.
+  digest consumes every phase and every opening of `π.openings`, so when it accepts under
+  `listedTable prog (keyedAnswers prog seed) L`, every element of `proofInputs seed π` is in `L`.
+* **`plainExtractedTree_eq_extractedTree`**, **`plainAwareFor_imp_awareFor`**: for an output with
+  `PlainAwareFor`, the tree extracted from the list alone is `extractedTree`, and `AwareFor` holds.
 -/
 
 namespace Recursion.Salted
@@ -587,39 +587,42 @@ private theorem extractE_eq_none_of_not_accepted (V : SeededVerifier)
   · rfl
   · exact absurd (accepted_of_replayHistory V hash pre perm π hr) hna
 
-/-! ## Two-premise awareness implies one-premise awareness -/
+/-! ## Awareness on the plain list gives awareness -/
 
-/-- **Single-node extraction on the plain list `L`** (without `proofInputs`). -/
-def oldNodeExecutionAt (G : SaltedGuest) (seed : Digest) (L : List Bytes)
+/-- **A node's execution under `seed` from the list `L` alone**, without the proof's opening
+inputs. -/
+def plainNodeExecutionAt (G : SaltedGuest) (seed : Digest) (L : List Bytes)
     (s : NodeStatement) (n : ℕ) (π : Proof) : Option (Execution G.program) :=
   let answers := keyedAnswers G.program seed
   extractE (SecondDigest.seededSecondDigest G.program (nodeInputAt seed s n)) answers
     (listIndex answers L) keccakPermAnswers π
 
-/-- **Single-node decoding on the plain list `L`** (without `proofInputs`). -/
-def oldNodeDecodingAt (G : SaltedGuest) (seed : Digest) (L : List Bytes)
+/-- **A node's decoding under `seed` from the list `L` alone**: the guest's decoder on that
+execution, within its size bound and budget, parsed. -/
+def plainNodeDecodingAt (G : SaltedGuest) (seed : Digest) (L : List Bytes)
     (s : NodeStatement) (n : ℕ) (π : Proof) : Option SaltedDecoding :=
-  (oldNodeExecutionAt G seed L s n π).bind fun t ↦
+  (plainNodeExecutionAt G seed L s n π).bind fun t ↦
     let input := Cost.encodeGuestWitnessDecoderInput G.program t
     (Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget t) input).bind
       Cost.decodeValue
 
-/-- **Tree extracted on the plain list `o.list`** down to `depth`. -/
-def oldSaltedTree (G : SaltedGuest) (seed : Digest) (depth : ℕ) (o : TreeOutput) :
+/-- **The tree extracted under `seed` from the list alone**, down to `depth` levels below the
+root. -/
+def plainSaltedTree (G : SaltedGuest) (seed : Digest) (depth : ℕ) (o : TreeOutput) :
     List TreeNode :=
-  extractNodes (oldNodeDecodingAt G seed o.list) 0 depth o.statement o.nodeCount o.proof
+  extractNodes (plainNodeDecodingAt G seed o.list) 0 depth o.statement o.nodeCount o.proof
 
-/-- **Tree extracted on the plain list `o.list`** until its nodes are exhausted. -/
-def oldExtractedTree (G : SaltedGuest) (seed : Digest) (o : TreeOutput) : Set TreeNode :=
-  {node | ∃ depth, node ∈ oldSaltedTree G seed depth o}
+/-- **The tree extracted under `seed` from the list alone**, until its nodes are exhausted. -/
+def plainExtractedTree (G : SaltedGuest) (seed : Digest) (o : TreeOutput) : Set TreeNode :=
+  {node | ∃ depth, node ∈ plainSaltedTree G seed depth o}
 
-/-- **Two-premise awareness on the plain list `output.list`**: every node of `oldExtractedTree`
-accepts under `listedTable ... output.list` when accepted under `keyedAnswers`, and satisfies
-`QueryPassAt → WordComplete` on `output.list`. -/
-def OldAwareFor (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput) : Prop :=
+/-- **Awareness on the plain list** for a salt: at every node of the tree extracted from the list
+alone, the list explains every run of the verifier that accepts, and holds completely the committed
+word of every level at which an unsupported member or residual passes its query group. -/
+def PlainAwareFor (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
-  ∀ node ∈ oldExtractedTree G seed output.toTreeOutput,
+  ∀ node ∈ plainExtractedTree G seed output.toTreeOutput,
     let verifier :=
       SecondDigest.seededSecondDigest G.program (nodeInputAt seed node.statement node.nodeCount)
     (Accepted verifier answers keccakPermAnswers node.proof →
@@ -628,21 +631,21 @@ def OldAwareFor (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput) : Pro
       ∀ level, QueryPassAt verifier answers keccakPermAnswers output.list node.proof level →
         WordComplete verifier answers keccakPermAnswers output.list node.proof level
 
-private theorem extractNodes_old_eq_new (G : SaltedGuest) (seed : Digest) (L : List Bytes) :
+private theorem extractNodes_plain_eq (G : SaltedGuest) (seed : Digest) (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (n : ℕ) (π : Proof),
-      (∀ node ∈ extractNodes (oldNodeDecodingAt G seed L) level depth s n π,
+      (∀ node ∈ extractNodes (plainNodeDecodingAt G seed L) level depth s n π,
         let V := SecondDigest.seededSecondDigest G.program
           (nodeInputAt seed node.statement node.nodeCount)
         Accepted V (keyedAnswers G.program seed) keccakPermAnswers node.proof →
           Accepted V (listedTable G.program (keyedAnswers G.program seed) L)
             keccakPermAnswers node.proof) →
-      extractNodes (oldNodeDecodingAt G seed L) level depth s n π =
+      extractNodes (plainNodeDecodingAt G seed L) level depth s n π =
         extractNodes (nodeDecodingAt G seed L) level depth s n π
   | 0, level, s, n, π, h => by
     simp only [extractNodes]
-    have hhead := h ⟨level, s, n, π, oldNodeDecodingAt G seed L s n π⟩ List.mem_cons_self
-    have hdec : oldNodeDecodingAt G seed L s n π = nodeDecodingAt G seed L s n π := by
-      unfold oldNodeDecodingAt nodeDecodingAt oldNodeExecutionAt nodeExecutionAt
+    have hhead := h ⟨level, s, n, π, plainNodeDecodingAt G seed L s n π⟩ List.mem_cons_self
+    have hdec : plainNodeDecodingAt G seed L s n π = nodeDecodingAt G seed L s n π := by
+      unfold plainNodeDecodingAt nodeDecodingAt plainNodeExecutionAt nodeExecutionAt
       dsimp only
       by_cases hacc : Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt seed s n))
           (keyedAnswers G.program seed) keccakPermAnswers π
@@ -656,9 +659,9 @@ private theorem extractNodes_old_eq_new (G : SaltedGuest) (seed : Digest) (L : L
     rw [hdec]
   | depth + 1, level, s, n, π, h => by
     simp only [extractNodes]
-    have hhead := h ⟨level, s, n, π, oldNodeDecodingAt G seed L s n π⟩ List.mem_cons_self
-    have hdec : oldNodeDecodingAt G seed L s n π = nodeDecodingAt G seed L s n π := by
-      unfold oldNodeDecodingAt nodeDecodingAt oldNodeExecutionAt nodeExecutionAt
+    have hhead := h ⟨level, s, n, π, plainNodeDecodingAt G seed L s n π⟩ List.mem_cons_self
+    have hdec : plainNodeDecodingAt G seed L s n π = nodeDecodingAt G seed L s n π := by
+      unfold plainNodeDecodingAt nodeDecodingAt plainNodeExecutionAt nodeExecutionAt
       dsimp only
       by_cases hacc : Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt seed s n))
           (keyedAnswers G.program seed) keccakPermAnswers π
@@ -675,33 +678,32 @@ private theorem extractNodes_old_eq_new (G : SaltedGuest) (seed : Digest) (L : L
     | none => rfl
     | some decoding =>
       refine List.flatMap_congr fun child hchild ↦ ?_
-      refine extractNodes_old_eq_new G seed L depth (level + 1) child.1.statement child.2
+      refine extractNodes_plain_eq G seed L depth (level + 1) child.1.statement child.2
         child.1.proof fun node hnode ↦ h node ?_
       simp only [extractNodes, hdec, hd, List.mem_cons, List.mem_flatMap]
       exact Or.inr ⟨child, hchild, hnode⟩
 
-/-- **Under two-premise awareness on `output.list`, the extracted tree on `output.list` coincides
-with `extractedTree` (on `output.list ++ proofInputs`).** -/
-theorem oldExtractedTree_eq_extractedTree (G : SaltedGuest) (salt : Salt)
-    (output : AdversaryOutput) (h : OldAwareFor G salt output) :
-    oldExtractedTree G (seedOfSalt G.program salt) output.toTreeOutput =
+/-- **With awareness on the plain list, the tree extracted from the list alone is the extracted
+tree.** -/
+theorem plainExtractedTree_eq_extractedTree (G : SaltedGuest) (salt : Salt)
+    (output : AdversaryOutput) (h : PlainAwareFor G salt output) :
+    plainExtractedTree G (seedOfSalt G.program salt) output.toTreeOutput =
       extractedTree G (seedOfSalt G.program salt) output.toTreeOutput := by
-  have hdepth : ∀ depth, oldSaltedTree G (seedOfSalt G.program salt) depth output.toTreeOutput =
+  have hdepth : ∀ depth, plainSaltedTree G (seedOfSalt G.program salt) depth output.toTreeOutput =
       saltedTree G (seedOfSalt G.program salt) depth output.toTreeOutput := fun depth ↦
-    extractNodes_old_eq_new G (seedOfSalt G.program salt) output.list depth 0
+    extractNodes_plain_eq G (seedOfSalt G.program salt) output.list depth 0
       output.statement output.nodeCount output.proof fun node hnode ↦ (h node ⟨depth, hnode⟩).1
   ext node
-  simp only [oldExtractedTree, extractedTree, Set.mem_ofPred_eq, hdepth]
+  simp only [plainExtractedTree, extractedTree, Set.mem_ofPred_eq, hdepth]
 
-/-- **Two-premise awareness on the plain list implies one-premise awareness on the extended
-list.** -/
-theorem oldAwareFor_imp_awareFor (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput)
-    (h : OldAwareFor G salt output) : AwareFor G salt output := by
-  have htree := oldExtractedTree_eq_extractedTree G salt output h
+/-- **Awareness on the plain list gives awareness.** -/
+theorem plainAwareFor_imp_awareFor (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput)
+    (h : PlainAwareFor G salt output) : AwareFor G salt output := by
+  have htree := plainExtractedTree_eq_extractedTree G salt output h
   unfold AwareFor
   dsimp only
   intro node hnode level hQ
-  have hnode' : node ∈ oldExtractedTree G (seedOfSalt G.program salt) output.toTreeOutput :=
+  have hnode' : node ∈ plainExtractedTree G (seedOfSalt G.program salt) output.toTreeOutput :=
     htree ▸ hnode
   obtain ⟨h1, h2⟩ := h node hnode'
   set seed := seedOfSalt G.program salt

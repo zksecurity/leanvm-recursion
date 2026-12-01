@@ -16,7 +16,7 @@ public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
 public import Recursion.Seg.SecondDecide
 public import Recursion.Salted.Evaluations
-public import Recursion.Salted.AwareCompat
+public import Recursion.Salted.PlainAware
 public import Recursion.Extractor.Replay
 public import Recursion.Bounded.Event
 public import Recursion.Bounded.Bits
@@ -1698,10 +1698,10 @@ info: 'Recursion.secondDigestVerifier_root_absorbed_before_challenge' depends on
 #guard_msgs in
 #print axioms Recursion.Salted.proofInputs_subset_of_accepted_listed
 
-/-- info: 'Recursion.Salted.oldExtractedTree_eq_extractedTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Salted.plainExtractedTree_eq_extractedTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Salted.oldExtractedTree_eq_extractedTree
+#print axioms Recursion.Salted.plainExtractedTree_eq_extractedTree
 
-/-- info: 'Recursion.Salted.oldAwareFor_imp_awareFor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Salted.plainAwareFor_imp_awareFor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Salted.oldAwareFor_imp_awareFor
+#print axioms Recursion.Salted.plainAwareFor_imp_awareFor
